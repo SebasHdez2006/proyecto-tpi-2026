@@ -17,3 +17,6 @@
   aunque responda otro nodo.
 - Migraciones: `alembic` dentro del contenedor app (`alembic upgrade head`).
 - Prueba de carga: `tests/load/nodes.js` (k6) reporta hits por nodo.
+- Commits: autor y committer siempre el dueño del repo (el `git config` local
+  ya lo define). Prohibido añadir trailers `Co-Authored-By`, `Generated with`
+  ni cualquier referencia a bots en los mensajes de commit.
