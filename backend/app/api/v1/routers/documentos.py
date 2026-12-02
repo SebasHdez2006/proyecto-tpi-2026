@@ -100,7 +100,7 @@ async def subir_foto(tid: int, request: Request, file: UploadFile = File(...),
                       actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
     t = _titular_de(actor, db, tid)
     data = await file.read()
-    origen = "TOMA_PRESENCIAL" if actor.es_staff else "CARGADA"
+    origen = "TOMA_PRESENCIAL" if actor.es_staff else "CARGA_PREVIA"
     cita = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id,
                                      CitaFoto.estado == "CONFIRMADA").first()
     f = await _guardar_foto(db, actor, t.id, data, file.content_type or "", origen,
@@ -271,9 +271,10 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
     if emitido:
         if body.tipo_tramite == "EMISION":
             raise_err("ERR_CARNE_YA_EMITIDO", "El titular ya tiene un carné emitido", 409)
-        # renovación: el anterior pasa a SUSTITUIDO
-        emitido.estado = "SUSTITUIDO"
-        emitido.sustituido_por = None  # se completa tras flush del nuevo
+        # renovación atómica: ANULADO libera el cupo EMITIDO; tras insertar el
+        # nuevo se marca SUSTITUIDO con sustituido_por (ck_carne_sustitucion).
+        emitido.estado = "ANULADO"
+        db.flush()
     codigo = _generar_codigo(db)
     venc = date.today() + timedelta(days=settings.carne_vigencia_dias)
     qr = util.qr_payload(codigo, t.nombre_completo, body.tipo_tramite, venc)
@@ -284,7 +285,9 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
     db.add(c)
     db.flush()
     if emitido:
+        emitido.estado = "SUSTITUIDO"
         emitido.sustituido_por = c.id
+        db.flush()
     util.bitacora(db, actor, "CARNE_EMITIDO", entidad="carnes", entidad_id=c.codigo,
                   detalle={"tipo_tramite": body.tipo_tramite, "titular": t.identificador},
                   ip=_ip(request))

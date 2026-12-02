@@ -1,0 +1,13 @@
+# Override SOLO para desarrollo local: expone Postgres al host para poder
+# ejecutar database/seed_data_v2.py y las suites tests/unit desde el host.
+# No usar en despliegue (allí la app llega por la red interna `backend`).
+services:
+  postgres:
+    ports:
+      - "55432:5432"
+  redis:
+    ports:
+      - "56379:6379"
+  app1:
+    ports:
+      - "8001:8000"

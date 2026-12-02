@@ -68,7 +68,7 @@ async def request_id_middleware(request: Request, call_next):
 
 @app.exception_handler(ApiError)
 async def api_err(request: Request, exc: ApiError):
-    return api_error_handler(request, exc)
+    return await api_error_handler(request, exc)
 
 
 @app.exception_handler(StarletteHTTPException)

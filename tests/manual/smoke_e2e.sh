@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Smoke E2E del backend Etapa 2 contra docker-compose.dev.yml.
+# Uso: bash tests/manual/smoke_e2e.sh   (requiere app1 en :8001, seed aplicado)
+set -u
+BASE="${BASE:-http://localhost:8001/api/v1}"
+JAR_ADMIN=$(mktemp) JAR_EST=$(mktemp) JAR_ENC=$(mktemp)
+PASS=0 FAIL=0
+IDT="SMK$(date +%s | tail -c 6)"; IDD="${IDT}D"; IDF="${IDT}F"
+chk() { # chk <desc> <expected_substr> <actual>
+  if echo "$3" | grep -q "$2"; then PASS=$((PASS+1)); echo "  ok  $1"
+  else FAIL=$((FAIL+1)); echo "  XX  $1 -> $3"; fi
+}
+req() { curl -s -w '\n%{http_code}' "$@"; }
+body() { echo "$1" | head -n -1; }
+code() { echo "$1" | tail -1; }
+
+echo "== INT-15/infra =="
+R=$(req $BASE/salud);            chk "GET /salud" '"estado":"OK"' "$(body "$R")"
+R=$(req $BASE/health);           chk "GET /health" '"status":"ok"' "$(body "$R")"
+R=$(req $BASE/info);             chk "GET /info node_id" 'app1' "$(body "$R")"
+
+echo "== INT-09 sesión =="
+R=$(req -X POST $BASE/sesion -H 'Content-Type: application/json' \
+      -d '{"code":"estudiante_test","code_verifier":"v"}' -c "$JAR_EST")
+chk "POST /sesion estudiante" '"rol"' "$(body "$R")"; chk "  http 201" '^201$' "$(code "$R")"
+R=$(req -b "$JAR_EST" $BASE/sesion/actual)
+chk "GET /sesion/actual" '"rol":"ESTUDIANTE"' "$(body "$R")"
+R=$(req -b "$JAR_EST" $BASE/mi-expediente)
+chk "GET /mi-expediente" 'ST24001' "$(body "$R")"
+R=$(req $BASE/sesion/actual)
+chk "  sin auth -> 401" 'ERR_NO_AUTENTICADO' "$(body "$R")"; chk "  http 401" '^401$' "$(code "$R")"
+R=$(req -X POST $BASE/sesion -H 'Content-Type: application/json' \
+      -d '{"code":"no_existe","code_verifier":"v"}')
+chk "  login sub inexistente -> 403" 'ERR_ACCESO_DENEGADO' "$(body "$R")"
+
+echo "== INT-10 RBAC titulares =="
+R=$(req -b "$JAR_EST" "$BASE/titulares?tamano=5"); chk "  estudiante /titulares -> 403" 'ERR_ACCESO_DENEGADO' "$(body "$R")"
+R=$(req -X POST $BASE/sesion -H 'Content-Type: application/json' \
+      -d '{"code":"admin_test","code_verifier":"v"}' -c "$JAR_ADMIN")
+chk "POST /sesion admin" '"rol"' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" "$BASE/titulares?q=Estudiante&tamano=3")
+chk "GET /titulares (admin)" '"total"' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" -X POST $BASE/titulares -H 'Content-Type: application/json' -d "{\"identificador\":\"$IDT\",\"tipo\":\"ESTUDIANTE\",\"nombre_completo\":\"Prueba Humo Uno\",\"facultad_codigo\":\"FIA\",\"escuela_codigo\":\"ESFIA\",\"tipo_carta\":\"NUEVO_INGRESO\",\"carta_referencia\":\"SMOKE\"}")
+chk "POST /titulares crea" "$IDT" "$(body "$R")"
+TID=$(echo "$R" | head -n -1 | python -c "import sys,json;print(json.load(sys.stdin)['id'])" 2>/dev/null)
+R=$(req -b "$JAR_ADMIN" -X POST $BASE/titulares -H 'Content-Type: application/json' -d "{\"identificador\":\"$IDT\",\"tipo\":\"ESTUDIANTE\",\"nombre_completo\":\"Duplicado\",\"facultad_codigo\":\"FIA\",\"escuela_codigo\":\"ESFIA\",\"tipo_carta\":\"NUEVO_INGRESO\",\"carta_referencia\":\"X\"}")
+chk "  duplicado -> 409" 'ERR_IDENTIFICADOR_DUPLICADO' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" -X POST $BASE/titulares -H 'Content-Type: application/json' -d "{\"identificador\":\"$IDD\",\"tipo\":\"ESTUDIANTE\",\"nombre_completo\":\"Adscripcion Mala\",\"facultad_codigo\":\"XXX\",\"escuela_codigo\":\"ESFIA\",\"tipo_carta\":\"NUEVO_INGRESO\",\"carta_referencia\":\"X\"}")
+chk "  facultad inválida -> 422" 'ERR_ADSCRIPCION_INVALIDA' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" $BASE/catalogos/adscripciones); chk "GET /catalogos/adscripciones" 'facultad\|FIA\|items' "$(body "$R")"
+
+echo "== INT-14 contacto propio =="
+R=$(req -b "$JAR_EST" -X PATCH $BASE/mi-expediente/contacto -H 'Content-Type: application/json' \
+      -d '{"telefono":"+503 7000-0000"}')
+chk "PATCH /mi-expediente/contacto" '+503 7000-0000' "$(body "$R")"
+R=$(req -b "$JAR_EST" -X PATCH "$BASE/titulares/999999" -H 'Content-Type: application/json' \
+      -d '{"telefono":"x"}')
+chk "  titular ajeno/inexistente -> 404/403" 'ERR_' "$(body "$R")"
+
+echo "== INT-16 citas =="
+R=$(req -b "$JAR_EST" "$BASE/citas/franjas?tamano=5"); chk "GET /citas/franjas" '"items"' "$(body "$R")"
+FRANJA=$(echo "$R" | head -n -1 | python -c "
+import sys,json
+d=json.load(sys.stdin)
+print(next((f['id'] for f in d['items'] if f['disponibles']>0),''))" 2>/dev/null)
+if [ -n "$FRANJA" ]; then
+  R=$(req -b "$JAR_EST" -X POST $BASE/citas -H 'Content-Type: application/json' -d "{\"franja_id\":$FRANJA}")
+  chk "POST /citas reserva" 'CIT-' "$(body "$R")"
+  CITA=$(echo "$R" | head -n -1 | python -c "import sys,json;print(json.load(sys.stdin)['id'])" 2>/dev/null)
+  R=$(req -b "$JAR_EST" -X POST $BASE/citas -H 'Content-Type: application/json' -d "{\"franja_id\":$FRANJA}")
+  chk "  segunda cita -> 409" 'ERR_CITA_DUPLICADA' "$(body "$R")"
+  R=$(req -b "$JAR_EST" -X DELETE "$BASE/citas/$CITA"); chk "DELETE /citas cancela" 'CANCELADA' "$(body "$R")"
+else echo "  --  sin franjas con cupo"; fi
+
+echo "== INT-11 fotos =="
+python - <<'PY'
+from PIL import Image
+Image.new('RGB',(80,100),(200,30,30)).save('tests/manual/.foto_smoke.jpg','JPEG')
+PY
+R=$(req -b "$JAR_EST" -X POST "$BASE/titulares/1/fotografias" -F "file=@tests/manual/.foto_smoke.jpg;type=image/jpeg")
+chk "POST foto (estudiante)" '"estado":"CARGADA"' "$(body "$R")"
+FID=$(echo "$R" | head -n -1 | python -c "import sys,json;print(json.load(sys.stdin)['id'])" 2>/dev/null)
+R=$(req -b "$JAR_EST" "$BASE/fotografias/$FID/contenido" -o /dev/null -w '%{http_code} %{content_type}')
+chk "GET foto/contenido" 'image/jpeg' "$R"
+R=$(req -b "$JAR_ADMIN" -X POST "$BASE/fotografias/$FID/confirmacion" -H 'Content-Type: application/json' -d '{"presente":false}')
+chk "  confirmación sin presente -> 422" 'ERR_PRESENCIA_REQUERIDA' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" -X POST "$BASE/fotografias/$FID/confirmacion" -H 'Content-Type: application/json' -d '{"presente":true}')
+chk "POST confirmación (admin)" '"estado":"CONFIRMADA"' "$(body "$R")"
+echo "== INT-12 carnés =="
+# titular 1 (estudiante_test) tiene foto confirmada recién; necesita solvencia stub
+if [ -n "$FID" ]; then
+  R=$(req -b "$JAR_ADMIN" -X POST $BASE/carnes -H 'Content-Type: application/json' \
+      -d "{\"titular_id\":1,\"fotografia_id\":$FID,\"tipo_tramite\":\"EMISION\"}")
+  if echo "$R" | grep -q 'ERR_CARNE_YA_EMITIDO'; then
+    R=$(req -b "$JAR_ADMIN" -X POST $BASE/carnes -H 'Content-Type: application/json' \
+        -d "{\"titular_id\":1,\"fotografia_id\":$FID,\"tipo_tramite\":\"RENOVACION\"}")
+    chk "POST /carnes renovación" '"codigo":"[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9]"' "$(body "$R")"
+  else
+    chk "POST /carnes emisión" '"codigo":"[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9]"' "$(body "$R")"
+  fi
+else
+  R='{}'; chk "POST /carnes emisión (sin foto)" 'ERR_' "$(body "$R")"
+fi
+CARNE=$(echo "$R" | head -n -1 | python -c "import sys,json;print(json.load(sys.stdin).get('codigo',''))" 2>/dev/null)
+if [ -n "$CARNE" ]; then
+  R=$(req -b "$JAR_ADMIN" "$BASE/carnes/$CARNE"); chk "GET /carnes/{codigo}" "$CARNE" "$(body "$R")"
+  R=$(req -b "$JAR_ADMIN" "$BASE/carnes/$CARNE/imprimible"); chk "GET /imprimible" 'foto_url' "$(body "$R")"
+  R=$(req "$BASE/carnes/$CARNE/verificacion"); chk "GET /verificacion público" '"vigente":true' "$(body "$R")"
+  R=$(req -b "$JAR_EST" "$BASE/titulares/1/carne"); chk "GET /titulares/1/carne" "$CARNE" "$(body "$R")"
+  R=$(req -b "$JAR_ADMIN" -X POST $BASE/carnes -H 'Content-Type: application/json' -d "{\"titular_id\":1,\"fotografia_id\":$FID,\"tipo_tramite\":\"EMISION\"}")
+  chk "  re-emisión -> 409" 'ERR_CARNE_YA_EMITIDO' "$(body "$R")"
+  R=$(req -b "$JAR_EST" -X DELETE "$BASE/fotografias/$FID")
+  chk "  borrar foto vinculada -> 409" 'ERR_FOTO_VINCULADA' "$(body "$R")"
+fi
+
+echo "== INT-13 carta egresado =="
+# Fixture: SMOKE01 como EGRESADO calificado (los 78 egresados del seed ya tienen carta)
+if [ -n "$TID" ]; then
+  docker compose -f deploy/docker-compose.yml exec -T postgres psql -U tpi115 -d tpi115 -q -c     "INSERT INTO datos_academicos (titular_id, calidad, cum, carrera_finalizada, cuota_mensual) VALUES ($TID,'EGRESADO',8.5,true,0) ON CONFLICT (titular_id) DO UPDATE SET calidad='EGRESADO', cum=8.5, carrera_finalizada=true" >/dev/null
+  R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: application/json' -d "{\"titular_id\":$TID}")
+  chk "POST carta (EG 8.5)" 'CE-' "$(body "$R")"
+else
+  R='{}'; chk "POST carta (sin titular)" 'ERR_' "$(body "$R")"
+fi
+CARTA=$(echo "$R" | head -n -1 | python -c "import sys,json;print(json.load(sys.stdin).get('numero',''))" 2>/dev/null)
+if [ -n "$CARTA" ]; then
+  R=$(req -b "$JAR_ADMIN" "$BASE/cartas-egresado/$CARTA"); chk "GET carta" "$CARTA" "$(body "$R")"
+  R=$(req -b "$JAR_ADMIN" "$BASE/cartas-egresado/$CARTA/documento"); chk "GET /documento html" 'Carta de egresado' "$(body "$R")"
+fi
+R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: application/json' -d '{"titular_id":6}')
+chk "  CUM 6.9 -> 422" 'ERR_REQUISITOS_CARTA_NO_CUMPLIDOS' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: application/json' -d "{\"titular_id\":$TID}")
+chk "  duplicada -> ERR_" 'ERR_' "$(body "$R")"
+
+echo "== INT-03/05/08 ofrecidas (Bearer servicio) =="
+SVC="Authorization: Bearer svc_colecturia_test_1LqB4viOr19S3-1G"
+R=$(req -H "$SVC" "$BASE/estudiantes/ST24001/cuota-mensual"); chk "cuota-mensual" 'cuota_mensual' "$(body "$R")"
+R=$(req -H "$SVC" "$BASE/estudiantes/EG24070/datos-academicos"); chk "datos-academicos" '"calidad":"EGRESADO"' "$(body "$R")"
+[ -n "$CARNE" ] && { R=$(req -H "$SVC" "$BASE/carnes/$CARNE/vigencia"); chk "carnes/vigencia" '"estado":"EMITIDO"' "$(body "$R")"; }
+R=$(req "$BASE/estudiantes/ST24001/cuota-mensual"); chk "  sin credencial -> 401" 'ERR_' "$(body "$R")"
+R=$(req -H "Authorization: Bearer svc_mala" "$BASE/estudiantes/ST24001/cuota-mensual")
+chk "  credencial mala -> 401" 'ERR_CREDENCIAL_SERVICIO_INVALIDA' "$(body "$R")"
+
+echo "== INT-17 bitácora + admin =="
+R=$(req -b "$JAR_ADMIN" "$BASE/bitacora?tamano=5"); chk "GET /bitacora" '"total"' "$(body "$R")"
+R=$(req -b "$JAR_EST" "$BASE/bitacora"); chk "  estudiante /bitacora -> 403" 'ERR_ACCESO_DENEGADO' "$(body "$R")"
+R=$(req -b "$JAR_ADMIN" "$BASE/entorno"); chk "GET /entorno" 'app_env_mode' "$(body "$R")"
+R=$(req -b "$JAR_EST" "$BASE/entorno"); chk "  estudiante /entorno -> 403" 'ERR_ACCESO_DENEGADO' "$(body "$R")"
+
+echo "== cierre de sesión =="
+R=$(req -b "$JAR_EST" -X POST $BASE/sesion/cierre); chk "POST /sesion/cierre 204" '^204$' "$(code "$R")"
+R=$(req -b "$JAR_EST" $BASE/sesion/actual); chk "  token revocado -> 401" 'ERR_TOKEN_REVOCADO\|ERR_NO_AUTENTICADO' "$(body "$R")"
+
+echo; echo "RESULTADO: $PASS ok, $FAIL fallos"
+rm -f "$JAR_ADMIN" "$JAR_EST" "$JAR_ENC"
+[ $FAIL -eq 0 ]
