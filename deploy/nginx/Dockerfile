@@ -3,7 +3,7 @@ WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-ARG VITE_API_BASE=/api
+ARG VITE_API_BASE=/api/v1
 ARG VITE_CDN_BASE_URL=/
 ENV VITE_API_BASE=$VITE_API_BASE VITE_CDN_BASE_URL=$VITE_CDN_BASE_URL
 RUN npm run build
