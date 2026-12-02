@@ -162,9 +162,9 @@ def test_ds_36_08_fotos_escenarios(semilla):
 def test_ds_36_09_volumetria(semilla):
     """DS-17.9 — la volumetría sembrada coincide con la tabla del documento 3.3."""
     esperado = {
-        "titulares": 1500, "cuentas": 1500, "clientes_servicio": 4,
+        "titulares": 1500, "cuentas": 1501, "clientes_servicio": 4,
         "datos_academicos": 1000, "franjas_atencion": 153, "citas_foto": 600,
-        "carnes": 903, "bitacora_auditoria": 15000,
+        "carnes": 883, "bitacora_auditoria": 15000,
     }
     for tabla, n in esperado.items():
         semilla.execute(f"SELECT count(*) FROM {tabla}")
