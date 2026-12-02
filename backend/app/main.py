@@ -1,11 +1,14 @@
+import uuid
+
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.errors import ApiError, api_error_handler, error_body, raise_err
 
 app = FastAPI(
     title=settings.app_name,
@@ -24,37 +27,45 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def security_headers(request: Request, call_next):
+async def request_id_middleware(request: Request, call_next):
+    """request_id por petición + cabeceras de seguridad (RNF-07)."""
+    rid = request.headers.get("x-request-id") or str(uuid.uuid4())
+    request.state.request_id = rid
     response = await call_next(request)
+    response.headers["X-Request-ID"] = rid
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault(
-        "Content-Security-Policy", "default-src 'self'"
-    )
+    response.headers.setdefault("Content-Security-Policy", "default-src 'self'")
     return response
 
 
+@app.exception_handler(ApiError)
+async def api_err(request: Request, exc: ApiError):
+    return api_error_handler(request, exc)
+
+
 @app.exception_handler(StarletteHTTPException)
-async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"error": {"code": exc.status_code, "message": exc.detail}},
-    )
+async def http_exc(request: Request, exc: StarletteHTTPException):
+    mapping = {404: ("ERR_RECURSO_NO_ENCONTRADO", "Recurso no encontrado"),
+               405: ("ERR_METODO_NO_PERMITIDO", "Método no permitido"),
+               401: ("ERR_NO_AUTENTICADO", "No autenticado")}
+    code, msg = mapping.get(exc.status_code, ("ERR_SOLICITUD_INVALIDA", str(exc.detail)))
+    err = ApiError(code, msg, exc.status_code)
+    return JSONResponse(status_code=exc.status_code, content=error_body(request, err))
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    return JSONResponse(
-        status_code=422,
-        content={
-            "error": {
-                "code": 422,
-                "message": "validation error",
-                "details": exc.errors(),
-            }
-        },
-    )
+async def valid_exc(request: Request, exc: RequestValidationError):
+    err = ApiError("ERR_SOLICITUD_INVALIDA", "La solicitud no es válida", 400,
+                   detalle=exc.errors())
+    return JSONResponse(status_code=400, content=error_body(request, err))
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):
+    err = ApiError("ERR_BD_NO_DISPONIBLE", "Error interno del servidor", 500)
+    return JSONResponse(status_code=500, content=error_body(request, err))
 
 
 app.include_router(api_router)

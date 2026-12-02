@@ -1,0 +1,289 @@
+"""Titulares (INT-10), expediente propio (INT-14) y citas (INT-16)."""
+import re
+import secrets
+from datetime import date, datetime, timezone
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.deps import Actor, usuario_actual, exigir_staff, titular_del_actor
+from app.core.errors import raise_err
+from app.db.session import get_db
+from app.models.domain import (CitaFoto, DatosAcademicos, FranjaAtencion, Titular)
+from app.services import externals, util
+
+router = APIRouter(tags=["titulares"])
+
+TIPOS = {"ESTUDIANTE", "DOCENTE", "EMPLEADO"}
+CAMPOS_BLOQUEADOS_USUARIO = {"identificador", "tipo", "estado", "facultad_codigo",
+                             "escuela_codigo", "carrera_codigo", "tipo_carta", "carta_referencia"}
+
+
+class TitularIn(BaseModel):
+    identificador: str = Field(min_length=1, max_length=20)
+    tipo: str
+    nombre_completo: str = Field(min_length=3, max_length=150)
+    fecha_nacimiento: date | None = None
+    telefono: str | None = Field(None, max_length=30)
+    correo: str | None = Field(None, max_length=150)
+    direccion: str | None = Field(None, max_length=200)
+    facultad_codigo: str = Field(min_length=1, max_length=20)
+    escuela_codigo: str | None = Field(None, max_length=20)
+    carrera_codigo: str | None = Field(None, max_length=20)
+    tipo_carta: str
+    carta_referencia: str = Field(min_length=1, max_length=50)
+
+
+class TitularPatch(BaseModel):
+    nombre_completo: str | None = Field(None, min_length=3, max_length=150)
+    fecha_nacimiento: date | None = None
+    telefono: str | None = Field(None, max_length=30)
+    correo: str | None = Field(None, max_length=150)
+    direccion: str | None = Field(None, max_length=200)
+    facultad_codigo: str | None = Field(None, max_length=20)
+    escuela_codigo: str | None = Field(None, max_length=20)
+    carrera_codigo: str | None = Field(None, max_length=20)
+    tipo_carta: str | None = None
+    carta_referencia: str | None = Field(None, max_length=50)
+
+
+class ContactoPatch(BaseModel):
+    telefono: str | None = Field(None, max_length=30)
+    correo: str | None = Field(None, max_length=150)
+    direccion: str | None = Field(None, max_length=200)
+
+
+def _titular_json(t: Titular) -> dict:
+    return {"id": t.id, "identificador": t.identificador, "tipo": t.tipo, "estado": t.estado,
+            "nombre_completo": t.nombre_completo,
+            "fecha_nacimiento": t.fecha_nacimiento.isoformat() if t.fecha_nacimiento else None,
+            "telefono": t.telefono, "correo": t.correo, "direccion": t.direccion,
+            "facultad_codigo": t.facultad_codigo, "escuela_codigo": t.escuela_codigo,
+            "carrera_codigo": t.carrera_codigo, "tipo_carta": t.tipo_carta,
+            "carta_referencia": t.carta_referencia}
+
+
+def _get_titular(db: Session, tid: int) -> Titular:
+    t = db.query(Titular).filter(Titular.id == tid).first()
+    if not t:
+        raise_err("ERR_RECURSO_NO_ENCONTRADO", "Titular no encontrado", 404)
+    return t
+
+
+def _validar_adscripcion(fac: str, esc: str | None, car: str | None) -> None:
+    if not externals.validar_adscripcion(fac, esc, car):
+        raise_err("ERR_ADSCRIPCION_INVALIDA", "La adscripción no existe en el catálogo", 422)
+
+
+@router.post("/titulares", status_code=201)
+async def crear_titular(body: TitularIn, request: Request, actor: Actor = Depends(exigir_staff),
+                        db: Session = Depends(get_db)):
+    if body.tipo not in TIPOS:
+        raise_err("ERR_SOLICITUD_INVALIDA", "tipo debe ser ESTUDIANTE, DOCENTE o EMPLEADO", 400)
+    if db.query(Titular).filter(Titular.identificador == body.identificador).first():
+        raise_err("ERR_IDENTIFICADOR_DUPLICADO", "El identificador ya está registrado", 409)
+    _validar_adscripcion(body.facultad_codigo, body.escuela_codigo, body.carrera_codigo)
+    t = Titular(**body.model_dump(), creado_por=actor.cuenta_id,
+                ip_origen=request.client.host if request.client else None)
+    db.add(t)
+    db.flush()
+    util.bitacora(db, actor, "TITULAR_CREADO", entidad="titulares", entidad_id=t.id,
+                  detalle={"identificador": t.identificador},
+                  ip=request.client.host if request.client else None)
+    db.commit()
+    return _titular_json(t)
+
+
+@router.get("/titulares")
+async def listar_titulares(actor: Actor = Depends(exigir_staff), db: Session = Depends(get_db),
+                           q: str | None = Query(None), estado: str | None = Query(None),
+                           pagina: int = Query(1, ge=1), tamano: int = Query(50, ge=1, le=200)):
+    query = db.query(Titular)
+    if q:
+        query = query.filter(Titular.identificador.ilike(f"%{q}%") |
+                             Titular.nombre_completo.ilike(f"%{q}%"))
+    if estado:
+        query = query.filter(Titular.estado == estado)
+    total = query.count()
+    rows = query.order_by(Titular.id).offset((pagina - 1) * tamano).limit(tamano).all()
+    return {"total": total, "pagina": pagina, "tamano": tamano,
+            "items": [_titular_json(t) for t in rows]}
+
+
+@router.get("/titulares/{tid}")
+async def ver_titular(tid: int, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    t = _get_titular(db, tid)
+    if not actor.es_staff:
+        propio = titular_del_actor(actor, db)
+        if propio.id != t.id:
+            raise_err("ERR_ACCESO_DENEGADO", "Solo puedes ver tu propio expediente", 403)
+    return _titular_json(t)
+
+
+@router.patch("/titulares/{tid}")
+async def editar_titular(tid: int, body: TitularPatch, request: Request,
+                          actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """RN-19/RN-24: el Encargado edita todo; el Usuario solo sus campos de contacto."""
+    t = _get_titular(db, tid)
+    cambios = body.model_dump(exclude_unset=True)
+    if not actor.es_staff:
+        propio = titular_del_actor(actor, db)
+        if propio.id != t.id:
+            raise_err("ERR_ACCESO_DENEGADO", "Solo puedes editar tu propio expediente", 403)
+        bloqueados = set(cambios) & CAMPOS_BLOQUEADOS_USUARIO
+        if bloqueados:
+            raise_err("ERR_CAMPO_BLOQUEADO", f"Campos no editables: {sorted(bloqueados)}", 403)
+    if cambios.get("facultad_codigo") or cambios.get("escuela_codigo") or cambios.get("carrera_codigo"):
+        _validar_adscripcion(cambios.get("facultad_codigo", t.facultad_codigo),
+                             cambios.get("escuela_codigo", t.escuela_codigo),
+                             cambios.get("carrera_codigo", t.carrera_codigo))
+    for k, v in cambios.items():
+        setattr(t, k, v)
+    t.modificado_en = datetime.now(timezone.utc)
+    t.modificado_por = actor.cuenta_id
+    t.ip_origen = request.client.host if request.client else None
+    util.bitacora(db, actor, "TITULAR_EDITADO", entidad="titulares", entidad_id=t.id,
+                  detalle={"campos": sorted(cambios)}, ip=t.ip_origen)
+    db.commit()
+    return _titular_json(t)
+
+
+@router.post("/titulares/{tid}/inactivacion", status_code=200)
+async def inactivar_titular(tid: int, request: Request, actor: Actor = Depends(exigir_staff),
+                             db: Session = Depends(get_db)):
+    t = _get_titular(db, tid)
+    if t.estado == "INACTIVO":
+        raise_err("ERR_SOLICITUD_INVALIDA", "El titular ya está inactivo", 400)
+    t.estado = "INACTIVO"
+    t.modificado_en = datetime.now(timezone.utc)
+    t.modificado_por = actor.cuenta_id
+    t.ip_origen = request.client.host if request.client else None
+    util.bitacora(db, actor, "TITULAR_INACTIVADO", entidad="titulares", entidad_id=t.id,
+                  detalle={"estado_previo": "ACTIVO"}, ip=t.ip_origen)
+    db.commit()
+    return _titular_json(t)
+
+
+@router.get("/catalogos/adscripciones")
+async def catalogos_adscripciones(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """INT-07 expuesta: facultades/escuelas/carreras para formularios."""
+    data = await externals.catalogos()
+    return data
+
+
+# ---------- INT-14: mi expediente ----------
+
+@router.get("/mi-expediente")
+async def mi_expediente(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    t = titular_del_actor(actor, db)
+    d = db.query(DatosAcademicos).filter(DatosAcademicos.titular_id == t.id).first()
+    return {**_titular_json(t),
+            "datos_academicos": ({"calidad": d.calidad,
+                                  "cum": float(d.cum) if d.cum is not None else None,
+                                  "carrera_finalizada": d.carrera_finalizada,
+                                  "cuota_mensual": float(d.cuota_mensual)} if d else None),
+            "campos_editables": ["telefono", "correo", "direccion"]}
+
+
+@router.patch("/mi-expediente/contacto")
+async def mi_contacto(body: ContactoPatch, request: Request,
+                      actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    t = titular_del_actor(actor, db)
+    cambios = body.model_dump(exclude_unset=True)
+    for k, v in cambios.items():
+        setattr(t, k, v)
+    t.modificado_en = datetime.now(timezone.utc)
+    t.modificado_por = actor.cuenta_id
+    util.bitacora(db, actor, "CONTACTO_EDITADO", entidad="titulares", entidad_id=t.id,
+                  detalle={"campos": sorted(cambios)})
+    db.commit()
+    return _titular_json(t)
+
+
+# ---------- INT-16: citas ----------
+
+def _cita_json(c: CitaFoto) -> dict:
+    return {"id": c.id, "titular_id": c.titular_id, "franja_id": c.franja_id,
+            "estado": c.estado, "comprobante": c.comprobante,
+            "solicitada_en": c.solicitada_en.isoformat() if c.solicitada_en else None,
+            "atendida_en": c.atendida_en.isoformat() if c.atendida_en else None}
+
+
+@router.get("/citas/franjas")
+async def franjas(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db),
+                  fecha: date | None = Query(None)):
+    q = db.query(FranjaAtencion).filter(FranjaAtencion.activo.is_(True))
+    if fecha:
+        q = q.filter(FranjaAtencion.fecha == fecha)
+    else:
+        q = q.filter(FranjaAtencion.fecha >= date.today())
+    rows = q.order_by(FranjaAtencion.fecha, FranjaAtencion.hora_inicio).limit(60).all()
+    return {"items": [{"id": f.id, "fecha": f.fecha.isoformat(),
+                       "hora_inicio": f.hora_inicio.isoformat(), "hora_fin": f.hora_fin.isoformat(),
+                       "cupo_max": f.cupo_max, "cupos_ocupados": f.cupos_ocupados,
+                       "disponibles": max(0, f.cupo_max - f.cupos_ocupados)} for f in rows]}
+
+
+class CitaIn(BaseModel):
+    franja_id: int
+
+
+@router.post("/citas", status_code=201)
+async def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usuario_actual),
+                     db: Session = Depends(get_db)):
+    t = titular_del_actor(actor, db)
+    if t.estado != "ACTIVO":
+        raise_err("ERR_TITULAR_INACTIVO", "El titular está inactivo", 409)
+    vigente = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id,
+                                        CitaFoto.estado.in_(["CONFIRMADA", "ATENDIDA"])).first()
+    if vigente:
+        raise_err("ERR_CITA_DUPLICADA", "Ya tienes una cita vigente", 409)
+    f = db.query(FranjaAtencion).filter(FranjaAtencion.id == body.franja_id).first()
+    if not f or not f.activo:
+        raise_err("ERR_FRANJA_NO_DISPONIBLE", "La franja no está disponible", 422)
+    if f.cupos_ocupados >= f.cupo_max:
+        raise_err("ERR_SIN_CUPO", "La franja no tiene cupos disponibles", 409)
+    f.cupos_ocupados += 1
+    c = CitaFoto(titular_id=t.id, franja_id=f.id, estado="CONFIRMADA",
+                 comprobante="CIT-" + secrets.token_hex(4).upper(),
+                 creada_por=actor.cuenta_id, ip_origen=request.client.host if request.client else None)
+    db.add(c)
+    util.bitacora(db, actor, "CITA_CREADA", entidad="citas_foto", detalle={"comprobante": c.comprobante},
+                  ip=c.ip_origen)
+    db.commit()
+    db.refresh(c)
+    return _cita_json(c)
+
+
+@router.get("/citas")
+async def mis_citas(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    if actor.es_staff:
+        rows = db.query(CitaFoto).order_by(CitaFoto.id.desc()).limit(100).all()
+    else:
+        t = titular_del_actor(actor, db)
+        rows = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id).all()
+    return {"items": [_cita_json(c) for c in rows]}
+
+
+@router.delete("/citas/{cid}", status_code=200)
+async def cancelar_cita(cid: int, request: Request, actor: Actor = Depends(usuario_actual),
+                        db: Session = Depends(get_db)):
+    c = db.query(CitaFoto).filter(CitaFoto.id == cid).first()
+    if not c:
+        raise_err("ERR_RECURSO_NO_ENCONTRADO", "Cita no encontrada", 404)
+    if not actor.es_staff:
+        t = titular_del_actor(actor, db)
+        if c.titular_id != t.id:
+            raise_err("ERR_ACCESO_DENEGADO", "Solo puedes cancelar tu cita", 403)
+    if c.estado != "CONFIRMADA":
+        raise_err("ERR_SOLICITUD_INVALIDA", "Solo se cancelan citas confirmadas", 400)
+    c.estado = "CANCELADA"
+    f = db.query(FranjaAtencion).filter(FranjaAtencion.id == c.franja_id).first()
+    if f and f.cupos_ocupados > 0:
+        f.cupos_ocupados -= 1
+    util.bitacora(db, actor, "CITA_CANCELADA", entidad="citas_foto", entidad_id=c.id,
+                  ip=request.client.host if request.client else None)
+    db.commit()
+    return _cita_json(c)
