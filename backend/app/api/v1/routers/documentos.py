@@ -95,6 +95,23 @@ async def listar_fotos(tid: int, actor: Actor = Depends(usuario_actual), db: Ses
     return {"items": [_foto_json(f) for f in rows]}
 
 
+@router.get("/fotografias/pendientes")
+async def fotos_pendientes(actor: Actor = Depends(exigir_staff), db: Session = Depends(get_db)):
+    """Cola de gestión presencial (Fig. 17): fotos CARGADA esperando confirmación."""
+    rows = (db.query(Fotografia, Titular)
+            .join(Titular, Titular.id == Fotografia.titular_id)
+            .filter(Fotografia.estado == "CARGADA")
+            .order_by(Fotografia.id.desc()).limit(100).all())
+    vinculada = {r[0] for r in db.query(Carne.fotografia_id)
+                 .filter(Carne.fotografia_id.in_([f.id for f, _ in rows] or [0])).all()}
+    return {"items": [{"id": f.id, "titular_id": f.titular_id,
+                       "identificador": t.identificador, "titular": t.nombre_completo,
+                       "estado": f.estado, "formato": f.formato,
+                       "tamano_bytes": f.tamano_bytes, "origen": f.origen,
+                       "creado_en": f.creado_en.isoformat() if f.creado_en else None,
+                       "vinculada_a_carne": f.id in vinculada} for f, t in rows]}
+
+
 @router.post("/titulares/{tid}/fotografias", status_code=201)
 async def subir_foto(tid: int, request: Request, file: UploadFile = File(...),
                       actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
@@ -392,6 +409,20 @@ async def emitir_carta(body: CartaIn, request: Request, actor: Actor = Depends(e
                   detalle={"titular": t.identificador, "cum": float(d.cum)}, ip=_ip(request))
     db.commit()
     db.refresh(c)
+    return _carta_json(c)
+
+
+@router.get("/titulares/{tid}/carta")
+async def carta_del_titular(tid: int, actor: Actor = Depends(usuario_actual),
+                            db: Session = Depends(get_db)):
+    """Carta de egresado del titular (propia para el usuario, cualquiera para staff)."""
+    if not actor.es_staff:
+        propio = titular_del_actor(actor, db)
+        if propio.id != tid:
+            raise_err("ERR_ACCESO_DENEGADO", "Solo tu propia carta", 403)
+    c = db.query(CartaEgresado).filter(CartaEgresado.titular_id == tid).first()
+    if not c:
+        raise_err("ERR_RECURSO_NO_ENCONTRADO", "El titular no tiene carta de egresado", 404)
     return _carta_json(c)
 
 
