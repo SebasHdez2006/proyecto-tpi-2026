@@ -13,7 +13,7 @@ import pytest
 from conftest import expect_pg_error, mk_titular
 
 INS_F = ("INSERT INTO fotografias (titular_id, formato, tamano_bytes, origen, "
-         "estado, es_activa) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id")
+         "estado, es_activa, confirmada_en) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id")
 INS_A = ("INSERT INTO fotografia_archivos (fotografia_id, contenido, checksum_sha256) "
          "VALUES (%s,%s,%s)")
 
@@ -21,12 +21,17 @@ BLOB = b"\x89PNG\r\n\x1a\n" + b"0" * 64          # pseudo-PNG válido para el DD
 SHA = hashlib.sha256(BLOB).hexdigest()
 
 
+def _conf_en(estado):
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc) if estado == "CONFIRMADA" else None
+
+
 def _mk_foto(cur, tid, **kw):
     base = dict(formato="PNG", tam=1024, origen="CARGA_PREVIA",
                 estado="CARGADA", activa=True)
     base.update(kw)
     cur.execute(INS_F, (tid, base["formato"], base["tam"], base["origen"],
-                        base["estado"], base["activa"]))
+                        base["estado"], base["activa"], _conf_en(base["estado"])))
     return cur.fetchone()[0]
 
 
@@ -58,7 +63,7 @@ def test_ds_foto_dominios(cur, conn, ds, kw, sqlstate):
         base.update(kw)
         expect_pg_error(cur, conn, sqlstate, INS_F,
                         (tid, base["formato"], base["tam"], base["origen"],
-                         base["estado"], base["activa"]))
+                         base["estado"], base["activa"], _conf_en(base["estado"])))
 
 
 def test_ds_33_13_una_activa_por_titular(cur, conn):
@@ -66,7 +71,7 @@ def test_ds_33_13_una_activa_por_titular(cur, conn):
     tid = mk_titular(cur, "ESTUDIANTE")
     _mk_foto(cur, tid, estado="CONFIRMADA", activa=True)
     expect_pg_error(cur, conn, "23505", INS_F,
-                    (tid, "PNG", 100, "CARGA_PREVIA", "CARGADA", True))
+                    (tid, "PNG", 100, "CARGA_PREVIA", "CARGADA", True, None))
     # una segunda NO activa sí se permite (historial)
     _mk_foto(cur, tid, estado="CARGADA", activa=False)
     conn.rollback()
@@ -96,4 +101,4 @@ def test_ds_33_15_checksum_longitud(cur, conn):
 def test_ds_33_16_foto_fk_titular(cur, conn):
     """DS-14.16 — la foto exige titular existente."""
     expect_pg_error(cur, conn, "23503", INS_F,
-                    (999999999, "PNG", 100, "CARGA_PREVIA", "CARGADA", True))
+                    (999999999, "PNG", 100, "CARGA_PREVIA", "CARGADA", True, None))

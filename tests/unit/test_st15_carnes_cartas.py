@@ -16,7 +16,7 @@ INS_C = ("INSERT INTO carnes (codigo, titular_id, fotografia_id, tipo_tramite, "
          "estado, fecha_emision, fecha_vencimiento, monto_derecho, datos_qr, "
          "emitido_por) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id")
 INS_F = ("INSERT INTO fotografias (titular_id, formato, tamano_bytes, origen, "
-         "estado, es_activa) VALUES (%s,'PNG',100,'CARGA_PREVIA','CONFIRMADA',true) RETURNING id")
+         "estado, es_activa, confirmada_en) VALUES (%s,'PNG',100,'CARGA_PREVIA','CONFIRMADA',true,now()) RETURNING id")
 INS_CT = ("INSERT INTO cartas_egresado (titular_id, calidad_al_emitir, "
           "cum_al_emitir, emitida_por) VALUES (%s,%s,%s,%s) RETURNING id")
 
