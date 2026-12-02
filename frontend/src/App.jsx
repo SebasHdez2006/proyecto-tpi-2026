@@ -44,6 +44,10 @@ function Login({ onLogin }) {
               <button className="btn btn-primary w-100" disabled={busy}>
                 {busy ? 'Canjeando…' : 'Canjear código'}
               </button>
+              <p className="text-muted small mt-2 mb-0">
+                Pruebas: <code>estudiante_test</code>, <code>encargado_test</code>, <code>admin_test</code>
+                {' '}o cualquier identificador (ST24001, EG24075…).
+              </p>
             </form>
           )}
           {err && <p className="text-danger small mt-2 mb-0">{err}</p>}

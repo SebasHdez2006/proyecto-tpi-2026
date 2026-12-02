@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.deps import Actor, usuario_actual
 from app.core.errors import raise_err
 from app.db.session import get_db
-from app.models.domain import Cuenta
+from app.models.domain import Cuenta, Titular
 from app.services import session_store, util
 
 router = APIRouter(tags=["sesion"])
@@ -67,6 +67,15 @@ async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: 
     claims = pyjwt.decode(access, options={"verify_signature": False})
     sub = claims.get("sub")
     cuenta = db.query(Cuenta).filter(Cuenta.sub == sub, Cuenta.activa.is_(True)).first()
+    if not cuenta and settings.integracion_modo == "STUB" and settings.app_entorno != "PRODUCCION":
+        # STUB: también se acepta el identificador del titular como alias del sub
+        # (los subs reales los emitiría el IdP; en pruebas facilita entrar como ST24001).
+        t = db.query(Titular).filter(Titular.identificador == sub).first()
+        if t:
+            cuenta = db.query(Cuenta).filter(Cuenta.titular_id == t.id,
+                                             Cuenta.activa.is_(True)).first()
+            if cuenta:
+                sub = cuenta.sub
     if not cuenta:
         raise_err("ERR_ACCESO_DENEGADO", "La cuenta no existe o está inactiva", 403)
     sid = str(uuid.uuid4())
