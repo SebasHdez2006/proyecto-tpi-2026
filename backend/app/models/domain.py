@@ -4,9 +4,9 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from sqlalchemy import (BigInteger, Boolean, CHAR, Date, DateTime, ForeignKey,
-                        INET, Integer, LargeBinary, Numeric, String, Text,
+                        Integer, LargeBinary, Numeric, String, Text,
                         Time, UniqueConstraint, func, text)
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -114,7 +114,9 @@ class Fotografia(Base):
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     modificado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     modificado_por: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("cuentas.id"))
-    archivo: Mapped["FotografiaArchivo"] = relationship(back_populates="foto", uselist=False, cascade="all, delete-orphan")
+    archivo: Mapped["FotografiaArchivo"] = relationship(back_populates="foto", uselist=False,
+                                                        cascade="all, delete-orphan",
+                                                        passive_deletes=True)
 
 
 class FotografiaArchivo(Base):

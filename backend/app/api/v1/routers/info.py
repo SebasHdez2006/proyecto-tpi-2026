@@ -15,6 +15,6 @@ def get_info():
         "node_id": settings.node_id,
         "hostname": socket.gethostname(),
         "environment": settings.environment,
-        "cdn_base_url": settings.cdn_base_url,
+        "cdn_base_url": settings.vite_cdn_base_url,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }

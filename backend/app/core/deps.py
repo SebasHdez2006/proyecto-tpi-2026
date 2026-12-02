@@ -80,26 +80,41 @@ def _claims_a_actor(claims: dict) -> tuple[str, str]:
     return sub, rol
 
 
-async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Actor:
-    """Usuario autenticado: JWT válido + sesión viva en Redis."""
-    token = _token_de(request)
-    if not token:
-        raise_err("ERR_NO_AUTENTICADO", "Falta el token de acceso")
-    claims = _validar_jwt(token)
-    sub, rol = _claims_a_actor(claims)
-    sid = request.cookies.get(settings.session_cookie_name) or claims.get("sid")
-    jti = claims.get("jti")
-    if jti and session_store.jti_revocado(jti):
-        raise_err("ERR_TOKEN_REVOCADO", "El token fue revocado")
-    if not sid or not session_store.sesion_activa(sid, jti, sub):
-        raise_err("ERR_TOKEN_REVOCADO", "La sesión no existe o fue revocada")
+def _actor_desde_cuenta(db: Session, sub: str, rol: str) -> Actor:
     cuenta = db.query(Cuenta).filter(Cuenta.sub == sub, Cuenta.activa.is_(True)).first()
     if not cuenta:
         raise_err("ERR_ACCESO_DENEGADO", "La cuenta no está activa")
-    if rol and cuenta.rol != rol:
-        rol = cuenta.rol  # el rol real manda (fuente de verdad en BD)
     return Actor(kind="usuario", sub=sub, rol=rol or cuenta.rol, cuenta_id=cuenta.id,
                  request_id=uuid.uuid4())
+
+
+async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Actor:
+    """Usuario autenticado. Dos credenciales válidas (BFF):
+
+    - `Authorization: Bearer <jwt>`: valida firma/JWKS + jti no revocado + sesión viva.
+    - Cookie `carne_sesion` (HttpOnly): contiene `sid`; la sesión vive en Redis.
+    """
+    token = _token_de(request)
+    if token:
+        claims = _validar_jwt(token)
+        sub, rol = _claims_a_actor(claims)
+        sid = request.cookies.get(settings.session_cookie_name) or claims.get("sid")
+        jti = claims.get("jti")
+        if jti and session_store.jti_revocado(jti):
+            raise_err("ERR_TOKEN_REVOCADO", "El token fue revocado")
+        if not sid or not session_store.sesion_activa(sid, jti, sub):
+            raise_err("ERR_TOKEN_REVOCADO", "La sesión no existe o fue revocada")
+        return _actor_desde_cuenta(db, sub, rol)
+
+    sid = (request.cookies.get(settings.session_cookie_name) or "").split(".")[0]
+    if not sid:
+        raise_err("ERR_NO_AUTENTICADO", "Falta el token de acceso o la cookie de sesión")
+    raw = session_store._r().get(f"{session_store.PREFIJO_SESION}{sid}")
+    if not raw:
+        raise_err("ERR_TOKEN_REVOCADO", "La sesión expiró o fue revocada", 401)
+    import json as _json
+    data = _json.loads(raw)
+    return _actor_desde_cuenta(db, data["sub"], data.get("rol", ""))
 
 
 async def servicio_actual(request: Request, db: Session = Depends(get_db)) -> Actor:

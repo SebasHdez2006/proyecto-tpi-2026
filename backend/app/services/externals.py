@@ -95,7 +95,7 @@ async def catalogos(facultad: str | None = None, escuela: str | None = None) -> 
     return await _get(url, "", {}, "Catálogos", "ERR_CATALOGOS_NO_DISPONIBLE")
 
 
-async def validar_adscripcion(facultad: str, escuela: str | None, carrera: str | None) -> bool:
+def validar_adscripcion(facultad: str, escuela: str | None, carrera: str | None) -> bool:
     """Verifica que los códigos existan en INT-07 (RN-24). En STUB acepta los del fixture."""
     validas = {"FIA", "FCA", "FCAH"}
     return facultad in validas
