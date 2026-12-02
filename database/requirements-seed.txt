@@ -1,0 +1,12 @@
+# Dependencias de database/seed_data.py (poblado de datos de prueba).
+# Versiones fijadas publicadas hace tiempo; instalar en el entorno de pruebas:
+#   pip install -r database/requirements-seed.txt
+#
+# NOTA: el backend fija psycopg[binary]==3.2.3 para Python 3.12 (RESTR-10).
+# Este archivo usa 3.2.13 porque el entorno local de desarrollo corre Python
+# 3.14, para el que no existen wheels binarios de 3.2.3. En el entorno de
+# pruebas (Python 3.12) puede usarse igualmente 3.2.13.
+faker==40.61.0
+argon2-cffi==25.1.0
+psycopg[binary]==3.2.13
+pillow==13.0.0
