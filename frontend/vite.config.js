@@ -10,11 +10,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'TPI115 App',
-        short_name: 'TPI115',
-        description: 'Aplicación web TPI115: PWA instalable, clúster balanceado, offline',
-        theme_color: '#0d6efd',
-        background_color: '#ffffff',
+        name: 'Carné Institucional — UES',
+        short_name: 'Carné UES',
+        description: 'Carné institucional UES: expediente, fotografía, citas y trámites',
+        theme_color: '#121212',
+        background_color: '#121212',
         display: 'standalone',
         start_url: '/',
         icons: [
