@@ -1,36 +1,85 @@
-const API_BASE = import.meta.env.VITE_API_BASE || '/api'
-const CDN_BASE = import.meta.env.VITE_CDN_BASE_URL || '/'
-
-export function cdnUrl(path) {
-  return `${CDN_BASE.replace(/\/$/, '')}/${path.replace(/^\//, '')}`
-}
+const API_BASE = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')
 
 export class ApiError extends Error {
-  constructor(status, message) {
-    super(message)
+  constructor(status, payload) {
+    super(payload?.mensaje || payload?.error_code || `HTTP ${status}`)
     this.status = status
+    this.code = payload?.error_code
+    this.detalle = payload?.detalle
   }
 }
 
-async function request(path, options = {}) {
+async function request(path, { method = 'GET', body, headers, raw } = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
+    method,
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
+    headers: body && !(body instanceof FormData)
+      ? { 'Content-Type': 'application/json', ...headers }
+      : headers,
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   })
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, body?.error?.message || res.statusText)
-  }
-  return res.status === 204 ? null : res.json()
+  if (res.status === 204) return null
+  const ct = res.headers.get('content-type') || ''
+  const data = ct.includes('json') ? await res.json() : await res.text()
+  if (!res.ok) throw new ApiError(res.status, typeof data === 'object' ? data : { mensaje: data })
+  return raw ? data : data
+}
+
+const q = (params) => {
+  const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''))
+  return s.toString() ? `?${s}` : ''
+}
+
+export const api = {
+  salud: () => request('/salud'),
+  // INT-09 sesión
+  crearSesion: (code, codeVerifier) => request('/sesion', { method: 'POST', body: { code, code_verifier: codeVerifier } }),
+  sesionActual: () => request('/sesion/actual'),
+  renovarSesion: () => request('/sesion/renovar', { method: 'POST' }),
+  cerrarSesion: () => request('/sesion/cierre', { method: 'POST' }),
+  // INT-10 titulares
+  titulares: (params) => request(`/titulares${q(params)}`),
+  titular: (id) => request(`/titulares/${id}`),
+  crearTitular: (body) => request('/titulares', { method: 'POST', body }),
+  editarTitular: (id, body) => request(`/titulares/${id}`, { method: 'PATCH', body }),
+  inactivarTitular: (id) => request(`/titulares/${id}/inactivacion`, { method: 'POST' }),
+  adscripciones: () => request('/catalogos/adscripciones'),
+  // INT-11 fotos
+  fotos: (tid) => request(`/titulares/${tid}/fotografias`),
+  subirFoto: (tid, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return request(`/titulares/${tid}/fotografias`, { method: 'POST', body: fd })
+  },
+  fotoContenido: (fid) => fetch(`${API_BASE}/fotografias/${fid}/contenido`, { credentials: 'include' }),
+  reemplazarFoto: (fid, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return request(`/fotografias/${fid}`, { method: 'PUT', body: fd })
+  },
+  confirmarFoto: (fid, presente = true) => request(`/fotografias/${fid}/confirmacion`, { method: 'POST', body: { presente } }),
+  eliminarFoto: (fid) => request(`/fotografias/${fid}`, { method: 'DELETE' }),
+  // INT-12 carnés
+  emitirCarne: (body) => request('/carnes', { method: 'POST', body }),
+  carne: (codigo) => request(`/carnes/${codigo}`),
+  carneImprimible: (codigo) => request(`/carnes/${codigo}/imprimible`),
+  carneDeTitular: (tid) => request(`/titulares/${tid}/carne`),
+  verificarCarne: (codigo) => request(`/carnes/${codigo}/verificacion`),
+  // INT-13 carta de egresado
+  emitirCarta: (body) => request('/cartas-egresado', { method: 'POST', body }),
+  carta: (numero) => request(`/cartas-egresado/${numero}`),
+  cartaDocumento: (numero) => `${API_BASE}/cartas-egresado/${numero}/documento`,
+  // INT-14 expediente
+  miExpediente: () => request('/mi-expediente'),
+  miContacto: (body) => request('/mi-expediente/contacto', { method: 'PATCH', body }),
+  // INT-16 citas
+  franjas: (fecha) => request(`/citas/franjas${q({ fecha })}`),
+  crearCita: (franjaId) => request('/citas', { method: 'POST', body: { franja_id: franjaId } }),
+  misCitas: () => request('/citas'),
+  cancelarCita: (cid) => request(`/citas/${cid}`, { method: 'DELETE' }),
+  // INT-15/17 admin
+  entorno: () => request('/entorno'),
+  bitacora: (params) => request(`/bitacora${q(params)}`),
 }
 
 export { API_BASE }
-
-export const api = {
-  info: () => request('/v1/info'),
-  login: (username) =>
-    request('/v1/session/login', { method: 'POST', body: JSON.stringify({ username }) }),
-  session: () => request('/v1/session'),
-  logout: () => request('/v1/session/logout', { method: 'POST' }),
-}
