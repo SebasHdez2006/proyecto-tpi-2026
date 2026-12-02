@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.deps import Actor, usuario_actual, exigir_staff, titular_del_actor
-from app.core.errors import raise_err
+from app.core.errors import ApiError, raise_err
 from app.db.session import get_db
-from app.models.domain import (CitaFoto, DatosAcademicos, FranjaAtencion, Titular)
+from app.models.domain import (CartaEgresado, Carne, CitaFoto, DatosAcademicos,
+                               Fotografia, FranjaAtencion, Titular)
 from app.services import externals, util
 
 router = APIRouter(tags=["titulares"])
@@ -174,6 +175,101 @@ async def catalogos_adscripciones(actor: Actor = Depends(usuario_actual), db: Se
 
 
 # ---------- INT-14: mi expediente ----------
+
+# ---------- elegibilidad y datos académicos (pantallas de staff) ----------
+
+CALIDADES = {"ESTUDIANTE", "EGRESADO", "GRADUADO"}
+
+
+class DatosAcademicosIn(BaseModel):
+    calidad: str | None = None
+    cum: float | None = Field(None, ge=0.0, le=10.0)
+    carrera_finalizada: bool | None = None
+    cuota_mensual: float | None = Field(None, ge=0.0)
+
+
+async def _externo(fn, *args) -> dict:
+    """Envuelve una consulta externa: si el sistema no responde, la pantalla
+    muestra 'no disponible' en vez de tumbar todo el pre-check (RN-08)."""
+    try:
+        return {"disponible": True, **await fn(*args)}
+    except ApiError:
+        return {"disponible": False}
+
+
+@router.get("/titulares/{tid}/elegibilidad")
+async def elegibilidad(tid: int, actor: Actor = Depends(exigir_staff),
+                       db: Session = Depends(get_db)):
+    """Pre-chequeo para las pantallas 'Generar carné' y 'Emitir carta' (CU-02/CU-05):
+    estado del titular, foto, datos académicos, solvencias externas y carnés."""
+    t = _get_titular(db, tid)
+    d = db.query(DatosAcademicos).filter(DatosAcademicos.titular_id == tid).first()
+    foto = db.query(Fotografia).filter(Fotografia.titular_id == tid,
+                                       Fotografia.es_activa.is_(True)) \
+        .order_by(Fotografia.id.desc()).first()
+    carne = db.query(Carne).filter(Carne.titular_id == tid) \
+        .order_by(Carne.id.desc()).first()
+    carta = db.query(CartaEgresado).filter(CartaEgresado.titular_id == tid).first()
+    solv = await _externo(externals.solvencia_colecturia, t.identificador, t.tipo, "EMISION")
+    mult = await _externo(externals.multas_biblioteca, t.identificador)
+    emitido = db.query(Carne.id).filter(Carne.titular_id == tid,
+                                        Carne.estado == "EMITIDO").first()
+    tramite = "RENOVACION" if emitido else "EMISION"
+    monto = settings.arancel_primera_emision if tramite == "EMISION" else (
+        settings.arancel_renovacion_estudiante if t.tipo == "ESTUDIANTE"
+        else settings.arancel_renovacion_docente_empleado)
+    return {
+        "titular": _titular_json(t),
+        "datos_academicos": ({"calidad": d.calidad,
+                              "cum": float(d.cum) if d.cum is not None else None,
+                              "carrera_finalizada": d.carrera_finalizada,
+                              "cuota_mensual": float(d.cuota_mensual)} if d else None),
+        "foto": ({"id": foto.id, "estado": foto.estado, "es_activa": foto.es_activa,
+                  "formato": foto.formato} if foto else None),
+        "carne": ({"id": carne.id, "codigo": carne.codigo, "estado": carne.estado,
+                   "tipo_tramite": carne.tipo_tramite,
+                   "fecha_vencimiento": carne.fecha_vencimiento.isoformat()
+                   if carne.fecha_vencimiento else None} if carne else None),
+        "carta": ({"numero": carta.numero,
+                   "fecha_emision": carta.fecha_emision.isoformat()
+                   if carta.fecha_emision else None} if carta else None),
+        "solvencia": solv,
+        "multas": mult,
+        "derecho_carne": {"tramite": tramite, "monto": monto},
+    }
+
+
+@router.put("/titulares/{tid}/datos-academicos")
+async def editar_datos_academicos(tid: int, body: DatosAcademicosIn, request: Request,
+                                  actor: Actor = Depends(exigir_staff),
+                                  db: Session = Depends(get_db)):
+    """CU-03/CA-03.2: el Encargado actualiza calidad académica, CUM, finalización
+    y cuota mensual de un estudiante (RN-02)."""
+    t = _get_titular(db, tid)
+    if t.tipo != "ESTUDIANTE":
+        raise_err("ERR_SOLICITUD_INVALIDA", "Los datos académicos solo aplican a ESTUDIANTE", 400)
+    cambios = body.model_dump(exclude_unset=True)
+    if "calidad" in cambios and cambios["calidad"] not in CALIDADES:
+        raise_err("ERR_SOLICITUD_INVALIDA", f"calidad debe ser una de {sorted(CALIDADES)}", 400)
+    d = db.query(DatosAcademicos).filter(DatosAcademicos.titular_id == tid).first()
+    if d is None:
+        d = DatosAcademicos(titular_id=tid, cuota_mensual=cambios.get("cuota_mensual", 0))
+        db.add(d)
+    for k, v in cambios.items():
+        setattr(d, k, v)
+    d.modificado_en = datetime.now(timezone.utc)
+    d.modificado_por = actor.cuenta_id
+    d.ip_origen = request.client.host if request.client else None
+    util.bitacora(db, actor, "DATOS_ACADEMICOS_EDITADOS", entidad="datos_academicos",
+                  entidad_id=tid, detalle={"campos": sorted(cambios)},
+                  ip=d.ip_origen)
+    db.commit()
+    db.refresh(d)
+    return {"titular_id": tid, "calidad": d.calidad,
+            "cum": float(d.cum) if d.cum is not None else None,
+            "carrera_finalizada": d.carrera_finalizada,
+            "cuota_mensual": float(d.cuota_mensual)}
+
 
 @router.get("/mi-expediente")
 async def mi_expediente(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):

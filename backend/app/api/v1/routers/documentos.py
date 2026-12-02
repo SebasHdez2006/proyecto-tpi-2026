@@ -374,6 +374,13 @@ async def emitir_carta(body: CartaIn, request: Request, actor: Actor = Depends(e
         raise_err("ERR_REQUISITOS_CARTA_NO_CUMPLIDOS", "Solo para egresados con carrera finalizada", 422)
     if d.cum is None or d.cum < Decimal("7.0") or d.cum > Decimal("10.0"):
         raise_err("ERR_REQUISITOS_CARTA_NO_CUMPLIDOS", "El CUM debe estar entre 7.0 y 10.0", 422)
+    # RF-17: solvencia de matrícula/mensualidades (Colecturía) y multas (Biblioteca)
+    solv = await externals.solvencia_colecturia(t.identificador, t.tipo, "CARTA")
+    if not solv.get("solvente"):
+        raise_err("ERR_INSOLVENCIA_COLECTURIA", "Deuda pendiente en Colecturía", 422)
+    mult = await externals.multas_biblioteca(t.identificador)
+    if not mult.get("solvente"):
+        raise_err("ERR_MULTAS_BIBLIOTECA", "Multas pendientes en Biblioteca", 422)
     if db.query(CartaEgresado).filter(CartaEgresado.titular_id == t.id).first():
         raise_err("ERR_SOLICITUD_INVALIDA", "El titular ya tiene una carta de egresado", 409)
     numero = "CE-" + __import__("secrets").token_hex(4).upper()

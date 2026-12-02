@@ -4,6 +4,7 @@ En STUB (PRUEBAS/DESARROLLO) responde desde stubs_map.json; en REAL llama por
 httpx con timeout y reintentos solo en GET (INT-06 nunca reintenta: no es idempotente).
 """
 import json
+import os
 from pathlib import Path
 
 import httpx
@@ -11,14 +12,24 @@ import httpx
 from app.core.config import settings
 from app.core.errors import raise_err
 
-_STUBS_PATH = Path(__file__).resolve().parents[3] / "database" / "stubs_map.json"
+_STUBS_PATH = Path(os.environ.get(
+    "STUBS_MAP_PATH",
+    Path(__file__).resolve().parents[3] / "database" / "stubs_map.json"))
 _STUBS: dict | None = None
+_STUBS_MTIME: float = 0.0
 
 
 def _stubs() -> dict:
-    global _STUBS
-    if _STUBS is None:
-        _STUBS = json.loads(_STUBS_PATH.read_text(encoding="utf-8")) if _STUBS_PATH.exists() else {"stubs": {}}
+    """Carga perezosa con recarga por mtime: el seed puede regenerar el mapa
+    sin reiniciar la app (montado como volumen en Docker)."""
+    global _STUBS, _STUBS_MTIME
+    try:
+        mtime = _STUBS_PATH.stat().st_mtime
+    except OSError:
+        return _STUBS if _STUBS is not None else {"stubs": {}}
+    if _STUBS is None or mtime != _STUBS_MTIME:
+        _STUBS = json.loads(_STUBS_PATH.read_text(encoding="utf-8"))
+        _STUBS_MTIME = mtime
     return _STUBS
 
 
