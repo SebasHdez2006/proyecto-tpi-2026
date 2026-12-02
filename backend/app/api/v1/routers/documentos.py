@@ -314,6 +314,20 @@ async def carne_imprimible(codigo: str, actor: Actor = Depends(exigir_staff), db
             "foto_url": f"/api/v1/fotografias/{c.fotografia_id}/contenido"}
 
 
+@router.get("/carnes/{codigo}/verificacion")
+async def verificar_carne(codigo: str, db: Session = Depends(get_db)):
+    """Verificación pública del QR (INT-12): validez, estado y vigencia."""
+    c = db.query(Carne).filter(Carne.codigo == codigo).first()
+    if not c:
+        raise_err("ERR_RECURSO_NO_ENCONTRADO", "Carné no encontrado", 404)
+    hoy = date.today()
+    vigente = c.estado == "EMITIDO" and c.fecha_vencimiento is not None and c.fecha_vencimiento >= hoy
+    return {"codigo": c.codigo, "estado": c.estado, "vigente": vigente,
+            "fecha_emision": c.fecha_emision.date().isoformat() if c.fecha_emision else None,
+            "fecha_vencimiento": c.fecha_vencimiento.isoformat() if c.fecha_vencimiento else None,
+            "datos_qr": c.datos_qr}
+
+
 @router.get("/titulares/{tid}/carne")
 async def carne_del_titular(tid: int, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
     if not actor.es_staff:
