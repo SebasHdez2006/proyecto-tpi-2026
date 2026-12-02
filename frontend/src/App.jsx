@@ -4,7 +4,13 @@ import { api, ApiError, API_BASE } from './api'
 
 const IDP_AUTH = import.meta.env.VITE_IDP_AUTHORIZE_URL || ''
 const IDP_CLIENT = import.meta.env.VITE_IDP_CLIENT_ID || 'carne-pwa'
-const IDP_REDIRECT = import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/` 
+const IDP_REDIRECT = import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
+
+const ROL_LABEL = { ESTUDIANTE: 'Estudiante', DOCENTE: 'Docente', EMPLEADO: 'Empleado', ENCARGADO: 'Encargado', ADMINISTRADOR: 'Administrador' }
+
+// ============================================================
+// Login
+// ============================================================
 
 function Login({ onLogin }) {
   const [code, setCode] = useState('')
@@ -12,7 +18,6 @@ function Login({ onLogin }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // PKCE real si hay IdP configurado; si no, modo desarrollo (el "code" es el sub)
   const entrar = async (e) => {
     e.preventDefault()
     setBusy(true); setErr('')
@@ -24,11 +29,14 @@ function Login({ onLogin }) {
   }
 
   return (
-    <div className="container py-5" style={{ maxWidth: 420 }}>
-      <div className="card shadow-sm">
-        <div className="card-body">
-          <h1 className="h4 mb-1">Carné Institucional</h1>
-          <p className="text-muted small">Universidad — TPI115</p>
+    <div className="container py-5" style={{ maxWidth: 430 }}>
+      <div className="card shadow">
+        <div className="card-body p-4">
+          <div className="text-center mb-4">
+            <div className="display-6 mb-1" style={{ color: 'var(--md-primary)' }}>🎓</div>
+            <h1 className="h4 mb-1">Carné Institucional</h1>
+            <p className="text-muted small mb-0">Universidad Experimental — TPI115</p>
+          </div>
           {IDP_AUTH ? (
             <a className="btn btn-primary w-100" href={
               `${IDP_AUTH}?client_id=${IDP_CLIENT}&redirect_uri=${encodeURIComponent(IDP_REDIRECT)}&response_type=code&scope=openid profile&code_challenge_method=S256`
@@ -37,24 +45,125 @@ function Login({ onLogin }) {
             <form onSubmit={entrar}>
               <label className="form-label small">Identificador (modo desarrollo)</label>
               <input className="form-control mb-2" value={code} onChange={(e) => setCode(e.target.value)}
-                placeholder="ST24001" required />
+                placeholder="ST24001" required autoFocus />
               <label className="form-label small">code_verifier</label>
               <input className="form-control mb-3" value={verifier} onChange={(e) => setVerifier(e.target.value)}
                 placeholder="(opcional en dev)" />
               <button className="btn btn-primary w-100" disabled={busy}>
                 {busy ? 'Canjeando…' : 'Canjear código'}
               </button>
-              <p className="text-muted small mt-2 mb-0">
+              <p className="text-muted small mt-3 mb-0">
                 Pruebas: <code>estudiante_test</code>, <code>encargado_test</code>, <code>admin_test</code>
-                {' '}o cualquier identificador (ST24001, EG24075…).
+                {' '}o cualquier identificador (ST24001, EG24069…).
               </p>
             </form>
           )}
-          {err && <p className="text-danger small mt-2 mb-0">{err}</p>}
-          <p className="text-muted small mt-3 mb-0">
+          {err && <div className="alert alert-danger small mt-3 mb-0 py-2">{err}</div>}
+          <p className="text-muted small mt-3 mb-0 text-center">
             Sesión de 8 h con cookies HttpOnly; el backend canjea el código en el IdP.
           </p>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ============================================================
+// Vistas de usuario
+// ============================================================
+
+function Dashboard({ sesion }) {
+  const [exp, setExp] = useState(null)
+  const [carne, setCarne] = useState(undefined)
+  const [citas, setCitas] = useState([])
+  const [pendientes, setPendientes] = useState(null)
+  const esStaff = ['ENCARGADO', 'ADMINISTRADOR'].includes(sesion.rol)
+  useEffect(() => {
+    if (sesion.titular_id) {
+      api.miExpediente().then(setExp).catch(() => {})
+      api.carneDeTitular(sesion.titular_id).then(setCarne).catch(() => setCarne(null))
+      api.misCitas().then((d) => setCitas(d.items || [])).catch(() => {})
+    }
+    if (esStaff) api.fotosPendientes().then((d) => setPendientes(d.items.length)).catch(() => setPendientes(0))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sesion])
+  const proxima = citas.find((c) => c.estado === 'CONFIRMADA')
+  return (
+    <div>
+      <div className="mb-4">
+        <h2 className="h4 mb-1">Hola, {exp?.nombre_completo?.split(' ')[0] || sesion.sub}</h2>
+        <p className="text-muted mb-0">
+          <span className={`rol-chip rol-${sesion.rol}`}>{ROL_LABEL[sesion.rol] || sesion.rol}</span>
+          {exp && <> · <code>{exp.identificador}</code> · {exp.tipo}</>}
+        </p>
+      </div>
+      <div className="row g-3">
+        {sesion.titular_id && (<>
+          <div className="col-md-4"><div className="dashcard">
+            <div className="d-flex justify-content-between align-items-start">
+              <div><div className="text-muted small">Carné</div>
+                <div className="fs-5 fw-semibold">
+                  {carne === undefined ? '…' : carne ? carne.codigo : 'Sin emitir'}
+                </div>
+                <div className="small text-muted">
+                  {carne ? `${carne.estado} · vence ${carne.fecha_vencimiento}` : 'Acude a la unidad para generarlo'}
+                </div>
+              </div>
+              <span className="ico" style={{ color: 'var(--md-primary)' }}>🪪</span>
+            </div>
+          </div></div>
+          <div className="col-md-4"><div className="dashcard">
+            <div className="d-flex justify-content-between align-items-start">
+              <div><div className="text-muted small">Próxima cita</div>
+                <div className="fs-5 fw-semibold">{proxima ? <code>{proxima.comprobante}</code> : 'Ninguna'}</div>
+                <div className="small text-muted">{proxima ? `Franja #${proxima.franja_id} · ${proxima.estado}` : 'Agenda en la pestaña Citas'}</div>
+              </div>
+              <span className="ico" style={{ color: 'var(--md-teal)' }}>📅</span>
+            </div>
+          </div></div>
+          <div className="col-md-4"><div className="dashcard">
+            <div className="d-flex justify-content-between align-items-start">
+              <div><div className="text-muted small">Calidad académica</div>
+                <div className="fs-5 fw-semibold">{exp?.datos_academicos?.calidad || '—'}</div>
+                <div className="small text-muted">
+                  {exp?.datos_academicos?.cum != null ? `CUM ${exp.datos_academicos.cum}` : 'Sin datos académicos'}
+                </div>
+              </div>
+              <span className="ico" style={{ color: 'var(--md-purple)' }}>🎓</span>
+            </div>
+          </div></div>
+        </>)}
+        {esStaff && (<>
+          <div className="col-md-4"><div className="dashcard">
+            <div className="d-flex justify-content-between align-items-start">
+              <div><div className="text-muted small">Fotos por confirmar</div>
+                <div className="fs-5 fw-semibold">{pendientes === null ? '…' : pendientes}</div>
+                <div className="small text-muted">Atención presencial pendiente</div>
+              </div>
+              <span className="ico" style={{ color: 'var(--md-warning)' }}>📷</span>
+            </div>
+          </div></div>
+          <div className="col-md-4"><div className="dashcard">
+            <div className="d-flex justify-content-between align-items-start">
+              <div><div className="text-muted small">Trámites</div>
+                <div className="fs-6 fw-semibold">Carnés · Cartas · Titulares</div>
+                <div className="small text-muted">Desde las pestañas de staff</div>
+              </div>
+              <span className="ico" style={{ color: 'var(--md-success)' }}>🛠️</span>
+            </div>
+          </div></div>
+        </>)}
+        {sesion.rol === 'ADMINISTRADOR' && (<>
+          <div className="col-md-4"><div className="dashcard">
+            <div className="d-flex justify-content-between align-items-start">
+              <div><div className="text-muted small">Administración</div>
+                <div className="fs-6 fw-semibold">Entorno · Bitácora</div>
+                <div className="small text-muted">Configuración y auditoría</div>
+              </div>
+              <span className="ico" style={{ color: 'var(--md-indigo)' }}>⚙️</span>
+            </div>
+          </div></div>
+        </>)}
       </div>
     </div>
   )
@@ -73,28 +182,36 @@ function Expediente({ sesion }) {
     try { await api.miContacto(form); setMsg('Contacto actualizado'); cargar() }
     catch (e) { setMsg(e.message) }
   }
+  const fila = (k, v) => (<><dt className="col-sm-3">{k}</dt><dd className="col-sm-9">{v ?? '—'}</dd></>)
   return (
     <div className="card"><div className="card-body">
       <h2 className="h5">Mi expediente</h2>
       <dl className="row">
-        <dt className="col-sm-3">Nombre</dt><dd className="col-sm-9">{exp.nombre_completo}</dd>
-        <dt className="col-sm-3">Identificador</dt><dd className="col-sm-9"><code>{exp.identificador}</code></dd>
-        <dt className="col-sm-3">Tipo</dt><dd className="col-sm-9">{exp.tipo}</dd>
-        <dt className="col-sm-3">Estado</dt><dd className="col-sm-9">{exp.estado}</dd>
+        {fila('Nombre', exp.nombre_completo)}
+        {fila('Identificador', <code>{exp.identificador}</code>)}
+        {fila('Tipo', exp.tipo)}
+        {fila('Estado', <span className={`badge ${exp.estado === 'ACTIVO' ? 'text-bg-success' : 'text-bg-danger'}`}>{exp.estado}</span>)}
         {exp.datos_academicos && (<>
-          <dt className="col-sm-3">Calidad</dt><dd className="col-sm-9">{exp.datos_academicos.calidad}</dd>
-          <dt className="col-sm-3">CUM</dt><dd className="col-sm-9">{exp.datos_academicos.cum ?? '—'}</dd>
+          {fila('Calidad', exp.datos_academicos.calidad)}
+          {fila('CUM', exp.datos_academicos.cum ?? '—')}
+          {fila('Carrera', exp.datos_academicos.carrera_finalizada ? 'Finalizada' : 'En curso')}
+          {fila('Cuota mensual', exp.datos_academicos.cuota_mensual != null ? `$${exp.datos_academicos.cuota_mensual}` : '—')}
         </>)}
+        {fila('Facultad', exp.facultad_codigo)}
+        {fila('Escuela', exp.escuela_codigo)}
+        {fila('Carrera (código)', exp.carrera_codigo)}
       </dl>
       <h3 className="h6 mt-3">Contacto (editable)</h3>
-      {['telefono', 'correo', 'direccion'].map((k) => (
-        <div className="mb-2" key={k}>
-          <label className="form-label small text-capitalize">{k}</label>
-          <input className="form-control form-control-sm" value={form[k]}
-            onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
-        </div>
-      ))}
-      <button className="btn btn-primary btn-sm" onClick={guardar}>Guardar</button>
+      <div className="row g-2" style={{ maxWidth: 560 }}>
+        {['telefono', 'correo', 'direccion'].map((k) => (
+          <div className="col-md-4" key={k}>
+            <label className="form-label small text-capitalize">{k}</label>
+            <input className="form-control form-control-sm" value={form[k]}
+              onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+          </div>
+        ))}
+      </div>
+      <button className="btn btn-primary btn-sm mt-2" onClick={guardar}>Guardar</button>
       {msg && <span className="text-muted small ms-2">{msg}</span>}
     </div></div>
   )
@@ -103,13 +220,14 @@ function Expediente({ sesion }) {
 function Fotos({ sesion }) {
   const [fotos, setFotos] = useState([])
   const [msg, setMsg] = useState('')
+  const [vista, setVista] = useState(null)   // fid en grande
   const inputRef = useRef()
   const tid = sesion.titular_id
   const cargar = useCallback(() => tid && api.fotos(tid).then((d) => setFotos(d.items)).catch((e) => setMsg(e.message)), [tid])
   useEffect(cargar, [cargar])
   const subir = async (e) => {
     const f = e.target.files?.[0]; if (!f) return
-    try { await api.subirFoto(tid, f); setMsg('Foto cargada'); cargar() }
+    try { await api.subirFoto(tid, f); setMsg('Foto cargada — pendiente de confirmación presencial'); cargar() }
     catch (e2) { setMsg(e2.message) }
     e.target.value = ''
   }
@@ -117,30 +235,56 @@ function Fotos({ sesion }) {
     try { await api.confirmarFoto(fid, true); setMsg('Foto confirmada'); cargar() }
     catch (e) { setMsg(e.message) }
   }
-  const esStaff = sesion.rol !== 'ESTUDIANTE' && sesion.rol !== 'USUARIO' && sesion.rol !== ''
+  const eliminar = async (fid) => {
+    try { await api.eliminarFoto(fid); setMsg('Foto eliminada'); cargar() }
+    catch (e) { setMsg(e.message) }
+  }
+  const esStaff = ['ENCARGADO', 'ADMINISTRADOR'].includes(sesion.rol)
   const pendientes = fotos.filter((f) => f.estado === 'CARGADA')
   return (
     <div className="card"><div className="card-body">
-      <h2 className="h5">Mi fotografía</h2>
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png" className="d-none" onChange={subir} />
-      <button className="btn btn-outline-primary btn-sm" onClick={() => inputRef.current.click()}>Subir foto (JPG/PNG ≤ {5} MB)</button>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 className="h5 mb-0">Mi fotografía</h2>
+        {tid && (
+          <>
+            <input ref={inputRef} type="file" accept="image/jpeg,image/png" className="d-none" onChange={subir} />
+            <button className="btn btn-outline-primary btn-sm" onClick={() => inputRef.current.click()}>Subir foto (JPG/PNG ≤ 5 MB)</button>
+          </>
+        )}
+      </div>
       {msg && <p className="small text-muted mt-2 mb-0">{msg}</p>}
-      <ul className="list-group mt-3">
+      {!tid && <p className="text-muted small mt-2 mb-0">La cuenta no tiene titular asociado.</p>}
+      {!!pendientes.length && (
+        <div className="alert alert-warning small py-2 mt-2 mb-0">
+          {pendientes.length} foto(s) pendiente(s): se confirman en la unidad (atención presencial).
+        </div>
+      )}
+      <div className="row g-3 mt-1">
         {fotos.map((f) => (
-          <li key={f.id} className="list-group-item d-flex justify-content-between align-items-center">
-            <span>#{f.id} · {f.formato} · {(f.tamano_bytes / 1024).toFixed(0)} KB · {f.origen}</span>
-            <span>
-              <span className={`badge ${f.estado === 'CONFIRMADA' ? 'text-bg-success' : 'text-bg-warning'} me-2`}>{f.estado}</span>
-              {esStaff && f.estado === 'CARGADA' && (
+          <div className="col-auto" key={f.id}>
+            <div className="foto-frame" style={{ cursor: 'pointer' }} onClick={() => setVista(vista === f.id ? null : f.id)}>
+              <FotoImg fid={f.id} alt={`foto ${f.id}`} />
+            </div>
+            <div className="small mt-1 text-center">
+              <span className={`badge ${f.estado === 'CONFIRMADA' ? 'text-bg-success' : f.estado === 'CARGADA' ? 'text-bg-warning' : 'text-bg-secondary'}`}>
+                {f.estado}
+              </span>
+              <div className="text-muted" style={{ fontSize: 11 }}>#{f.id} · {f.formato}</div>
+            </div>
+            {esStaff && f.estado === 'CARGADA' && (
+              <div className="d-flex gap-1 justify-content-center mt-1">
                 <button className="btn btn-success btn-sm" onClick={() => confirmar(f.id)}>Confirmar</button>
-              )}
-            </span>
-          </li>
+                <button className="btn btn-outline-danger btn-sm" onClick={() => eliminar(f.id)}>Quitar</button>
+              </div>
+            )}
+          </div>
         ))}
-        {!fotos.length && <li className="list-group-item text-muted">Sin fotos registradas</li>}
-      </ul>
-      {esStaff && pendientes.length > 0 && (
-        <p className="small text-muted mt-2 mb-0">Hay {pendientes.length} foto(s) pendiente(s) de confirmación presencial.</p>
+        {!fotos.length && tid && <p className="text-muted small">Sin fotos registradas</p>}
+      </div>
+      {vista && (
+        <div className="mt-3 text-center">
+          <FotoImg fid={vista} alt="foto ampliada" />
+        </div>
       )}
     </div></div>
   )
@@ -155,7 +299,14 @@ function Carne({ sesion }) {
     })
   }, [sesion.titular_id])
   if (err) return <p className="text-danger">{err}</p>
-  if (!carne) return <p className="text-muted">{sesion.titular_id ? 'Sin carné emitido' : 'La cuenta no tiene titular'}</p>
+  if (!carne) return (
+    <div className="card"><div className="card-body">
+      <h2 className="h5">Mi carné</h2>
+      <p className="text-muted mb-0">
+        {sesion.titular_id ? 'Aún no tienes carné emitido. Acude a la unidad con tu fotografía confirmada.' : 'La cuenta no tiene titular asociado.'}
+      </p>
+    </div></div>
+  )
   return (
     <div className="card"><div className="card-body">
       <h2 className="h5">Mi carné</h2>
@@ -163,7 +314,7 @@ function Carne({ sesion }) {
         <CarnetCard carne={carne} />
         <div className="d-flex flex-column gap-2">
           <button className="btn btn-primary btn-sm" onClick={() => window.print()}>Imprimir</button>
-          <p className="small text-muted mb-0" style={{ maxWidth: 260 }}>
+          <p className="small text-muted mb-0" style={{ maxWidth: 280 }}>
             Emitido {carne.fecha_emision?.slice(0, 10)} · vence {carne.fecha_vencimiento}.
             La verificación pública del QR está en <code>/carnes/{carne.codigo}/verificacion</code>.
           </p>
@@ -190,57 +341,84 @@ function Citas() {
     try { await api.cancelarCita(cid); setMsg('Cita cancelada'); cargar() }
     catch (e) { setMsg(e.message) }
   }
+  const estadoBadge = (s) => s === 'CONFIRMADA' ? 'text-bg-success' : s === 'ATENDIDA' ? 'text-bg-info' : s === 'CANCELADA' ? 'text-bg-secondary' : 'text-bg-warning'
   return (
     <div className="card"><div className="card-body">
       <h2 className="h5">Citas para fotografía</h2>
-      {msg && <p className="small text-muted">{msg}</p>}
+      <p className="small text-muted">Reserva una franja para tu toma/confirmación presencial de fotografía.</p>
+      {msg && <div className="alert alert-info small py-2">{msg}</div>}
       <h3 className="h6">Mis citas</h3>
       <ul className="list-group mb-3">
         {citas.map((c) => (
-          <li key={c.id} className="list-group-item d-flex justify-content-between">
-            <span><code>{c.comprobante}</code> · franja #{c.franja_id} · {c.estado}</span>
-            {c.estado === 'CONFIRMADA' && <button className="btn btn-outline-danger btn-sm" onClick={() => cancelar(c.id)}>Cancelar</button>}
+          <li key={c.id} className="list-group-item d-flex justify-content-between align-items-center">
+            <span><code>{c.comprobante}</code> · franja #{c.franja_id}</span>
+            <span className="d-flex align-items-center gap-2">
+              <span className={`badge ${estadoBadge(c.estado)}`}>{c.estado}</span>
+              {c.estado === 'CONFIRMADA' && <button className="btn btn-outline-danger btn-sm" onClick={() => cancelar(c.id)}>Cancelar</button>}
+            </span>
           </li>
         ))}
-        {!citas.length && <li className="list-group-item text-muted">Sin citas</li>}
+        {!citas.length && <li className="list-group-item text-muted">Sin citas registradas</li>}
       </ul>
       <h3 className="h6">Franjas disponibles</h3>
       <ul className="list-group">
         {franjas.map((f) => (
           <li key={f.id} className="list-group-item d-flex justify-content-between align-items-center">
-            <span>{f.fecha} · {f.hora_inicio.slice(0, 5)}–{f.hora_fin.slice(0, 5)}</span>
-            <span>
-              <span className="badge text-bg-light me-2">{f.disponibles}/{f.cupo_max} cupos</span>
+            <span>{f.fecha} · {String(f.hora_inicio).slice(0, 5)}–{String(f.hora_fin).slice(0, 5)}</span>
+            <span className="d-flex align-items-center gap-2">
+              <span className={`badge ${f.disponibles > 0 ? 'text-bg-success' : 'text-bg-danger'}`}>{f.disponibles}/{f.cupo_max} cupos</span>
               <button className="btn btn-primary btn-sm" disabled={f.disponibles <= 0} onClick={() => reservar(f.id)}>Reservar</button>
             </span>
           </li>
         ))}
-        {!franjas.length && <li className="list-group-item text-muted">Sin franjas</li>}
+        {!franjas.length && <li className="list-group-item text-muted">Sin franjas programadas</li>}
       </ul>
     </div></div>
   )
 }
 
 function Carta({ sesion }) {
-  const [carta, setCarta] = useState(null)
+  const [carta, setCarta] = useState(undefined)
   const [err, setErr] = useState('')
   useEffect(() => {
-    // buscar carta propia vía expediente no expone número; se intenta por listado staff o 404
-    setErr('')
-  }, [sesion])
+    if (!sesion.titular_id) { setCarta(null); return }
+    api.cartaDeTitular(sesion.titular_id).then(setCarta).catch((e) => {
+      if (e.status === 404) setCarta(null); else setErr(e.message)
+    })
+  }, [sesion.titular_id])
+  if (err) return <p className="text-danger">{err}</p>
+  if (carta === undefined) return <p className="text-muted">Cargando…</p>
   return (
     <div className="card"><div className="card-body">
       <h2 className="h5">Carta de egresado</h2>
-      <p className="text-muted small">
-        Solo para egresados con carrera finalizada y CUM ≥ 7.0. La emisión la realiza el Encargado
-        desde la vista de titulares.
-      </p>
-      {err && <p className="text-danger small">{err}</p>}
+      {carta ? (
+        <div className="d-flex gap-3 align-items-start flex-wrap">
+          <div>
+            <p className="mb-1">Número: <code>{carta.numero}</code></p>
+            <p className="small text-muted mb-1">
+              Calidad al emitir: {carta.calidad_al_emitir} · CUM: {carta.cum_al_emitir} ·
+              emitida {carta.fecha_emision?.slice(0, 10)}
+            </p>
+            <a className="btn btn-primary btn-sm" target="_blank" rel="noreferrer"
+               href={api.cartaDocumento(carta.numero)}>Ver documento</a>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <p className="text-muted small">
+            Solo para egresados con carrera finalizada y CUM ≥ 7.0. La emisión la realiza
+            el Encargado tras verificar solvencias en la unidad.
+          </p>
+          {!sesion.titular_id && <p className="small text-muted mb-0">La cuenta no tiene titular asociado.</p>}
+        </div>
+      )}
     </div></div>
   )
 }
 
-// ---------- componentes compartidos de las pantallas de staff ----------
+// ============================================================
+// Componentes compartidos de staff
+// ============================================================
 
 const PRINT_CSS = `@media print {
   body * { visibility: hidden; }
@@ -301,8 +479,8 @@ function FotoImg({ fid, alt = 'foto' }) {
     }).catch(() => {})
     return () => { dead = true; if (obj) URL.revokeObjectURL(obj) }
   }, [fid])
-  if (!url) return <span className="text-muted small">…</span>
-  return <img src={url} alt={alt} className="rounded border" style={{ maxWidth: 110, maxHeight: 140, objectFit: 'cover' }} />
+  if (!url) return <div className="foto-frame" style={{ width: 110, height: 140 }}>…</div>
+  return <img src={url} alt={alt} style={{ width: 110, height: 140, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--md-divider)' }} />
 }
 
 function SelectorTitular({ onElegir, placeholder = 'Identificador o nombre del titular' }) {
@@ -320,17 +498,18 @@ function SelectorTitular({ onElegir, placeholder = 'Identificador o nombre del t
   return (
     <div className="mb-3">
       <form className="d-flex gap-2" onSubmit={buscar}>
-        <input className="form-control form-control-sm" style={{ maxWidth: 340 }}
+        <input className="form-control" style={{ maxWidth: 360 }}
                placeholder={placeholder} value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn btn-outline-primary btn-sm">Buscar</button>
+        <button className="btn btn-outline-primary">Buscar</button>
       </form>
       {msg && <p className="small text-danger mt-1 mb-0">{msg}</p>}
       {!!items.length && (
-        <ul className="list-group list-group-flush small mt-2" style={{ maxWidth: 520 }}>
+        <ul className="list-group list-group-flush small mt-2" style={{ maxWidth: 560 }}>
           {items.map((t) => (
-            <li key={t.id} className="list-group-item list-group-item-action py-1"
+            <li key={t.id} className="list-group-item list-group-item-action py-2"
                 onClick={() => { onElegir(t); setItems([]) }}>
-              <code>{t.identificador}</code> · {t.nombre_completo} · {t.tipo} · {t.estado}
+              <code>{t.identificador}</code> · {t.nombre_completo} · {t.tipo}
+              <span className={`badge ms-2 ${t.estado === 'ACTIVO' ? 'text-bg-success' : 'text-bg-danger'}`}>{t.estado}</span>
             </li>
           ))}
         </ul>
@@ -370,10 +549,70 @@ function PanelSolvencias({ solvencia, multas }) {
   )
 }
 
+// ---------- Fig. 17: Gestionar foto (Encargado) ----------
+
+function GestionarFotos() {
+  const [items, setItems] = useState([])
+  const [msg, setMsg] = useState('')
+  const [cargando, setCargando] = useState(true)
+  const cargar = useCallback(() => {
+    setCargando(true)
+    api.fotosPendientes().then((d) => setItems(d.items)).catch((e) => setMsg(e.message))
+      .finally(() => setCargando(false))
+  }, [])
+  useEffect(cargar, [cargar])
+  const confirmar = async (fid) => {
+    try { await api.confirmarFoto(fid, true); setMsg('Foto confirmada'); cargar() }
+    catch (e) { setMsg(e.message) }
+  }
+  const quitar = async (fid) => {
+    try { await api.eliminarFoto(fid); setMsg('Foto eliminada'); cargar() }
+    catch (e) { setMsg(e.message) }
+  }
+  return (
+    <div className="card"><div className="card-body">
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h2 className="h5 mb-0">Gestionar foto</h2>
+          <p className="small text-muted mb-0">Cola de fotografías CARGADA pendientes de confirmación presencial.</p>
+        </div>
+        <button className="btn btn-outline-primary btn-sm" onClick={cargar}>Actualizar</button>
+      </div>
+      {msg && <div className="alert alert-info small py-2 mt-2 mb-0">{msg}</div>}
+      {cargando ? <p className="text-muted small mt-3">Cargando…</p> : (
+        <div className="table-responsive mt-3">
+          <table className="table table-sm align-middle">
+            <thead><tr><th>Foto</th><th>Titular</th><th>Detalles</th><th>Recibida</th><th /></tr></thead>
+            <tbody>
+              {items.map((f) => (
+                <tr key={f.id}>
+                  <td><FotoImg fid={f.id} alt={`foto ${f.id}`} /></td>
+                  <td><code>{f.identificador}</code><div className="small text-muted">{f.titular}</div></td>
+                  <td className="small">
+                    {f.formato} · {(f.tamano_bytes / 1024).toFixed(0)} KB · {f.origen}
+                    {f.vinculada_a_carne && <div><span className="badge text-bg-warning">Vinculada a carné</span></div>}
+                  </td>
+                  <td className="small text-muted">{f.creado_en?.slice(0, 16).replace('T', ' ')}</td>
+                  <td className="text-nowrap">
+                    <button className="btn btn-success btn-sm me-1" onClick={() => confirmar(f.id)}>Confirmar</button>
+                    {!f.vinculada_a_carne &&
+                      <button className="btn btn-outline-danger btn-sm" onClick={() => quitar(f.id)}>Eliminar</button>}
+                  </td>
+                </tr>
+              ))}
+              {!items.length && <tr><td colSpan="5" className="text-muted text-center py-4">No hay fotos pendientes</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div></div>
+  )
+}
+
 // ---------- Fig. 19: Generar carné (Encargado, CU-02) ----------
 
 function GenerarCarne() {
-  const [eleg, setEleg] = useState(null)      // respuesta de /elegibilidad
+  const [eleg, setEleg] = useState(null)
   const [emitido, setEmitido] = useState(null)
   const [msg, setMsg] = useState('')
   const [idem, setIdem] = useState(() => crypto.randomUUID())
@@ -427,7 +666,7 @@ function GenerarCarne() {
           <SelectorTitular onElegir={elegir} />
         </>
       )}
-      {msg && <p className="small text-muted">{msg}</p>}
+      {msg && <div className="alert alert-info small py-2">{msg}</div>}
       {eleg && (
         <div className="row g-3">
           <div className="col-md-5">
@@ -448,7 +687,7 @@ function GenerarCarne() {
             )}
             <h3 className="h6 mt-3">Fotografía</h3>
             {eleg.foto ? (
-              <div className="d-flex gap-2 align-items-start">
+              <div className="d-flex gap-3 align-items-start">
                 <FotoImg fid={eleg.foto.id} />
                 <div className="small">
                   <span className={`badge ${eleg.foto.estado === 'CONFIRMADA' ? 'text-bg-success' : 'text-bg-warning'}`}>
@@ -486,10 +725,10 @@ function GenerarCarne() {
               </div>
             )}
             <div className="d-flex gap-2">
-              <button className="btn btn-primary btn-sm" disabled={!!bloqueos.length} onClick={emitir}>
+              <button className="btn btn-primary" disabled={!!bloqueos.length} onClick={emitir}>
                 Generar carné
               </button>
-              <button className="btn btn-outline-secondary btn-sm"
+              <button className="btn btn-outline-secondary"
                       onClick={() => { setEleg(null); setEmitido(null); setMsg('') }}>
                 Otro titular
               </button>
@@ -498,17 +737,17 @@ function GenerarCarne() {
         </div>
       )}
       {emitido && (
-        <div>
+        <div className="mt-3">
           <div className="alert alert-success py-2 small">
             Carné <code>{emitido.codigo}</code> emitido correctamente.
           </div>
-          <div className="d-flex gap-2 align-items-start flex-wrap">
+          <div className="d-flex gap-3 align-items-start flex-wrap">
             <CarnetCard carne={emitido} />
             <div className="d-flex flex-column gap-2">
-              <button className="btn btn-primary btn-sm" onClick={() => window.print()}>
+              <button className="btn btn-primary" onClick={() => window.print()}>
                 Imprimir carné
               </button>
-              <button className="btn btn-outline-secondary btn-sm"
+              <button className="btn btn-outline-secondary"
                       onClick={() => { setEmitido(null); setEleg(null) }}>Nuevo trámite</button>
             </div>
           </div>
@@ -570,23 +809,23 @@ function EmitirCarta() {
           <SelectorTitular onElegir={elegir} />
         </>
       )}
-      {msg && <p className="small text-muted">{msg}</p>}
+      {msg && <div className="alert alert-info small py-2">{msg}</div>}
       {eleg && (
         <div>
           <h3 className="h6">{eleg.titular.nombre_completo} <code className="small">{eleg.titular.identificador}</code></h3>
-          <ul className="list-group list-group-flush small mb-3" style={{ maxWidth: 560 }}>
+          <ul className="list-group list-group-flush small mb-3" style={{ maxWidth: 580 }}>
             {requisitos.map((r) => (
-              <li key={r.texto} className="list-group-item d-flex align-items-center gap-2 py-1 px-0">
-                <span className={r.ok ? 'text-success' : 'text-danger'}>{r.ok ? '✓' : '✗'}</span>
+              <li key={r.texto} className="list-group-item d-flex align-items-center gap-2 py-2 px-0">
+                <span style={{ color: r.ok ? 'var(--md-success)' : 'var(--md-danger)' }}>{r.ok ? '✓' : '✗'}</span>
                 <span className={r.ok ? '' : 'text-muted'}>{r.texto}</span>
               </li>
             ))}
           </ul>
           <div className="d-flex gap-2">
-            <button className="btn btn-primary btn-sm" disabled={!puede} onClick={emitir}>
+            <button className="btn btn-primary" disabled={!puede} onClick={emitir}>
               Emitir carta
             </button>
-            <button className="btn btn-outline-secondary btn-sm"
+            <button className="btn btn-outline-secondary"
                     onClick={() => { setEleg(null); setEmitida(null); setMsg('') }}>Otro titular</button>
           </div>
         </div>
@@ -611,7 +850,7 @@ function StaffTitulares({ rol }) {
   const [items, setItems] = useState([])
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState('')
-  const [editando, setEditando] = useState(null)   // {titular, form, acad}
+  const [editando, setEditando] = useState(null)
   const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
     facultad_codigo: 'FIA', tipo_carta: 'ORDINARIA', carta_referencia: '' })
   const cargar = useCallback(() => api.titulares({ q, tamano: 50 }).then((d) => setItems(d.items)).catch((e) => setMsg(e.message)), [q])
@@ -663,28 +902,32 @@ function StaffTitulares({ rol }) {
   return (
     <div className="card"><div className="card-body">
       <h2 className="h5">Gestionar datos personales</h2>
-      <div className="input-group input-group-sm mb-3" style={{ maxWidth: 360 }}>
+      <div className="input-group mb-3" style={{ maxWidth: 420 }}>
         <input className="form-control" placeholder="Buscar por identificador o nombre" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      {msg && <p className="small text-muted">{msg}</p>}
-      <table className="table table-sm">
-        <thead><tr><th>ID</th><th>Identificador</th><th>Nombre</th><th>Tipo</th><th>Estado</th><th /></tr></thead>
-        <tbody>
-          {items.map((t) => (
-            <tr key={t.id}>
-              <td>{t.id}</td><td><code>{t.identificador}</code></td><td>{t.nombre_completo}</td>
-              <td>{t.tipo}</td><td>{t.estado}</td>
-              <td className="text-nowrap">
-                <button className="btn btn-outline-primary btn-sm me-1" onClick={() => abrirEdicion(t)}>Editar</button>
-                {t.estado === 'ACTIVO' && rol !== 'USUARIO' &&
-                  <button className="btn btn-outline-danger btn-sm" onClick={() => inactivar(t.id)}>Inactivar</button>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {msg && <div className="alert alert-info small py-2">{msg}</div>}
+      <div className="table-responsive">
+        <table className="table table-sm align-middle">
+          <thead><tr><th>ID</th><th>Identificador</th><th>Nombre</th><th>Tipo</th><th>Estado</th><th /></tr></thead>
+          <tbody>
+            {items.map((t) => (
+              <tr key={t.id}>
+                <td>{t.id}</td><td><code>{t.identificador}</code></td><td>{t.nombre_completo}</td>
+                <td>{t.tipo}</td>
+                <td><span className={`badge ${t.estado === 'ACTIVO' ? 'text-bg-success' : 'text-bg-danger'}`}>{t.estado}</span></td>
+                <td className="text-nowrap">
+                  <button className="btn btn-outline-primary btn-sm me-1" onClick={() => abrirEdicion(t)}>Editar</button>
+                  {t.estado === 'ACTIVO' && rol !== 'USUARIO' &&
+                    <button className="btn btn-outline-danger btn-sm" onClick={() => inactivar(t.id)}>Inactivar</button>}
+                </td>
+              </tr>
+            ))}
+            {!items.length && <tr><td colSpan="6" className="text-muted text-center py-3">Sin resultados</td></tr>}
+          </tbody>
+        </table>
+      </div>
       {editando && (
-        <div className="border rounded p-3 mb-3" style={{ background: '#f8f9fa' }}>
+        <div className="border rounded p-3 mb-3" style={{ background: 'var(--md-surface-high)' }}>
           <h3 className="h6">Editar: {editando.titular.nombre_completo} <code className="small">{editando.titular.identificador}</code></h3>
           <div className="row g-2">
             <div className="col-md-6"><label className="small">Nombre completo</label>
@@ -759,51 +1002,96 @@ function StaffTitulares({ rol }) {
   )
 }
 
-function AdminPanel() {
+// ---------- Admin: Entorno y Bitácora (INT-15/17) ----------
+
+function Entorno() {
   const [entorno, setEntorno] = useState(null)
-  const [bit, setBit] = useState([])
-  useEffect(() => {
-    api.entorno().then(setEntorno).catch(() => {})
-    api.bitacora({ tamano: 30 }).then((d) => setBit(d.items)).catch(() => {})
-  }, [])
+  useEffect(() => { api.entorno().then(setEntorno).catch(() => {}) }, [])
   return (
-    <div className="row g-3">
-      <div className="col-md-6"><div className="card"><div className="card-body">
-        <h2 className="h5">Entorno</h2>
-        {entorno ? <pre className="small mb-0">{JSON.stringify(entorno, null, 2)}</pre> : <p className="text-muted">—</p>}
-      </div></div></div>
-      <div className="col-md-6"><div className="card"><div className="card-body">
-        <h2 className="h5">Bitácora (últimos eventos)</h2>
-        <ul className="list-unstyled small mb-0" style={{ maxHeight: 320, overflow: 'auto' }}>
-          {bit.map((b) => (
-            <li key={b.id} className="border-bottom py-1">
-              <code>{b.evento}</code> · {b.resultado} · {b.entidad} {b.entidad_id}
-              <div className="text-muted">{b.creado_en?.slice(0, 19)} · req {b.request_id?.slice(0, 8)}</div>
-            </li>
-          ))}
-          {!bit.length && <li className="text-muted">Sin eventos</li>}
-        </ul>
-      </div></div></div>
-    </div>
+    <div className="card"><div className="card-body">
+      <h2 className="h5">Entorno</h2>
+      <p className="small text-muted">Configuración efectiva del nodo que respondió (solo Administrador).</p>
+      {entorno ? <pre className="small mb-0 p-3 rounded" style={{ background: 'var(--md-surface-high)', overflow: 'auto' }}>{JSON.stringify(entorno, null, 2)}</pre>
+        : <p className="text-muted">—</p>}
+    </div></div>
   )
 }
 
-const VISTAS = [
-  ['expediente', 'Mi expediente'], ['foto', 'Mi foto'], ['carne', 'Mi carné'],
-  ['citas', 'Citas'], ['carta', 'Carta egresado'],
+const EVENTOS_BITACORA = ['SESION_INICIADA', 'SESION_CREADA', 'CARNE_EMITIDO', 'CARTA_EMITIDA',
+  'FOTO_CARGADA', 'FOTO_CONFIRMADA', 'TITULAR_CREADO', 'TITULAR_EDITADO', 'TITULAR_INACTIVADO',
+  'CITA_RESERVADA', 'CITA_CANCELADA', 'DATOS_ACADEMICOS_EDITADOS']
+
+function Bitacora() {
+  const [bit, setBit] = useState([])
+  const [evento, setEvento] = useState('')
+  const [total, setTotal] = useState(0)
+  useEffect(() => {
+    api.bitacora({ tamano: 50, evento: evento || undefined })
+      .then((d) => { setBit(d.items); setTotal(d.total) }).catch(() => {})
+  }, [evento])
+  const colorEvento = (ev) => ev?.includes('ERROR') || ev?.includes('FALL') ? 'text-bg-danger'
+    : ev?.includes('EMIT') || ev?.includes('CREAD') || ev?.includes('CONFIRM') ? 'text-bg-success'
+    : 'text-bg-info'
+  const actorTxt = (b) => b.actor_cuenta_id ? `cuenta #${b.actor_cuenta_id}`
+    : b.actor_servicio_id ? `servicio #${b.actor_servicio_id}`
+    : b.actor_sistema || 'sistema'
+  return (
+    <div className="card"><div className="card-body">
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 className="h5 mb-0">Bitácora de auditoría</h2>
+        <select className="form-select form-select-sm" style={{ maxWidth: 240 }}
+                value={evento} onChange={(e) => setEvento(e.target.value)}>
+          <option value="">Todos los eventos</option>
+          {EVENTOS_BITACORA.map((ev) => <option key={ev} value={ev}>{ev}</option>)}
+        </select>
+      </div>
+      <p className="small text-muted mt-2 mb-0">{total.toLocaleString('es')} eventos registrados</p>
+      <ul className="list-unstyled small mt-3 mb-0" style={{ maxHeight: 480, overflow: 'auto' }}>
+        {bit.map((b) => (
+          <li key={b.id} className="border-bottom py-2">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <span className={`badge ${colorEvento(b.evento)}`}>{b.evento}</span>
+              <span className="text-muted">{b.resultado}</span>
+              <span className="text-muted">· {b.entidad} {b.entidad_id}</span>
+            </div>
+            <div className="text-muted mt-1" style={{ fontSize: 11 }}>
+              {b.creado_en?.slice(0, 19).replace('T', ' ')} · {actorTxt(b)} · req {b.request_id?.slice(0, 8)}
+            </div>
+          </li>
+        ))}
+        {!bit.length && <li className="text-muted py-3 text-center">Sin eventos</li>}
+      </ul>
+    </div></div>
+  )
+}
+
+// ============================================================
+// Shell: app bar + navegación con historial (botón volver)
+// ============================================================
+
+const VISTAS_BASE = [
+  ['inicio', 'Inicio'], ['expediente', 'Mi expediente'], ['foto', 'Mi foto'],
+  ['carne', 'Mi carné'], ['citas', 'Citas'], ['carta', 'Carta egresado'],
 ]
-const VISTAS_STAFF = [['titulares', 'Titulares'], ['generar', 'Generar carné'], ['carta-staff', 'Carta egresado']]
+const VISTAS_STAFF = [
+  ['titulares', 'Titulares'], ['fotos-staff', 'Gestionar foto'],
+  ['generar', 'Generar carné'], ['carta-staff', 'Emitir carta'],
+]
+const VISTAS_ADMIN = [['entorno', 'Entorno'], ['bitacora', 'Bitácora']]
+
+const TITULOS = Object.fromEntries(
+  [...VISTAS_BASE, ...VISTAS_STAFF, ...VISTAS_ADMIN].map(([k, v]) => [k, v]))
 
 export default function App() {
-  const [sesion, setSesion] = useState(null)   // {rol, expira_en, titular_id, sub}
-  const [vista, setVista] = useState('expediente')
+  const [sesion, setSesion] = useState(null)
+  const [vista, setVista] = useState('inicio')
+  const [pila, setPila] = useState([])        // historial para el botón volver
   const [err, setErr] = useState('')
   const cargada = useRef(false)
 
   const boot = useCallback(async () => {
     if (cargada.current) return
     cargada.current = true
-    // Callback OIDC: ?code=...&state=... en la URL de retorno
     const params = new URLSearchParams(location.search)
     const code = params.get('code')
     if (code) {
@@ -825,12 +1113,26 @@ export default function App() {
     const res = await api.crearSesion(code, verifier)
     const actual = await api.sesionActual()
     setSesion({ ...actual, rol: res.rol })
-    setErr('')
+    setVista('inicio'); setPila([]); setErr('')
   }
 
   const logout = async () => {
     await api.cerrarSesion().catch(() => {})
-    setSesion(null); setVista('expediente')
+    setSesion(null); setVista('inicio'); setPila([])
+  }
+
+  const ir = (v) => {
+    if (v === vista) return
+    setPila((p) => [...p, vista])
+    setVista(v)
+    window.scrollTo({ top: 0 })
+  }
+  const volver = () => {
+    if (!pila.length) return
+    const prev = pila[pila.length - 1]
+    setPila(pila.slice(0, -1))
+    setVista(prev)
+    window.scrollTo({ top: 0 })
   }
 
   if (!sesion) {
@@ -842,35 +1144,65 @@ export default function App() {
 
   const esStaff = ['ENCARGADO', 'ADMINISTRADOR'].includes(sesion.rol)
   const esAdmin = sesion.rol === 'ADMINISTRADOR'
-  const vistas = [...VISTAS, ...(esStaff ? VISTAS_STAFF : []), ...(esAdmin ? [['admin', 'Admin']] : [])]
+  const tieneTitular = !!sesion.titular_id
+  const vistas = [
+    ...VISTAS_BASE.filter(([k]) => k === 'inicio' || tieneTitular),
+    ...(esStaff ? VISTAS_STAFF : []),
+    ...(esAdmin ? VISTAS_ADMIN : []),
+  ]
+
+  const renderVista = () => {
+    switch (vista) {
+      case 'inicio': return <Dashboard sesion={sesion} />
+      case 'expediente': return <Expediente sesion={sesion} />
+      case 'foto': return <Fotos sesion={sesion} />
+      case 'carne': return <Carne sesion={sesion} />
+      case 'citas': return <Citas />
+      case 'carta': return <Carta sesion={sesion} />
+      case 'titulares': return <StaffTitulares rol={sesion.rol} />
+      case 'fotos-staff': return <GestionarFotos />
+      case 'generar': return <GenerarCarne />
+      case 'carta-staff': return <EmitirCarta />
+      case 'entorno': return <Entorno />
+      case 'bitacora': return <Bitacora />
+      default: return <Dashboard sesion={sesion} />
+    }
+  }
 
   return (
-    <div className="container py-4" style={{ maxWidth: 860 }}>
-      <header className="d-flex justify-content-between align-items-center mb-3">
-        <h1 className="h4 mb-0">Carné Institucional</h1>
-        <div className="d-flex align-items-center gap-2">
-          <span className="badge text-bg-secondary">{sesion.rol || 'USUARIO'}</span>
-          <button className="btn btn-outline-danger btn-sm" onClick={logout}>Cerrar sesión</button>
+    <div className="min-vh-100 d-flex flex-column">
+      <nav className="appbar">
+        <div className="container d-flex align-items-center gap-3 py-2">
+          {pila.length > 0 ? (
+            <button className="btn-back" onClick={volver} title="Volver" aria-label="Volver">←</button>
+          ) : (
+            <span className="btn-back" style={{ opacity: .35, cursor: 'default' }} aria-hidden>←</span>
+          )}
+          <div className="flex-grow-1" style={{ minWidth: 0 }}>
+            <div className="fw-semibold text-truncate">{TITULOS[vista] || 'Carné Institucional'}</div>
+            <div className="text-muted" style={{ fontSize: 11 }}>Universidad Experimental · TPI115</div>
+          </div>
+          <span className={`rol-chip rol-${sesion.rol}`}>{ROL_LABEL[sesion.rol] || sesion.rol}</span>
+          <button className="btn btn-outline-danger btn-sm" onClick={logout}>Salir</button>
         </div>
-      </header>
-      <ul className="nav nav-tabs mb-3">
-        {vistas.map(([k, label]) => (
-          <li className="nav-item" key={k}>
-            <button className={`nav-link ${vista === k ? 'active' : ''}`} onClick={() => setVista(k)}>{label}</button>
-          </li>
-        ))}
-      </ul>
-      {vista === 'expediente' && <Expediente sesion={sesion} />}
-      {vista === 'foto' && <Fotos sesion={sesion} />}
-      {vista === 'carne' && <Carne sesion={sesion} />}
-      {vista === 'citas' && <Citas />}
-      {vista === 'carta' && <Carta sesion={sesion} />}
-      {vista === 'titulares' && <StaffTitulares rol={sesion.rol} />}
-      {vista === 'carne' && <Carne sesion={sesion} />}
-      {vista === 'generar' && <GenerarCarne />}
-      {vista === 'carta-staff' && <EmitirCarta />}
-      {vista === 'admin' && <AdminPanel />}
-      <footer className="text-muted small mt-4">TPI115 · sesión compartida en Redis · {API_BASE}</footer>
+        <div className="container nav-scroll pb-2">
+          <ul className="nav nav-pills flex-nowrap">
+            {vistas.map(([k, label]) => (
+              <li className="nav-item" key={k}>
+                <button className={`nav-link ${vista === k ? 'active' : ''}`} onClick={() => ir(k)}>{label}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+
+      <main className="container flex-grow-1 py-4" style={{ maxWidth: 960 }}>
+        {renderVista()}
+      </main>
+
+      <footer className="text-center text-muted small py-3" style={{ borderTop: '1px solid var(--md-divider)' }}>
+        TPI115 · sesión compartida en Redis · {API_BASE}
+      </footer>
     </div>
   )
 }

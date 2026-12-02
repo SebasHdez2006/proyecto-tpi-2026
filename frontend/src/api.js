@@ -61,6 +61,7 @@ export const api = {
   },
   confirmarFoto: (fid, presente = true) => request(`/fotografias/${fid}/confirmacion`, { method: 'POST', body: { presente } }),
   eliminarFoto: (fid) => request(`/fotografias/${fid}`, { method: 'DELETE' }),
+  fotosPendientes: () => request('/fotografias/pendientes'),
   // INT-12 carnés
   emitirCarne: (body) => request('/carnes', { method: 'POST', body }),
   carne: (codigo) => request(`/carnes/${codigo}`),
@@ -69,6 +70,7 @@ export const api = {
   verificarCarne: (codigo) => request(`/carnes/${codigo}/verificacion`),
   // INT-13 carta de egresado
   emitirCarta: (body) => request('/cartas-egresado', { method: 'POST', body }),
+  cartaDeTitular: (tid) => request(`/titulares/${tid}/carta`),
   carta: (numero) => request(`/cartas-egresado/${numero}`),
   cartaDocumento: (numero) => `${API_BASE}/cartas-egresado/${numero}/documento`,
   // INT-14 expediente
