@@ -33,3 +33,4 @@ secrets/
 
 # Artefactos de herramientas de prueba
 .playwright-mcp/
+tests/manual/.foto_smoke.jpg
