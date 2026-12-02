@@ -26,3 +26,10 @@ Thumbs.db
 
 # Test artifacts
 tests/load/results/
+
+# Credenciales de servicio generadas por el seed (RN-21)
+database/secrets/
+secrets/
+
+# Artefactos de herramientas de prueba
+.playwright-mcp/

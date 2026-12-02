@@ -1,0 +1,38 @@
+{
+  "descripcion": "Mapa determinista de resultados de los stubs INT-01/INT-02 (Colecturía: solvencias; Biblioteca: multas) por identificador de titular. Todo titular no listado responde 'solvente' y 'sin_multa'. Generado por seed_data.py — no editar a mano.",
+  "escenarios": {
+    "solvente": "pago al día en todos los conceptos del trámite",
+    "deuda_matricula": "adeuda la matrícula del ciclo ($10.00, RN-07)",
+    "deuda_mensualidad": "adeuda mensualidad(es) registrada(s)",
+    "multa_pendiente": "multa de biblioteca sin pagar (INT-02)",
+    "timeout": "el stub no responde (simula EF-04)"
+  },
+  "stubs": {
+    "ST24075": {
+      "colecturia": "deuda_matricula",
+      "biblioteca": "sin_multa"
+    },
+    "ST24076": {
+      "colecturia": "deuda_mensualidad",
+      "biblioteca": "sin_multa"
+    },
+    "ST24077": {
+      "colecturia": "solvente",
+      "biblioteca": "multa_pendiente"
+    },
+    "ST24078": {
+      "colecturia": "timeout",
+      "biblioteca": "sin_multa"
+    }
+  },
+  "credenciales_servicio": "NO incluidas: el seed genera svc_<nombre>_<sufijo_aleatorio> por ejecucion, guarda solo el hash Argon2id en clientes_servicio y escribe las credenciales en claro unicamente en database/secrets/service_credentials.local.txt (gitignored).",
+  "procedimiento_credenciales": "Generadas por seed_data en cada ejecucion con sufijo aleatorio (o TPI_SERVICIO_SUFijo para fijarlo); rotar = reejecutar el seed o regenerar el hash con hash_credencial().",
+  "cuentas_idp_pruebas": {
+    "estudiante_test": "ST24001",
+    "docente_test": "DO24001",
+    "empleado_test": "EM24001",
+    "encargado_test": "EN24001",
+    "admin_test": "AD24001",
+    "estudiante_load_XX": "LOAD0001..LOAD0040 — 40 estudiantes ACTIVO sin citas previas, una cuenta por VU de PNF-01"
+  }
+}
