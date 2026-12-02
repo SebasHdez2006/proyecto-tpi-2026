@@ -1,6 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { api, ApiError, API_BASE } from './api'
+
+// crypto.randomUUID solo existe en contexto seguro (https/localhost);
+// en previews http o navegadores viejos hay que usar un fallback.
+const nuevaIdemKey = () =>
+  globalThis.crypto?.randomUUID?.()
+  ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+
+// Sin boundary, un error de render en cualquier vista deja la app en blanco.
+class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null } }
+  static getDerivedStateFromError(error) { return { error } }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="card"><div className="card-body text-center py-5">
+          <h2 className="h5 mb-2">Esta vista no pudo cargarse</h2>
+          <p className="text-muted small mb-3">{String(this.state.error?.message || this.state.error)}</p>
+          <button className="btn btn-primary btn-sm"
+                  onClick={() => { this.setState({ error: null }); location.reload() }}>
+            Recargar aplicación
+          </button>
+        </div></div>
+      )
+    }
+    return this.props.children
+  }
+}
 
 const IDP_AUTH = import.meta.env.VITE_IDP_AUTHORIZE_URL || ''
 const IDP_CLIENT = import.meta.env.VITE_IDP_CLIENT_ID || 'carne-pwa'
@@ -615,7 +642,7 @@ function GenerarCarne() {
   const [eleg, setEleg] = useState(null)
   const [emitido, setEmitido] = useState(null)
   const [msg, setMsg] = useState('')
-  const [idem, setIdem] = useState(() => crypto.randomUUID())
+  const [idem, setIdem] = useState(nuevaIdemKey)
 
   const elegir = async (t) => {
     setEmitido(null); setMsg('')
@@ -638,7 +665,7 @@ function GenerarCarne() {
         idempotency_key: idem,
       })
       setEmitido(c)
-      setIdem(crypto.randomUUID())
+      setIdem(nuevaIdemKey())
       setEleg(await api.elegibilidad(eleg.titular.id))
     } catch (e) { setMsg(`${e.status} ${e.code ? `[${e.code}] ` : ''}${e.message}`) }
   }
@@ -763,7 +790,7 @@ function EmitirCarta() {
   const [eleg, setEleg] = useState(null)
   const [emitida, setEmitida] = useState(null)
   const [msg, setMsg] = useState('')
-  const [idem, setIdem] = useState(() => crypto.randomUUID())
+  const [idem, setIdem] = useState(nuevaIdemKey)
 
   const elegir = async (t) => {
     setEmitida(null); setMsg('')
@@ -773,7 +800,7 @@ function EmitirCarta() {
   const emitir = async () => {
     try {
       const c = await api.emitirCarta({ titular_id: eleg.titular.id, idempotency_key: idem })
-      setEmitida(c); setIdem(crypto.randomUUID())
+      setEmitida(c); setIdem(nuevaIdemKey())
       setEleg(await api.elegibilidad(eleg.titular.id))
     } catch (e) { setMsg(`${e.status} ${e.code ? `[${e.code}] ` : ''}${e.message}`) }
   }
@@ -1197,7 +1224,7 @@ export default function App() {
       </nav>
 
       <main className="container flex-grow-1 py-4" style={{ maxWidth: 960 }}>
-        {renderVista()}
+        <ErrorBoundary key={vista}>{renderVista()}</ErrorBoundary>
       </main>
 
       <footer className="text-center text-muted small py-3" style={{ borderTop: '1px solid var(--md-divider)' }}>
