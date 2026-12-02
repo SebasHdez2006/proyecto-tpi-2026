@@ -1,0 +1,65 @@
+"""Endpoints administrativos: /entorno y /bitacora (solo Administrador, INT-15/17)."""
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.deps import Actor, exigir_admin
+from app.db.session import get_db
+from app.models.domain import BitacoraAuditoria
+from app.services import externals
+
+router = APIRouter(tags=["admin"])
+
+
+@router.get("/entorno")
+async def entorno(actor: Actor = Depends(exigir_admin), db: Session = Depends(get_db)):
+    """Configuración efectiva del entorno (sin secretos)."""
+    return {
+        "app_env_mode": settings.app_env_mode,
+        "app_entorno": settings.app_entorno,
+        "app_fqdn": settings.app_fqdn,
+        "app_node_id": settings.app_node_id,
+        "integracion_modo": settings.integracion_modo,
+        "foto_max_mb": settings.foto_max_mb,
+        "auth_access_ttl_min": settings.auth_access_ttl_min,
+        "auth_refresh_ttl_hours": settings.auth_refresh_ttl_hours,
+        "rate_login_por_min": settings.rate_login_por_min,
+        "rate_api_por_seg": settings.rate_api_por_seg,
+    }
+
+
+@router.get("/bitacora")
+async def bitacora(
+    actor: Actor = Depends(exigir_admin),
+    db: Session = Depends(get_db),
+    evento: str | None = Query(None),
+    entidad: str | None = Query(None),
+    desde: datetime | None = Query(None),
+    hasta: datetime | None = Query(None),
+    pagina: int = Query(1, ge=1),
+    tamano: int = Query(50, ge=1, le=200),
+):
+    q = db.query(BitacoraAuditoria).order_by(BitacoraAuditoria.id.desc())
+    if evento:
+        q = q.filter(BitacoraAuditoria.evento == evento)
+    if entidad:
+        q = q.filter(BitacoraAuditoria.entidad == entidad)
+    if desde:
+        q = q.filter(BitacoraAuditoria.creado_en >= desde)
+    if hasta:
+        q = q.filter(BitacoraAuditoria.creado_en <= hasta)
+    total = q.count()
+    filas = q.offset((pagina - 1) * tamano).limit(tamano).all()
+    return {
+        "total": total, "pagina": pagina, "tamano": tamano,
+        "items": [{
+            "id": f.id, "creado_en": f.creado_en.isoformat() if f.creado_en else None,
+            "evento": f.evento, "resultado": f.resultado, "entidad": f.entidad,
+            "entidad_id": f.entidad_id, "detalle": f.detalle,
+            "actor_cuenta_id": f.actor_cuenta_id, "actor_servicio_id": f.actor_servicio_id,
+            "actor_sistema": f.actor_sistema, "ip_origen": str(f.ip_origen) if f.ip_origen else None,
+            "request_id": str(f.request_id) if f.request_id else None,
+        } for f in filas],
+    }
