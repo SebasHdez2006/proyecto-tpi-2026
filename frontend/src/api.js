@@ -42,6 +42,8 @@ export const api = {
   titular: (id) => request(`/titulares/${id}`),
   crearTitular: (body) => request('/titulares', { method: 'POST', body }),
   editarTitular: (id, body) => request(`/titulares/${id}`, { method: 'PATCH', body }),
+  elegibilidad: (id) => request(`/titulares/${id}/elegibilidad`),
+  editarDatosAcademicos: (id, body) => request(`/titulares/${id}/datos-academicos`, { method: 'PUT', body }),
   inactivarTitular: (id) => request(`/titulares/${id}/inactivacion`, { method: 'POST' }),
   adscripciones: () => request('/catalogos/adscripciones'),
   // INT-11 fotos
