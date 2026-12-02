@@ -200,9 +200,13 @@ function Expediente({ sesion }) {
   const [exp, setExp] = useState(null)
   const [form, setForm] = useState({ telefono: '', correo: '', direccion: '' })
   const [msg, setMsg] = useState('')
-  const cargar = useCallback(() => api.miExpediente().then((d) => {
-    setExp(d); setForm({ telefono: d.telefono || '', correo: d.correo || '', direccion: d.direccion || '' })
-  }).catch((e) => setMsg(e.message)), [])
+  // OJO: useEffect no debe recibir una función que retorne Promise — React la
+  // guarda como cleanup y revienta al desmontar ("promise is not a function").
+  const cargar = useCallback(() => {
+    api.miExpediente().then((d) => {
+      setExp(d); setForm({ telefono: d.telefono || '', correo: d.correo || '', direccion: d.direccion || '' })
+    }).catch((e) => setMsg(e.message))
+  }, [])
   useEffect(cargar, [cargar])
   if (!exp) return <p className="text-muted">{msg || 'Cargando…'}</p>
   const guardar = async () => {
@@ -250,7 +254,9 @@ function Fotos({ sesion }) {
   const [vista, setVista] = useState(null)   // fid en grande
   const inputRef = useRef()
   const tid = sesion.titular_id
-  const cargar = useCallback(() => tid && api.fotos(tid).then((d) => setFotos(d.items)).catch((e) => setMsg(e.message)), [tid])
+  const cargar = useCallback(() => {
+    if (tid) api.fotos(tid).then((d) => setFotos(d.items)).catch((e) => setMsg(e.message))
+  }, [tid])
   useEffect(cargar, [cargar])
   const subir = async (e) => {
     const f = e.target.files?.[0]; if (!f) return
@@ -880,7 +886,9 @@ function StaffTitulares({ rol }) {
   const [editando, setEditando] = useState(null)
   const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
     facultad_codigo: 'FIA', tipo_carta: 'ORDINARIA', carta_referencia: '' })
-  const cargar = useCallback(() => api.titulares({ q, tamano: 50 }).then((d) => setItems(d.items)).catch((e) => setMsg(e.message)), [q])
+  const cargar = useCallback(() => {
+    api.titulares({ q, tamano: 50 }).then((d) => setItems(d.items)).catch((e) => setMsg(e.message))
+  }, [q])
   useEffect(cargar, [cargar])
   const crear = async () => {
     try { await api.crearTitular(nuevo); setMsg('Titular creado'); cargar() }
