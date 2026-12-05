@@ -10,7 +10,10 @@ RUN npm run build
 
 FROM nginx:alpine
 RUN apk add --no-cache openssl
-COPY deploy/nginx/nginx.conf /etc/nginx/conf.d/default.conf
+# nginx.conf es plantilla: el entrypoint oficial la envsubst-a a
+# /etc/nginx/conf.d/default.conf usando las variables de entorno del contenedor
+# (p.ej. HTTPS_PORT). Nunca contiene ${VAR} sin definir en runtime.
+COPY deploy/nginx/nginx.conf /etc/nginx/templates/default.conf.template
 COPY deploy/nginx/docker-entrypoint.sh /docker-entrypoint.d/99-tls.sh
 RUN chmod +x /docker-entrypoint.d/99-tls.sh
 COPY --from=frontend-build /build/dist /usr/share/nginx/html
