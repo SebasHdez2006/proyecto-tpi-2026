@@ -144,6 +144,10 @@ docker compose up -d --build        # reconstruye y recrea en ~1-3 min
 
 ## 9. Acceso desde la VPN
 
+> Todas las vías de acceso (VPN, localhost, dev server, PWA, futuro
+> internet) están consolidadas en
+> [`procedimientos/12-acceso-app.md`](procedimientos/12-acceso-app.md).
+
 Una vez arriba, cualquier equipo conectado a `HUB_GRUPO2` (o con ruta a
 `10.77.2.x`) entra por:
 

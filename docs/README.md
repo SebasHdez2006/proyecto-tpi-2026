@@ -40,6 +40,7 @@
 | [`09-respaldo-y-restauracion.md`](procedimientos/09-respaldo-y-restauracion.md) | Backup/restore de datos |
 | [`10-actualizacion.md`](procedimientos/10-actualizacion.md) | Llevar cambios al servidor |
 | [`11-imagenes-docker.md`](procedimientos/11-imagenes-docker.md) | Imágenes Docker: rebuild selectivo, tags de rollback, limpieza |
+| [`12-acceso-app.md`](procedimientos/12-acceso-app.md) | Todas las vías de acceso: VPN, localhost, dev, PWA, internet futuro |
 
 ## Por etapa del curso
 

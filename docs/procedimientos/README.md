@@ -23,6 +23,7 @@
 | Quiero **respaldar o restaurar** datos | [`09-respaldo-y-restauracion.md`](09-respaldo-y-restauracion.md) |
 | Quiero **actualizar** el sistema desplegado (git pull + rebuild) | [`10-actualizacion.md`](10-actualizacion.md) |
 | Quiero **reconstruir imágenes Docker**, desplegar solo una parte o limpiar/volver atrás a nivel imagen | [`11-imagenes-docker.md`](11-imagenes-docker.md) |
+| Necesito **entrar a la app**: VPN, localhost, dev server, PWA o acceso internet futuro | [`12-acceso-app.md`](12-acceso-app.md) |
 
 > Los manuales `05` a `10` están en `docs/procedimientos/` con sus nombres
 > reales de archivo (ver la tabla).
