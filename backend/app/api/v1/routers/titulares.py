@@ -298,6 +298,18 @@ async def mi_contacto(body: ContactoPatch, request: Request,
     return _titular_json(t)
 
 
+@router.get("/mi-solvencia")
+async def mi_solvencia(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Panel de solvencia del titular autenticado (Colecturía + Biblioteca).
+
+    Mismo criterio que elegibilidad: si un sistema externo no responde se
+    devuelve disponible=false en vez de tumbar la vista (RN-08)."""
+    t = titular_del_actor(actor, db)
+    solv = await _externo(externals.solvencia_colecturia, t.identificador, t.tipo, "EMISION")
+    mult = await _externo(externals.multas_biblioteca, t.identificador)
+    return {"solvencia": solv, "multas": mult}
+
+
 # ---------- INT-16: citas ----------
 
 def _cita_json(c: CitaFoto) -> dict:

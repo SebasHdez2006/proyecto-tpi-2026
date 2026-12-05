@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import CarneCard from '../../components/carne/CarneCard.jsx'
 import { LoadingBlock } from '../../components/ui/Feedback.jsx'
@@ -9,21 +9,74 @@ const FOTO_ESTADO_LABEL = {
   CARGADA: 'En revisión',
 }
 
+function detalleDe(s, clave) {
+  const items = s?.[clave]
+  if (!items?.length) return ''
+  return items.map((r) => `${r.concepto ?? 'Cargo'}${r.monto != null ? ` $${r.monto}` : ''}`).join(', ')
+}
+
+// Panel de solvencia (Colecturía + Biblioteca). Si un sistema externo no
+// responde llega disponible=false y se ofrece reintento sin perder el dato.
+function SolvenciaPanel({ solvencia, onReintentar }) {
+  const filas = [
+    { nombre: 'Colecturía', s: solvencia?.solvencia, detalleKey: 'rubros', queHacer: 'Regulariza tu pago en Colecturía para continuar con tus trámites.' },
+    { nombre: 'Biblioteca', s: solvencia?.multas, detalleKey: 'multas', queHacer: 'Regulariza tus multas en Biblioteca para continuar con tus trámites.' },
+  ]
+  return (
+    <section className="solvencia-panel" aria-label="Estado de solvencia">
+      {filas.map((f) => {
+        const s = f.s
+        const na = !s || s.disponible === false
+        const ok = !na && s.solvente
+        const mal = !na && s.solvente === false
+        return (
+          <div key={f.nombre} className={`solvencia-item ${na ? 'is-na' : ok ? 'is-ok' : 'is-bad'}`}>
+            <span className="solvencia-icon" aria-hidden="true">{na ? '—' : ok ? '✓' : '!'}</span>
+            <div>
+              <div className="solvencia-titulo">
+                {f.nombre}: {na ? 'No disponible' : ok ? 'Solvente' : 'Con adeudo'}
+              </div>
+              <div className="solvencia-detalle">
+                {na
+                  ? 'No pudimos consultar el estado. '
+                  : mal
+                    ? `${detalleDe(s, f.detalleKey) || 'Adeudo pendiente'}. ${f.queHacer}`
+                    : 'Sin adeudos pendientes.'}
+              </div>
+              {na && onReintentar && (
+                <button type="button" className="solvencia-accion btn btn-outline-secondary btn-sm" onClick={onReintentar}>
+                  Reintentar
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 export default function Inicio({ sesion, ir }) {
   const [exp, setExp] = useState(null)
   const [carne, setCarne] = useState(undefined)
   const [citas, setCitas] = useState([])
   const [fotos, setFotos] = useState(undefined)
   const [pendientes, setPendientes] = useState(null)
+  const [solvencia, setSolvencia] = useState(undefined)
   const esStaff = ['ENCARGADO', 'ADMINISTRADOR'].includes(sesion.rol)
   const esAdmin = sesion.rol === 'ADMINISTRADOR'
   const tieneTitular = !!sesion.titular_id
+  const cargarSolvencia = useCallback(() => {
+    setSolvencia(undefined)
+    api.miSolvencia().then(setSolvencia).catch(() => setSolvencia(null))
+  }, [])
   useEffect(() => {
     if (tieneTitular) {
       api.miExpediente().then(setExp).catch(() => {})
       api.carneDeTitular(sesion.titular_id).then(setCarne).catch(() => setCarne(null))
       api.misCitas().then((d) => setCitas(d.items || [])).catch(() => {})
       api.fotos(sesion.titular_id).then((d) => setFotos(d.items || [])).catch(() => setFotos([]))
+      cargarSolvencia()
     }
     if (esStaff) api.fotosPendientes().then((d) => setPendientes(d.items.length)).catch(() => setPendientes(0))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,6 +128,12 @@ export default function Inicio({ sesion, ir }) {
               {ir && <button type="button" className="summary-action" onClick={() => ir('foto')}>Ir a mi foto</button>}
             </div>
           )}
+        </section>
+      )}
+
+      {tieneTitular && solvencia !== undefined && solvencia !== null && (
+        <section className="mb-4" aria-label="Tu solvencia">
+          <SolvenciaPanel solvencia={solvencia} onReintentar={cargarSolvencia} />
         </section>
       )}
 

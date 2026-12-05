@@ -10,6 +10,8 @@ export default function Titulares({ rol }) {
   const [msg, setMsg] = useState('')
   const [editando, setEditando] = useState(null)
   const [pagina, setPagina] = useState(0)
+  const [filtroTipo, setFiltroTipo] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('')
   const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
     facultad_codigo: 'FIA', tipo_carta: 'ORDINARIA', carta_referencia: '' })
   const cargar = useCallback(() => {
@@ -20,7 +22,7 @@ export default function Titulares({ rol }) {
       .finally(() => setCargando(false))
   }, [q])
   useEffect(cargar, [cargar])
-  useEffect(() => setPagina(0), [q])
+  useEffect(() => setPagina(0), [q, filtroTipo, filtroEstado])
   const crear = async () => {
     try { await api.crearTitular(nuevo); setMsg('Titular creado'); cargar() }
     catch (e) { setMsg(e.message) }
@@ -65,7 +67,9 @@ export default function Titulares({ rol }) {
       setEditando(null); setMsg('Datos guardados'); cargar()
     } catch (e) { setMsg(`${e.status} ${e.message}`) }
   }
-  const lista = items || []
+  const filtrados = (items || []).filter((t) =>
+    (!filtroTipo || t.tipo === filtroTipo) && (!filtroEstado || t.estado === filtroEstado))
+  const lista = filtrados
   const porPagina = 15
   const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
   const paginaActual = Math.min(pagina, totalPaginas - 1)
@@ -78,6 +82,22 @@ export default function Titulares({ rol }) {
           <label className="form-label small" htmlFor="buscar-titulares">Buscar titular</label>
           <input id="buscar-titulares" className="form-control" placeholder="Identificador o nombre" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="form-text">La tabla se actualiza al escribir.</div>
+        </div>
+        <div className="filtro-chips" role="group" aria-label="Filtrar por tipo">
+          <span className="small text-muted">Tipo:</span>
+          {['', 'ESTUDIANTE', 'DOCENTE', 'EMPLEADO'].map((t) => (
+            <button key={t || 'todos'} type="button" className="chip-filtro"
+                    aria-pressed={filtroTipo === t} onClick={() => setFiltroTipo(t)}>
+              {t || 'Todos'}
+            </button>
+          ))}
+          <span className="small text-muted ms-2">Estado:</span>
+          {['', 'ACTIVO', 'INACTIVO'].map((e) => (
+            <button key={e || 'todos'} type="button" className="chip-filtro"
+                    aria-pressed={filtroEstado === e} onClick={() => setFiltroEstado(e)}>
+              {e === 'ACTIVO' ? 'Activo' : e === 'INACTIVO' ? 'Inactivo' : 'Todos'}
+            </button>
+          ))}
         </div>
         {msg && <div className="alert alert-info small py-2">{msg}</div>}
         {items === null ? <LoadingBlock label="Cargando titulares" lines={4} /> : (

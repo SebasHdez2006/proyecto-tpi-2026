@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
+import { fmtFecha, fmtHora } from '../../lib/formatos'
 
 export default function Citas() {
   const [franjas, setFranjas] = useState(undefined)
   const [citas, setCitas] = useState(undefined)
   const [msg, setMsg] = useState(null)
   const [accion, setAccion] = useState('')
+  const [confirmada, setConfirmada] = useState(null)
+  const [dia, setDia] = useState(null)
   const cargar = useCallback(() => {
     api.franjas().then((d) => setFranjas(d.items)).catch((e) => {
       setFranjas([])
@@ -16,15 +19,42 @@ export default function Citas() {
     api.misCitas().then((d) => setCitas(d.items)).catch(() => setCitas([]))
   }, [])
   useEffect(cargar, [cargar])
+
+  const franjaPorId = useMemo(
+    () => Object.fromEntries((franjas || []).map((f) => [f.id, f])),
+    [franjas],
+  )
+  const dias = useMemo(
+    () => [...new Set((franjas || []).map((f) => f.fecha))].sort(),
+    [franjas],
+  )
+  const diaActivo = dia && dias.includes(dia) ? dia : dias[0]
+  const franjasDelDia = useMemo(
+    () => (franjas || []).filter((f) => f.fecha === diaActivo),
+    [franjas, diaActivo],
+  )
+
   const reservar = async (fid) => {
     setAccion(`reservar-${fid}`)
     setMsg(null)
+    setConfirmada(null)
     try {
-      await api.crearCita(fid)
+      const c = await api.crearCita(fid)
+      const f = franjaPorId[fid]
+      setConfirmada({ ...c, fecha: f?.fecha, hora_inicio: f?.hora_inicio, hora_fin: f?.hora_fin })
       setMsg({ type: 'success', text: 'Cita confirmada.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
-    finally { setAccion('') }
+    } catch (e) {
+      if (e.code === 'ERR_SIN_CUPO') {
+        setMsg({ type: 'warning', text: 'Ese horario se acaba de llenar. Elige otro.' })
+        api.franjas().then((d) => setFranjas(d.items)).catch(() => {})
+      } else if (e.code === 'ERR_CITA_DUPLICADA') {
+        setMsg({ type: 'warning', text: 'Ya tienes una cita vigente. Cancélala antes de reservar otra.' })
+        cargar()
+      } else {
+        setMsg({ type: 'danger', text: e.message })
+      }
+    } finally { setAccion('') }
   }
   const cancelar = async (cid) => {
     setAccion(`cancelar-${cid}`)
@@ -36,6 +66,7 @@ export default function Citas() {
     } catch (e) { setMsg({ type: 'danger', text: e.message }) }
     finally { setAccion('') }
   }
+
   return (
     <section className="panel-section">
       <PanelHeader
@@ -44,45 +75,77 @@ export default function Citas() {
       />
       <div className="panel-body">
         <InlineNotice type={msg?.type}>{msg?.text}</InlineNotice>
-        <div className="row g-4">
-          <div className="col-lg-6">
+        {confirmada && (
+          <div className="cita-resumen" role="status">
+            <strong>Cita confirmada</strong> · <code>{confirmada.comprobante}</code>
+            <div className="small mt-1">
+              {fmtFecha(confirmada.fecha)}, {fmtHora(confirmada.hora_inicio)} a {fmtHora(confirmada.hora_fin)}
+            </div>
+          </div>
+        )}
+        <div className="citas-layout">
+          <div>
             <h3 className="h6">Mis citas</h3>
             {citas === undefined ? <LoadingBlock label="Cargando citas" lines={2} /> : (
-              <ul className="list-group">
-                {citas.map((c) => (
-                  <li key={c.id} className="list-group-item d-flex justify-content-between align-items-center gap-2 flex-wrap">
-                    <span><code>{c.comprobante}</code>, franja {c.franja_id}</span>
-                    <span className="d-flex align-items-center gap-2">
-                      <StatusBadge value={c.estado} />
-                      {c.estado === 'CONFIRMADA' && (
-                        <button type="button" className="btn btn-outline-danger btn-sm" disabled={accion === `cancelar-${c.id}`} onClick={() => cancelar(c.id)}>
-                          {accion === `cancelar-${c.id}` ? 'Cancelando...' : 'Cancelar'}
-                        </button>
-                      )}
-                    </span>
-                  </li>
-                ))}
-                {!citas.length && <li className="list-group-item"><EmptyState title="Sin citas registradas">Reserva una franja disponible para continuar con el proceso.</EmptyState></li>}
-              </ul>
+              citas.length ? (
+                citas.map((c) => {
+                  const f = franjaPorId[c.franja_id]
+                  return (
+                    <div className="cita-card" key={c.id}>
+                      <div className="cita-card-main">
+                        <div className="cita-card-fecha">{f ? `${fmtFecha(f.fecha)}, ${fmtHora(f.hora_inicio)} a ${fmtHora(f.hora_fin)}` : `Franja ${c.franja_id}`}</div>
+                        <div className="cita-card-comprobante">{c.comprobante}</div>
+                      </div>
+                      <span className="d-flex align-items-center gap-2">
+                        <StatusBadge value={c.estado} />
+                        {c.estado === 'CONFIRMADA' && (
+                          <button type="button" className="btn btn-outline-danger btn-sm" disabled={accion === `cancelar-${c.id}`} onClick={() => cancelar(c.id)}>
+                            {accion === `cancelar-${c.id}` ? 'Cancelando…' : 'Cancelar'}
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  )
+                })
+              ) : (
+                <EmptyState title="Sin citas registradas">Reserva una franja disponible para continuar con el proceso.</EmptyState>
+              )
             )}
           </div>
-          <div className="col-lg-6">
+          <div>
             <h3 className="h6">Franjas disponibles</h3>
             {franjas === undefined ? <LoadingBlock label="Cargando franjas" lines={3} /> : (
-              <ul className="list-group">
-                {franjas.map((f) => (
-                  <li key={f.id} className="list-group-item d-flex justify-content-between align-items-center gap-2 flex-wrap">
-                    <span>{f.fecha}, {String(f.hora_inicio).slice(0, 5)} a {String(f.hora_fin).slice(0, 5)}</span>
+              <>
+                {!!dias.length && (
+                  <div className="dia-tabs" role="group" aria-label="Elegir día">
+                    {dias.map((d) => (
+                      <button key={d} type="button" className="dia-tab"
+                        aria-pressed={d === diaActivo} onClick={() => setDia(d)}>
+                        {fmtFecha(d)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!!franjasDelDia.length && franjasDelDia.map((f) => (
+                  <div className={`franja-item ${f.disponibles <= 0 ? 'is-agotada' : ''}`} key={f.id}>
+                    <span>{fmtHora(f.hora_inicio)} a {fmtHora(f.hora_fin)}</span>
                     <span className="d-flex align-items-center gap-2">
-                      <StatusBadge value={f.disponibles > 0 ? 'Disponible' : 'Agotado'} tone={f.disponibles > 0 ? 'success' : 'danger'}>{f.disponibles}/{f.cupo_max} cupos</StatusBadge>
+                      <span className="small text-muted">
+                        {f.disponibles > 0 ? `Quedan ${f.disponibles} lugar${f.disponibles === 1 ? '' : 'es'}` : 'Agotado'}
+                      </span>
                       <button type="button" className="btn btn-primary btn-sm" disabled={f.disponibles <= 0 || accion === `reservar-${f.id}`} onClick={() => reservar(f.id)}>
-                        {accion === `reservar-${f.id}` ? 'Reservando...' : 'Reservar'}
+                        {accion === `reservar-${f.id}` ? 'Reservando…' : 'Reservar'}
                       </button>
                     </span>
-                  </li>
+                  </div>
                 ))}
-                {!franjas.length && <li className="list-group-item"><EmptyState title="Sin franjas programadas">No hay horarios publicados por el momento.</EmptyState></li>}
-              </ul>
+                {!franjasDelDia.length && (
+                  <EmptyState title="Sin franjas este día">No hay horarios publicados para la fecha seleccionada.</EmptyState>
+                )}
+                {!franjas.length && (
+                  <EmptyState title="Sin franjas programadas">No hay horarios publicados por el momento.</EmptyState>
+                )}
+              </>
             )}
           </div>
         </div>

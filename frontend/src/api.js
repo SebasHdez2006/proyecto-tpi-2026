@@ -77,6 +77,7 @@ export const api = {
   // INT-14 expediente
   miExpediente: () => request('/mi-expediente'),
   miContacto: (body) => request('/mi-expediente/contacto', { method: 'PATCH', body }),
+  miSolvencia: () => request('/mi-solvencia'),
   // INT-16 citas
   franjas: (fecha) => request(`/citas/franjas${q({ fecha })}`),
   crearCita: (franjaId) => request('/citas', { method: 'POST', body: { franja_id: franjaId } }),
@@ -84,6 +85,8 @@ export const api = {
   cancelarCita: (cid) => request(`/citas/${cid}`, { method: 'DELETE' }),
   // INT-15/17 admin
   entorno: () => request('/entorno'),
+  salud: () => request('/salud'),
+  health: () => request('/health'),
   bitacora: (params) => request(`/bitacora${q(params)}`),
 }
 

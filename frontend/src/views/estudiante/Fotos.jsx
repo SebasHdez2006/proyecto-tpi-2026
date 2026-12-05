@@ -119,7 +119,11 @@ export default function Fotos({ sesion }) {
               <div className="photo-preview-box">
                 <div className="photo-preview-media">
                   {archivoUrl ? (
-                    <img src={archivoUrl} alt="Vista previa de la fotografía seleccionada" />
+                    <div className="photo-frame-wrap photo-preview-34">
+                      <img src={archivoUrl} alt="Vista previa de la fotografía seleccionada"
+                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <div className="photo-guide" aria-hidden="true" />
+                    </div>
                   ) : (
                     <div className="photo-preview-empty">Selecciona un archivo para revisarlo antes de cargarlo.</div>
                   )}
@@ -132,6 +136,7 @@ export default function Fotos({ sesion }) {
               </div>
               <div>
                 <h3 className="h6">Requisitos de la imagen</h3>
+                <p className="small text-muted">Encuadra tu rostro dentro de la guía: el carné usa proporción 3:4.</p>
                 <ul className="requirement-list" aria-live="polite">
                   <li className={`requirement-item ${archivo ? formatoValido ? 'ok' : 'fail' : ''}`}>
                     <span className="requirement-mark">{archivo ? formatoValido ? 'OK' : 'X' : ''}</span>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api'
+import CartaHoja from '../../components/carta/CartaHoja.jsx'
 import { InlineNotice, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader, ProcessSteps } from '../../components/ui/Panel.jsx'
 import { nuevaIdemKey } from '../../lib/utils'
@@ -59,35 +60,58 @@ export default function EmitirCarta() {
         </>
       )}
       <InlineNotice type="info">{msg}</InlineNotice>
-      {eleg && (
-        <div>
-          <h3 className="h6">{eleg.titular.nombre_completo} <code className="small">{eleg.titular.identificador}</code></h3>
-          <ul className="list-group list-group-flush small mb-3" style={{ maxWidth: 580 }}>
-            {requisitos.map((r) => (
-              <li key={r.texto} className="list-group-item d-flex align-items-center gap-2 py-2 px-0">
-                <StatusBadge value={r.ok ? 'Cumple' : 'Pendiente'} tone={r.ok ? 'success' : 'warning'} />
-                <span className={r.ok ? '' : 'text-muted'}>{r.texto}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="d-flex gap-2">
-            <button className="btn btn-primary" disabled={!puede} onClick={emitir}>
-              Emitir carta
-            </button>
-            <button className="btn btn-outline-secondary"
-                    onClick={() => { setEleg(null); setEmitida(null); setMsg('') }}>Otro titular</button>
+      {eleg && !emitida && (
+        <div className="citas-layout">
+          <div>
+            <h3 className="h6">{eleg.titular.nombre_completo} <code className="small">{eleg.titular.identificador}</code></h3>
+            <ul className="list-group list-group-flush small mb-3">
+              {requisitos.map((r) => (
+                <li key={r.texto} className="list-group-item d-flex align-items-center gap-2 py-2 px-0">
+                  <StatusBadge value={r.ok ? 'Cumple' : 'Pendiente'} tone={r.ok ? 'success' : 'warning'} />
+                  <span className={r.ok ? '' : 'text-muted'}>{r.texto}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="d-flex gap-2">
+              <button className="btn btn-primary" disabled={!puede} onClick={emitir}>
+                Emitir carta
+              </button>
+              <button className="btn btn-outline-secondary"
+                      onClick={() => { setEleg(null); setEmitida(null); setMsg('') }}>Otro titular</button>
+            </div>
+          </div>
+          <div>
+            <h3 className="h6">Vista previa</h3>
+            <CartaHoja
+              mini
+              nombre={eleg.titular.nombre_completo}
+              identificador={eleg.titular.identificador}
+              calidad={eleg.datos_academicos?.calidad}
+              cum={eleg.datos_academicos?.cum}
+              numero="PENDIENTE"
+            />
           </div>
         </div>
       )}
       {emitida && (
-        <InlineNotice type="success" className="mt-3">
-          <h3 className="h6">Carta emitida: <code>{emitida.numero}</code></h3>
-          <p className="small mb-2">Calidad: {emitida.calidad_al_emitir} · CUM: {emitida.cum_al_emitir} · {emitida.fecha_emision?.slice(0, 10)}</p>
-          <a className="btn btn-primary btn-sm" target="_blank" rel="noreferrer"
-             href={api.cartaDocumento(emitida.numero)}>Ver documento</a>
-          <button className="btn btn-outline-secondary btn-sm ms-2"
-                  onClick={() => { setEmitida(null); setEleg(null) }}>Nueva carta</button>
-        </InlineNotice>
+        <div className="citas-layout">
+          <InlineNotice type="success" className="mt-0">
+            <h3 className="h6">Carta emitida: <code>{emitida.numero}</code></h3>
+            <p className="small mb-2">Calidad: {emitida.calidad_al_emitir} · CUM: {emitida.cum_al_emitir} · {emitida.fecha_emision?.slice(0, 10)}</p>
+            <a className="btn btn-primary btn-sm" target="_blank" rel="noreferrer"
+               href={api.cartaDocumento(emitida.numero)}>Ver documento</a>
+            <button className="btn btn-outline-secondary btn-sm ms-2"
+                    onClick={() => { setEmitida(null); setEleg(null) }}>Nueva carta</button>
+          </InlineNotice>
+          <CartaHoja
+            nombre={eleg?.titular?.nombre_completo}
+            identificador={eleg?.titular?.identificador}
+            calidad={emitida.calidad_al_emitir}
+            cum={emitida.cum_al_emitir}
+            numero={emitida.numero}
+            fechaEmision={emitida.fecha_emision}
+          />
+        </div>
       )}
     </div></section>
   )

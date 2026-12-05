@@ -1,0 +1,207 @@
+/* ============================================================
+   Estilos de vistas del rediseño (fase 4-5 del plan).
+   Se suma a styles.css (legacy) y a los CSS de componentes.
+   ============================================================ */
+
+/* ---------- Hoja de carta de egresado ---------- */
+.carta-hoja {
+  background: #fff;
+  color: #17181A;
+  font-family: var(--font-serif);
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-raised);
+  line-height: 1.55;
+}
+.carta-hoja-head { text-align: center; margin-bottom: 1.25rem; }
+.carta-hoja-marca { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.01em; }
+.carta-hoja-unidad { font-family: var(--font-sans); font-size: 0.8rem; color: #5F6269; }
+.carta-hoja-titulo {
+  text-align: center; font-size: 1.15rem; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  border-bottom: 1px solid #B01218; padding-bottom: 0.6rem; margin-bottom: 0.4rem;
+}
+.carta-hoja-numero { text-align: center; font-family: var(--font-sans); font-size: 0.8rem; color: #5F6269; margin-bottom: 1.5rem; }
+.carta-hoja-cuerpo p { margin-bottom: 1rem; font-size: 0.98rem; }
+.carta-hoja-pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-top: 3rem; }
+.carta-hoja-fecha { font-family: var(--font-sans); font-size: 0.8rem; color: #5F6269; }
+.carta-hoja-firma { text-align: center; font-family: var(--font-sans); font-size: 0.75rem; color: #5F6269; }
+.carta-hoja-firma-linea { width: 12rem; border-top: 1px solid #17181A; margin: 0 auto 0.35rem; }
+.carta-hoja-mini { max-width: 30rem; padding: 1.25rem 1.5rem; font-size: 0.85rem; }
+.carta-hoja-mini .carta-hoja-pie { margin-top: 1.5rem; }
+.carta-hoja-mini .carta-hoja-firma-linea { width: 8rem; }
+
+@media print {
+  body:has(.carta-hoja) .appbar,
+  body:has(.carta-hoja) .app-footer,
+  body:has(.carta-hoja) .no-print { display: none !important; }
+  body:has(.carta-hoja) .carta-hoja {
+    box-shadow: none; border-radius: 0; max-width: none; padding: 0;
+    color: #000;
+  }
+  body:has(.carta-hoja) .panel-section,
+  body:has(.carta-hoja) .panel-body { padding: 0 !important; background: #fff !important; }
+}
+
+/* ---------- Panel de solvencia ---------- */
+.solvencia-panel {
+  display: grid;
+  gap: var(--ui-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+}
+.solvencia-item {
+  display: flex; align-items: flex-start; gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-radius: var(--r-card);
+  background: var(--papel);
+  border: 1px solid var(--border);
+}
+.solvencia-item.is-ok { border-left: 4px solid var(--ok); }
+.solvencia-item.is-warn { border-left: 4px solid var(--warn); }
+.solvencia-item.is-bad { border-left: 4px solid var(--danger); }
+.solvencia-item.is-na { border-left: 4px solid var(--border-ctl); opacity: 0.85; }
+.solvencia-icon { flex: 0 0 auto; margin-top: 0.1rem; }
+.solvencia-titulo { font-weight: 600; font-size: 0.92rem; }
+.solvencia-detalle { font-size: 0.82rem; color: var(--texto-2); margin-top: 0.15rem; }
+.solvencia-accion { font-size: 0.82rem; margin-top: 0.3rem; }
+.solvencia-accion a { color: var(--link); }
+
+/* ---------- Citas: selector de día y tarjetas ---------- */
+.citas-layout { display: grid; gap: var(--ui-space-5); grid-template-columns: 1fr; }
+@media (min-width: 992px) { .citas-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.dia-tabs { display: flex; gap: var(--ui-space-2); overflow-x: auto; padding-bottom: var(--ui-space-2); margin-bottom: var(--ui-space-3); }
+.dia-tab {
+  flex: 0 0 auto; border: 1px solid var(--border-ctl); background: var(--papel);
+  color: var(--texto); border-radius: var(--r-pill, 999px);
+  padding: 0.45rem 0.9rem; font-size: 0.85rem; cursor: pointer;
+  min-height: 44px;
+}
+.dia-tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dia-tab:disabled { opacity: 0.5; cursor: not-allowed; }
+.cita-card {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4); margin-bottom: var(--ui-space-2);
+  border: 1px solid var(--border); border-radius: var(--r-card); background: var(--papel);
+}
+.cita-card-main { min-width: 0; }
+.cita-card-fecha { font-weight: 600; }
+.cita-card-hora { font-size: 0.85rem; color: var(--texto-2); }
+.cita-card-comprobante { font-size: 0.75rem; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.franja-item {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--ui-space-3);
+  padding: var(--ui-space-2) var(--ui-space-3); margin-bottom: var(--ui-space-2);
+  border: 1px solid var(--border); border-radius: var(--r-card); background: var(--papel);
+}
+.franja-item.is-agotada { opacity: 0.6; }
+.cita-resumen {
+  margin-top: var(--ui-space-3); padding: var(--ui-space-3) var(--ui-space-4);
+  border-radius: var(--r-card); background: var(--ok-soft, rgba(46,125,70,.12));
+  border: 1px solid var(--ok);
+}
+
+/* ---------- Foto: encuadre 3:4 ---------- */
+.photo-frame-wrap { position: relative; }
+.photo-guide {
+  position: absolute; inset: 12% 8%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  border-radius: var(--r-card);
+  pointer-events: none;
+}
+.photo-guide::before, .photo-guide::after {
+  content: ''; position: absolute; background: rgba(255,255,255,0.85);
+}
+.photo-guide::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+.photo-guide::after { top: 38%; left: 0; right: 0; height: 1px; }
+.photo-preview-34 { aspect-ratio: 3 / 4; }
+
+/* ---------- Gestión de fotos: modo revisión ---------- */
+.foto-review {
+  display: grid; gap: var(--ui-space-4);
+  grid-template-columns: 1fr;
+}
+@media (min-width: 992px) { .foto-review { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.foto-review-img {
+  width: 100%; aspect-ratio: 3 / 4; object-fit: cover;
+  border-radius: var(--r-card); background: var(--papel);
+  border: 1px solid var(--border);
+}
+.foto-review-meta { font-size: 0.88rem; color: var(--texto-2); }
+.foto-review-atajos { font-size: 0.78rem; color: var(--texto-3); margin-top: var(--ui-space-2); }
+kbd {
+  font-family: inherit; font-size: 0.75rem; padding: 0.1rem 0.35rem;
+  border: 1px solid var(--border-ctl); border-bottom-width: 2px;
+  border-radius: 4px; background: var(--mesa);
+}
+.review-bar {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; gap: var(--ui-space-2); align-items: center; flex-wrap: wrap;
+  padding: var(--ui-space-3);
+  background: var(--papel); border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow-raised);
+}
+
+/* ---------- Salud / Entorno ---------- */
+.health-grid {
+  display: grid; gap: var(--ui-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+.health-card {
+  padding: var(--ui-space-4); border-radius: var(--r-card);
+  background: var(--papel); border: 1px solid var(--border);
+  border-left: 4px solid var(--border-ctl);
+}
+.health-card.is-ok { border-left-color: var(--ok); }
+.health-card.is-fail { border-left-color: var(--danger); }
+.health-card.is-na { border-left-color: var(--warn); }
+.health-nombre { font-weight: 600; font-size: 0.95rem; }
+.health-valor { font-size: 0.8rem; color: var(--texto-2); margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
+.health-estado { font-size: 0.78rem; font-weight: 600; margin-top: 0.4rem; }
+.health-card.is-ok .health-estado { color: var(--ok); }
+.health-card.is-fail .health-estado { color: var(--danger); }
+.health-card.is-na .health-estado { color: var(--warn); }
+.entorno-pre {
+  background: var(--papel); border: 1px solid var(--border);
+  border-radius: var(--r-card); padding: var(--ui-space-3);
+  overflow: auto; max-height: 480px; font-size: 0.78rem;
+}
+
+/* ---------- Bitácora ---------- */
+.bitacora-filtros { display: flex; gap: var(--ui-space-3); flex-wrap: wrap; align-items: flex-end; margin-bottom: var(--ui-space-3); }
+.bitacora-filtros .campo { min-width: 11rem; }
+.copy-btn {
+  border: 1px solid var(--border-ctl); background: var(--papel); color: var(--texto);
+  border-radius: 6px; padding: 0.15rem 0.5rem; font-size: 0.75rem; cursor: pointer;
+  min-height: 28px;
+}
+.copy-btn:hover { background: var(--mesa); }
+.bitacora-detalle {
+  background: var(--mesa); border-radius: var(--r-card);
+  padding: var(--ui-space-3); font-size: 0.8rem; margin-top: var(--ui-space-2);
+}
+.bitacora-detalle pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 0.75rem; }
+tr.bitacora-row { cursor: pointer; }
+
+/* ---------- Chips de filtro ---------- */
+.filtro-chips { display: flex; gap: var(--ui-space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--ui-space-3); }
+.chip-filtro {
+  border: 1px solid var(--border-ctl); background: var(--papel); color: var(--texto-2);
+  border-radius: var(--r-pill, 999px); padding: 0.3rem 0.8rem; font-size: 0.82rem; cursor: pointer;
+}
+.chip-filtro[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---------- Expediente ---------- */
+.expediente-grid { display: grid; gap: var(--ui-space-4); grid-template-columns: 1fr; }
+@media (min-width: 768px) { .expediente-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.exp-fila { display: flex; justify-content: space-between; gap: var(--ui-space-3); padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.exp-fila dt, .exp-fila .exp-label { color: var(--texto-2); font-size: 0.88rem; }
+.exp-fila dd, .exp-fila .exp-valor { margin: 0; font-weight: 500; text-align: right; }
+.exp-fila dt { flex: 0 0 auto; }
+.exp-fila dd { min-width: 0; }
+.exp-seccion-titulo { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); margin: var(--ui-space-4) 0 var(--ui-space-1); }
+.actualizado-en { font-size: 0.75rem; color: var(--texto-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dia-tab, .chip-filtro { transition: none; }
+}

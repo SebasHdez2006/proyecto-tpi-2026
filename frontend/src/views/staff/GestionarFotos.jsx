@@ -3,6 +3,7 @@ import { api } from '../../api'
 import FotoImg from '../../components/ui/FotoImg.jsx'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader, PaginationControls } from '../../components/ui/Panel.jsx'
+import { fmtFechaHora } from '../../lib/formatos'
 
 export default function GestionarFotos() {
   const [items, setItems] = useState(undefined)
@@ -10,6 +11,7 @@ export default function GestionarFotos() {
   const [seleccionadas, setSeleccionadas] = useState(new Set())
   const [procesando, setProcesando] = useState(false)
   const [pagina, setPagina] = useState(0)
+  const [revisionId, setRevisionId] = useState(null)
   const cargar = useCallback(() => {
     setItems(undefined)
     setSeleccionadas(new Set())
@@ -76,16 +78,102 @@ export default function GestionarFotos() {
     cargar()
   }
 
+  // ---------- Modo revisión ----------
+  const revision = revisionId != null ? lista.find((f) => f.id === revisionId) : null
+  const idxRevision = revision ? listaPagina.findIndex((f) => f.id === revision.id) : -1
+  const navegar = (delta) => {
+    const next = listaPagina[idxRevision + delta]
+    if (next) setRevisionId(next.id)
+  }
+  // Tras confirmar/quitar en revisión: avanza a la siguiente de la página
+  // o cierra si no queda ninguna.
+  const accionEnRevision = async (fn, fid) => {
+    const siguiente = listaPagina[idxRevision + 1]
+    await fn(fid)
+    setRevisionId(siguiente ? siguiente.id : null)
+  }
+
+  useEffect(() => {
+    if (revisionId == null) return undefined
+    const onKey = (e) => {
+      if (e.target.matches('input, textarea, select, [contenteditable]')) return
+      const k = e.key.toLowerCase()
+      if (k === 'escape') { e.preventDefault(); setRevisionId(null); return }
+      if (procesando) return
+      if (k === 'a') { e.preventDefault(); accionEnRevision(confirmar, revision.id) }
+      else if (k === 'q' || e.key === 'Delete') {
+        e.preventDefault()
+        if (window.confirm('¿Eliminar esta fotografía? No se puede deshacer.')) accionEnRevision(quitar, revision.id)
+      } else if (e.key === 'ArrowRight') { e.preventDefault(); navegar(1) }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); navegar(-1) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revisionId, procesando, listaPagina])
+
+  const enRevision = revisionId != null
+
   return (
     <section className="panel-section">
       <PanelHeader
         title="Gestionar fotografías"
         description="Cola de fotografías cargadas que requieren confirmación presencial."
-        actions={<button type="button" className="btn btn-outline-primary btn-sm" onClick={cargar} disabled={items === undefined || procesando}>Actualizar</button>}
+        actions={
+          <>
+            {lista.length > 0 && <span className="small text-muted me-2">Quedan {lista.length}</span>}
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={cargar} disabled={items === undefined || procesando}>Actualizar</button>
+          </>
+        }
       />
       <div className="panel-body">
         <InlineNotice type={msg?.type}>{msg?.text}</InlineNotice>
-        {items === undefined ? <LoadingBlock label="Cargando cola de fotografías" lines={4} /> : (
+
+        {enRevision && (
+          revision ? (
+            <div className="foto-review mb-4">
+              <div>
+                <FotoImg fid={revision.id} alt={`Fotografía ${revision.id} de ${revision.titular}`} className="foto-review-img" style={{ aspectRatio: '3 / 4' }} />
+              </div>
+              <div>
+                <h3 className="h6">{revision.titular} <code className="small">{revision.identificador}</code></h3>
+                <div className="foto-review-meta">
+                  <div>Estado: <StatusBadge value={revision.estado} /></div>
+                  <div>Formato: {revision.formato} · {(revision.tamano_bytes / 1024).toFixed(0)} KB · origen {revision.origen}</div>
+                  <div>Recibida: {fmtFechaHora(revision.creado_en)}</div>
+                  {revision.vinculada_a_carne && <div className="mt-1"><StatusBadge value="Vinculada a carné" tone="warning" /></div>}
+                </div>
+                <div className="d-flex gap-2 flex-wrap mt-3">
+                  <button type="button" className="btn btn-success" disabled={procesando}
+                          onClick={() => accionEnRevision(confirmar, revision.id)}>
+                    Confirmar <kbd>A</kbd>
+                  </button>
+                  <button type="button" className="btn btn-outline-danger" disabled={procesando}
+                          onClick={() => window.confirm('¿Eliminar esta fotografía? No se puede deshacer.') && accionEnRevision(quitar, revision.id)}>
+                    Eliminar <kbd>Q</kbd>
+                  </button>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => navegar(-1)} disabled={idxRevision <= 0}>
+                    ← Anterior
+                  </button>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => navegar(1)} disabled={idxRevision < 0 || idxRevision >= listaPagina.length - 1}>
+                    Siguiente →
+                  </button>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => setRevisionId(null)}>
+                    Cerrar <kbd>Esc</kbd>
+                  </button>
+                </div>
+                <p className="foto-review-atajos">
+                  Atajos: <kbd>A</kbd> confirmar · <kbd>Q</kbd>/<kbd>Supr</kbd> eliminar · <kbd>←</kbd>/<kbd>→</kbd> navegar · <kbd>Esc</kbd> cerrar
+                </p>
+              </div>
+            </div>
+          ) : (
+            <LoadingBlock label="Cargando fotografía" lines={2} />
+          )
+        )}
+
+        {items === undefined && !enRevision ? <LoadingBlock label="Cargando cola de fotografías" lines={4} /> : (
+          !enRevision && (
           <>
             {!!lista.length && (
               <div className="batch-bar">
@@ -95,7 +183,7 @@ export default function GestionarFotos() {
                   <span>{seleccionadas.size} seleccionada(s)</span>
                 </label>
                 <button type="button" className="btn btn-success btn-sm" disabled={!seleccionadas.size || procesando} onClick={confirmarLote}>
-                  {procesando ? 'Procesando...' : 'Confirmar seleccionadas'}
+                  {procesando ? 'Procesando…' : 'Confirmar seleccionadas'}
                 </button>
               </div>
             )}
@@ -119,9 +207,10 @@ export default function GestionarFotos() {
                         <td data-label="Estado"><StatusBadge value={f.estado} /></td>
                         <td className="small text-muted d-none d-md-table-cell" data-label="Recibida">{f.creado_en?.slice(0, 16).replace('T', ' ')}</td>
                         <td className="text-nowrap actions-cell">
+                          <button type="button" className="btn btn-outline-primary btn-sm me-1" onClick={() => setRevisionId(f.id)}>Revisar</button>
                           <button type="button" className="btn btn-success btn-sm me-1" disabled={procesando} onClick={() => confirmar(f.id)}>Confirmar</button>
                           {!f.vinculada_a_carne &&
-                            <button type="button" className="btn btn-outline-danger btn-sm" disabled={procesando} onClick={() => quitar(f.id)}>Eliminar</button>}
+                            <button type="button" className="btn btn-outline-danger btn-sm" disabled={procesando} onClick={() => window.confirm('¿Eliminar esta fotografía? No se puede deshacer.') && quitar(f.id)}>Eliminar</button>}
                         </td>
                       </tr>
                     ))}
@@ -136,6 +225,7 @@ export default function GestionarFotos() {
               </EmptyState>
             )}
           </>
+          )
         )}
       </div>
     </section>

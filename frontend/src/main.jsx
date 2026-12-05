@@ -6,6 +6,7 @@ import './styles/fonts.css'
 import './styles/bootstrap-theme.css'
 import './styles/base.css'
 import './styles.css'
+import './styles/views.css'
 import App from './App.jsx'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
