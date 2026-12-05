@@ -1,0 +1,105 @@
+# Procedimiento 08 — Un compañero nuevo se une al grupo
+
+> Caso: un integrante nuevo (o alguien del otro grupo) necesita conectarse
+> y usar la app. Este manual es para **el que recibe** (le das los datos) y
+> para **el nuevo** (sigue los pasos).
+
+## A. Para el que recibe (coordinador) — dar de alta
+
+### 1. Crearle usuario VPN en el hub
+
+```sh
+"C:\Program Files\SoftEther VPN Client\vpncmd.exe" \
+  /SERVER:vpn-ues.vpnazure.net /HUB:HUB_GRUPO2 /PASSWORD:***REMOVED***
+# Dentro de vpncmd (Hub):
+UserCreate g2_nombre_apellido     # crea el usuario
+UserPasswordSet g2_nombre_apellido # asigna clave
+```
+
+> El usuario debe seguir el patrón `g2_<nombre>` del grupo. La clave la
+> eliges tú o la generas — compártela por canal seguro.
+
+### 2. Compartirle los datos de acceso
+
+| Dato | Valor |
+|---|---|
+| Servidor VPN | `vpn-ues.vpnazure.net` puerto `443` |
+| Hub | `HUB_GRUPO2` |
+| Usuario VPN | `g2_<su_nombre>` (el que creaste) |
+| Clave VPN | la que asignaste |
+| URL de la app | `https://10.77.2.100:9443` |
+| Login de prueba | `estudiante_test` / `encargado_test` / `admin_test` o cualquier `ST24xxx` |
+
+### 3. Verificar que quedó bien
+
+Cuando te avise que conectó, verifica que recibió IP del rango del grupo:
+```sh
+# Desde tu equipo no puedes ver su IP directamente, pero si la app le carga
+# y el balanceo responde, está bien. Si no, revisa UserList en el hub.
+```
+
+## B. Para el nuevo integrante — conectarse y usar
+
+### 1. Instalar el cliente SoftEther VPN
+
+- Descargar de `https://www.softether-download.com` (SoftEther VPN Client
+  para Windows) o usar el que ya esté en `C:\Program Files\SoftEther VPN Client`.
+- Alternativa: OpenVPN-compatible u otra app SoftEther si el docente lo permite.
+
+### 2. Crear la conexión
+
+En **SoftEther VPN Client Manager**:
+1. **New VPN Connection Setting**:
+   - Connection name: `g2_<tu_nombre>` (o el que te dieron)
+   - Host: `vpn-ues.vpnazure.net`
+   - Port: `443`
+   - Proxy: ninguno
+   - Hub: `HUB_GRUPO2`
+2. Doble clic en la conexión → ingresar usuario y clave → **Connect**.
+
+### 3. Verificar la conexión
+
+```sh
+ipconfig | findstr "10.77"     # debe mostrar 10.77.2.x
+```
+
+### 4. Abrir la app
+
+1. Navegador → `https://10.77.2.100:9443`
+2. **Aceptar la advertencia del certificado** (es autofirmado — una vez por
+   dispositivo; opción "Avanzado → Continuar").
+3. Login con el identificador de prueba que te dieron.
+
+### 5. Instalar la PWA (opcional pero recomendado)
+
+- En el navegador del teléfono/PC → "Instalar app" / "Agregar a pantalla de
+  inicio" → queda el ícono "Carné UES".
+
+## C. Problemas frecuentes del nuevo integrante
+
+| Problema | Solución |
+|---|---|
+| No conecta a la VPN | Verificar servidor `vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`, usuario/clave correctos |
+| Conecta pero `ipconfig` no muestra 10.77 | Reconectar; revisar que el adaptador SoftEther esté activo |
+| La app no carga | Verificar VPN activa + URL `https://10.77.2.100:9443` exacta |
+| "Certificado no seguro" | Es autofirmado → Avanzado → Continuar (normal en la PoC) |
+| Login rechazado | Usar un identificador del seed (`estudiante_test`, `ST24001`…) |
+| Otro grupo no lo ve | Debe estar en `HUB_GRUPO2` — no en `VPNTests` ni otro hub |
+
+## D. Si el nuevo es de OTRO grupo (prueba inter-grupos)
+
+Para la prueba formal de la guía (otro equipo consume tu API):
+
+1. Debe conectar a **tu hub** `HUB_GRUPO2` con un usuario que tú crees
+   (o el docente le da acceso).
+2. Desde su equipo:
+   ```sh
+   curl -k https://10.77.2.100:9443/api/v1/info      # debe rotar nodos
+   curl -k https://10.77.2.100:9443/api/v1/health    # ok
+   curl -k -X POST https://10.77.2.100:9443/api/v1/sesion \
+     -H "Content-Type: application/json" \
+     -d '{"code":"estudiante_test","code_verifier":"v"}'   # cookies
+   curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual \
+     -H "Authorization: Bearer ***REMOVED***"  # API servicio
+   ```
+3. Documentar la evidencia (capturas) para la defensa.

@@ -1,0 +1,54 @@
+# Procedimientos (runbooks)
+
+> Estado: **Aprobado**. Manuales paso a paso para operar el sistema sin
+> depender del equipo de desarrollo. Cada archivo es un caso de uso
+> independiente — abre solo el que necesites.
+>
+> **Regla de oro**: todo cambio en el servidor se hace en el equipo del
+> coordinador (`10.77.2.100`), con la VPN conectada y Docker Desktop
+> encendido. Los comandos asumen `cd deploy` salvo que se indique otra ruta.
+
+## Índice — ¿qué manual uso?
+
+| Situación | Manual |
+|---|---|
+| **El docente respondió** con dominio/cert/cliente OIDC | [`01-integracion-docente.md`](01-integracion-docente.md) |
+| **El docente no respondió** y hay que defender igual | [`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md) |
+| Quiero **cambiar la app** (texto, pantalla, endpoint, regla) | [`03-modificar-la-app.md`](03-modificar-la-app.md) |
+| Quiero **cambiar la red** (usuarios VPN, DNS, puertos, firewall) | [`04-modificar-la-red.md`](04-modificar-la-red.md) |
+| No entiendo la diferencia **intranet vs internet** o qué modo está activo | [`05-entornos-intranet-internet.md`](05-entornos-intranet-internet.md) |
+| La app está **caída / algo no responde** | [`06-emergencias.md`](06-emergencias.md) |
+| Voy a **hacer la defensa** y necesito el guion de demo | [`07-defensa.md`](07-defensa.md) |
+| Un **compañero nuevo** se une al grupo | [`08-nuevo-integrante.md`](08-nuevo-integrante.md) |
+| Quiero **respaldar o restaurar** datos | [`09-respaldo-y-restauracion.md`](09-respaldo-y-restauracion.md) |
+| Quiero **actualizar** el sistema desplegado (git pull + rebuild) | [`10-actualizacion.md`](10-actualizacion.md) |
+
+> Los manuales `05` a `10` están en `docs/procedimientos/` con sus nombres
+> reales de archivo (ver la tabla).
+
+## Datos que siempre necesitas a la mano
+
+| Dato | Valor |
+|---|---|
+| URL de la app | `https://10.77.2.100:9443` |
+| IP del equipo | `10.77.2.100` (verificar con `ipconfig` tras reconectar VPN) |
+| Puerto HTTP (redirect) | `8080` |
+| Puerto HTTPS (app) | `9443` |
+| Login de prueba | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test` o cualquier `ST24001`…`EG24xxx` |
+| Admin del hub VPN | `***REMOVED***` (vpncmd, hub `HUB_GRUPO2`) |
+| Servidor VPN | `vpn-ues.vpnazure.net:443` |
+| Health check | `https://10.77.2.100:9443/api/v1/health` |
+| Balanceo | `https://10.77.2.100:9443/api/v1/info` (rota app1/2/3) |
+
+## Antes de cualquier procedimiento
+
+```sh
+# 1. VPN conectada (SoftEther VPN Client -> g2_david_hernandez)
+ipconfig | findstr "10.77"          # debe mostrar 10.77.2.x
+
+# 2. Docker Desktop corriendo
+docker compose -f deploy/docker-compose.yml ps   # 6 contenedores
+
+# 3. App respondiendo
+curl -k https://10.77.2.100:9443/api/v1/health   # {"status":"ok"}
+```

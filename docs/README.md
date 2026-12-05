@@ -18,6 +18,26 @@
 | [`manual-usuario.md`](manual-usuario.md) | Manual de usuario: login, expediente, foto, citas, carné y carta por rol. |
 | [`manual-despliegue.md`](manual-despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
 
+## Procedimientos (runbooks paso a paso)
+
+> [`procedimientos/`](procedimientos/README.md) — manuales independientes por
+> caso: qué hacer cuando el docente entregue los datos, plan B sin docente,
+> cómo modificar la app o la red, entornos intranet/internet, emergencias,
+> defensa, nuevo integrante, respaldo y actualización.
+
+| Procedimiento | Caso |
+|---|---|
+| [`01-integracion-docente.md`](procedimientos/01-integracion-docente.md) | El docente entregó dominio/cert/OIDC — activarlos |
+| [`02-plan-b-sin-docente.md`](procedimientos/02-plan-b-sin-docente.md) | El docente no respondió — opciones escalonadas |
+| [`03-modificar-la-app.md`](procedimientos/03-modificar-la-app.md) | Cambiar frontend/backend/BD |
+| [`04-modificar-la-red.md`](procedimientos/04-modificar-la-red.md) | VPN, DNS, puertos, firewall, IP |
+| [`05-entornos-intranet-internet.md`](procedimientos/05-entornos-intranet-internet.md) | Diferencias y cambio de modo |
+| [`06-emergencias.md`](procedimientos/06-emergencias.md) | Troubleshooting / árbol de decisión |
+| [`07-defensa.md`](procedimientos/07-defensa.md) | Guion de demo en vivo |
+| [`08-nuevo-integrante.md`](procedimientos/08-nuevo-integrante.md) | Alta de un compañero |
+| [`09-respaldo-y-restauracion.md`](procedimientos/09-respaldo-y-restauracion.md) | Backup/restore de datos |
+| [`10-actualizacion.md`](procedimientos/10-actualizacion.md) | Llevar cambios al servidor |
+
 ## Por etapa del curso
 
 | Carpeta | Contenido |
@@ -30,4 +50,7 @@
 
 1. **Primera vez en el proyecto**: `tecnologias.md` → `arquitectura.md` → `manual-usuario.md`.
 2. **Para probar o defender**: `pruebas.md` → `api.md` → `seguridad.md`.
-3. **Para desplegar o mantener**: `manual-despliegue.md` → `integraciones.md` → `vpn/DESPLIEGUE-VPN.md`.
+3. **Para desplegar, operar o defender**: `manual-despliegue.md` →
+   `procedimientos/` (runbooks por caso) → `vpn/DESPLIEGUE-VPN.md`.
+4. **¿Qué hago si…?**: `procedimientos/README.md` tiene el índice por
+   situación.
