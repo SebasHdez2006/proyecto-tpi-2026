@@ -2,6 +2,10 @@
 
 > Estado: **Aprobado**. Documenta todas las suites de prueba del proyecto:
 > qué cubren, cómo ejecutarlas y qué demuestran.
+>
+> **Guías por rol**: devs → [`pruebas/devs-pruebas.md`](pruebas/devs-pruebas.md) ·
+> QA → [`pruebas/qa-ejecucion.md`](pruebas/qa-ejecucion.md) ·
+> testers → [`pruebas/testers-casos.md`](pruebas/testers-casos.md).
 
 ## 1. Mapa de pruebas
 
@@ -23,6 +27,12 @@ flowchart TB
         NODES[nodes.js<br/>distribución balanceo]
         PNF[pnf01_concurrencia.js<br/>30 VUs, cupo atómico]
     end
+    subgraph UI["tests/ui — frontend (node + Playwright MCP)"]
+        CONTR[contraste.mjs<br/>42 pares WCAG]
+        E2E[e2e-vistas.func.js<br/>13 vistas × 3 roles]
+        AXE[axe-vistas / axe-movil<br/>0 violaciones]
+        NAV[nav-movil.func.js<br/>barra inferior + Más]
+    end
     subgraph VPN["Prueba entre grupos (VPN)"]
         G2[G2 despliega en 10.77.2.100]
         OTROS[Otros grupos consumen la API]
@@ -38,6 +48,8 @@ flowchart TB
 | Unitarias de datos | pytest + psycopg | Restricciones DDL, triggers, privilegios | Postgres migrado + sembrado |
 | Humo E2E | bash + curl | Flujo API completo (sesión→trámites) | stack dev en :8001 |
 | Carga | k6 | Balanceo y concurrencia de cupos | stack + tokens de carga |
+| Contraste UI | node (`contraste.mjs`) | Pares de color WCAG 2.x en ambos temas | `frontend/dist` no hace falta |
+| E2E/axe UI | Playwright MCP (`*.func.js`) | Vistas, navegación móvil, accesibilidad axe | `npm run preview` en :4173 |
 | Inter-grupos | manual por VPN | Consumo real de la API desde otro equipo | VPN conectada |
 
 ## 2. Suites unitarias de capa de datos (`tests/unit/`)
@@ -111,7 +123,28 @@ k6 run -e BASE_URL=https://localhost:9443 \
 - **Escenario B `mixto`**: 30 VUs × 5 min de lecturas + escrituras.
 - Umbral: ≥95 % lecturas ≤2 s, 0 % pérdida de escrituras confirmadas.
 
-## 5. Prueba entre grupos por VPN
+## 5. Pruebas de UI (`tests/ui/`)
+
+Del rediseño UI/UX: contraste de tokens y E2E/axe con API mockeada.
+
+```sh
+node tests/ui/contraste.mjs     # 42 pares WCAG — debe pasar siempre
+cd frontend && npm run build && npm run preview   # dist en :4173
+```
+
+Los `*.func.js` son funciones `(page) => {...}` ejecutadas con
+`browser_run_code_unsafe` (MCP Playwright) — **requieren contexto con
+`serviceWorkers: 'block'`** o el SW intercepta los mocks de `/api/*`:
+
+| Archivo | Cubre |
+|---|---|
+| `e2e-vistas.func.js` | 13 vistas en 3 roles; cita, revisión de fotos, previews, bitácora |
+| `axe-vistas.func.js` | axe-core desktop (login + estudiante) — 0 violaciones |
+| `nav-movil.func.js` | Barra inferior + panel "Más" + `/ui` en 390px |
+| `axe-movil.func.js` | axe en móvil (inicio, sheet, catálogo) — 0 violaciones |
+| `capturas-manual.func.js` | Regenera `docs/img/*.png` del manual de usuario |
+
+## 6. Prueba entre grupos por VPN
 
 La guía de la UES pide que **otros grupos consuman la API** del grupo 2:
 
@@ -124,7 +157,7 @@ La guía de la UES pide que **otros grupos consuman la API** del grupo 2:
    - `GET /api/v1/estudiantes/{id}/cuota-mensual` con su `svc_...` → datos.
 3. Evidencia: capturas de `node_id` rotando + respuestas 200/201.
 
-## 6. Verificación rápida (sin suites)
+## 7. Verificación rápida (sin suites)
 
 ```sh
 curl -k https://localhost:9443/api/v1/info     # node_id rota app1/2/3
@@ -132,7 +165,7 @@ curl -k https://localhost:9443/api/v1/health   # {"status":"ok"}
 curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/  # -> :9443
 ```
 
-## 7. Resultados conocidos
+## 8. Resultados conocidos
 
 | Prueba | Resultado | Evidencia |
 |---|---|---|

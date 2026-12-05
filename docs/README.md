@@ -14,7 +14,8 @@
 | [`api.md`](api.md) | Referencia de la API REST `/api/v1`: endpoints, autenticación, roles y catálogo de errores. |
 | [`integraciones.md`](integraciones.md) | Sistemas externos: modos STUB/REAL, `stubs_map.json`, credenciales de servicio e identidad OIDC. |
 | [`seguridad.md`](seguridad.md) | Autenticación, autorización por roles, sesiones en Redis, cookies, rate limiting, cabeceras y secretos. |
-| [`pruebas.md`](pruebas.md) | Documentación de pruebas: suites unitarias de capa de datos, humo E2E, carga k6 y prueba entre grupos por VPN. |
+| [`pruebas.md`](pruebas.md) | Documentación de pruebas: suites unitarias de capa de datos, humo E2E, carga k6, UI (contraste/axe) y prueba entre grupos por VPN. |
+| [`pruebas/`](pruebas/) | **Manuales de pruebas por rol**: devs (cómo correr/escribir tests), QA (plan de ejecución y bugs) y testers (casos manuales paso a paso). |
 | [`manual-usuario.md`](manual-usuario.md) | Manual de usuario: login, expediente, foto, citas, carné y carta por rol. |
 | [`manual-despliegue.md`](manual-despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
 | [`diseno-ui.md`](diseno-ui.md) | Sistema de diseño implementado: tokens, temas, componentes, estructura de vistas, errores/offline y verificación. |
