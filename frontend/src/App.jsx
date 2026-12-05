@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import ErrorBoundary from './components/ui/ErrorBoundary.jsx'
 import OfflineBanner from './components/ui/OfflineBanner.jsx'
+import { Icono, VISTA_ICONO } from './components/ui/Iconos.jsx'
 import { mensajeError } from './i18n/errores'
 import { ROL_LABEL } from './constants'
 import Login from './views/Login.jsx'
@@ -17,14 +18,16 @@ import GenerarCarne from './views/staff/GenerarCarne.jsx'
 import EmitirCarta from './views/staff/EmitirCarta.jsx'
 import Entorno from './views/admin/Entorno.jsx'
 import Bitacora from './views/admin/Bitacora.jsx'
+import UiCatalogo from './views/UiCatalogo.jsx'
 
 // ============================================================
 // Shell: app bar + navegación con historial (botón volver)
 // ============================================================
 
+// Orden del plan §5.1: uso diario primero (Carné, Citas); el resto en "Más".
 const VISTAS_BASE = [
-  ['inicio', 'Inicio'], ['expediente', 'Mi expediente'], ['foto', 'Mi foto'],
-  ['carne', 'Mi carné'], ['citas', 'Citas'], ['carta', 'Carta egresado'],
+  ['inicio', 'Inicio'], ['carne', 'Mi carné'], ['citas', 'Citas'],
+  ['expediente', 'Mi expediente'], ['foto', 'Mi foto'], ['carta', 'Carta egresado'],
 ]
 const VISTAS_STAFF = [
   ['titulares', 'Titulares'], ['fotos-staff', 'Gestionar foto'],
@@ -32,9 +35,20 @@ const VISTAS_STAFF = [
 ]
 const VISTAS_ADMIN = [['entorno', 'Entorno'], ['bitacora', 'Bitácora']]
 
+// Vista oculta de catálogo de componentes (accesible por ?vista=ui,
+// sin entrada en la navegación — herramienta interna de desarrollo).
+const VISTAS_EXTRAS = [['ui', 'Componentes']]
+
 const TITULOS = Object.fromEntries(
-  [...VISTAS_BASE, ...VISTAS_STAFF, ...VISTAS_ADMIN].map(([k, v]) => [k, v]))
+  [...VISTAS_BASE, ...VISTAS_STAFF, ...VISTAS_ADMIN, ...VISTAS_EXTRAS].map(([k, v]) => [k, v]))
 const VISTAS_CLAVES = new Set(Object.keys(TITULOS))
+
+// Destinos de la barra inferior móvil (plan §5.1): 3 principales + "Más".
+const INFERIORES = {
+  USUARIO: ['inicio', 'carne', 'citas'],
+  ENCARGADO: ['titulares', 'fotos-staff', 'generar'],
+  ADMINISTRADOR: ['titulares', 'entorno', 'bitacora'],
+}
 
 export default function App() {
   const [sesion, setSesion] = useState(null)
@@ -45,6 +59,7 @@ export default function App() {
   const [pila, setPila] = useState([])        // historial para el botón volver
   const [err, setErr] = useState('')
   const [refresco, setRefresco] = useState(0) // incrementa al volver la conexión: remonta la vista
+  const [masAbierto, setMasAbierto] = useState(false)
   const [info, setInfo] = useState(null)
   const [tema, setTema] = useState(() => {
     try {
@@ -74,6 +89,14 @@ export default function App() {
   }, [])
 
   useEffect(() => { boot() }, [boot])
+
+  // El panel "Más" se cierra con Escape.
+  useEffect(() => {
+    if (!masAbierto) return
+    const onKey = (e) => { if (e.key === 'Escape') setMasAbierto(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [masAbierto])
 
   useEffect(() => {
     api.info().then(setInfo).catch(() => {})
@@ -125,6 +148,15 @@ export default function App() {
     ...(esAdmin ? VISTAS_ADMIN : []),
   ]
 
+  // Barra inferior móvil: hasta 3 destinos propios del rol + "Más" con el resto.
+  const clavesVistas = vistas.map(([k]) => k)
+  const prefs = INFERIORES[sesion.rol] || []
+  const elegidas = [...prefs.filter((k) => clavesVistas.includes(k)),
+                    ...clavesVistas.filter((k) => !prefs.includes(k))].slice(0, 3)
+  const hayMas = clavesVistas.length > elegidas.length
+  const labelDe = (k) => (vistas.find(([vk]) => vk === k) || [k, TITULOS[k] || k])[1]
+  const irYLlave = (k) => { setMasAbierto(false); ir(k) }
+
   const renderVista = () => {
     switch (vista) {
       case 'inicio': return <Inicio sesion={sesion} ir={ir} />
@@ -139,6 +171,7 @@ export default function App() {
       case 'carta-staff': return <EmitirCarta />
       case 'entorno': return <Entorno />
       case 'bitacora': return <Bitacora />
+      case 'ui': return <UiCatalogo />
       default: return <Inicio sesion={sesion} ir={ir} />
     }
   }
@@ -190,6 +223,65 @@ export default function App() {
       <footer className="app-footer text-center text-muted small py-3" style={{ borderTop: '1px solid var(--md-divider)' }}>
         {info?.node_id ? `Atendido por ${info.node_id}` : 'TPI115'} · sesión compartida en Redis
       </footer>
+
+      {clavesVistas.length > 1 && (
+        <>
+          <nav className="bottomnav" aria-label="Navegación inferior">
+            {elegidas.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`bottomnav-item ${vista === k ? 'active' : ''}`}
+                aria-current={vista === k ? 'page' : undefined}
+                onClick={() => ir(k)}
+              >
+                <Icono nombre={VISTA_ICONO[k]} size={22} />
+                <span>{labelDe(k)}</span>
+              </button>
+            ))}
+            {hayMas && (
+              <button
+                type="button"
+                className={`bottomnav-item ${masAbierto ? 'active' : ''}`}
+                aria-expanded={masAbierto}
+                aria-haspopup="dialog"
+                onClick={() => setMasAbierto((o) => !o)}
+              >
+                <Icono nombre="mas" size={22} />
+                <span>Más</span>
+              </button>
+            )}
+          </nav>
+          {masAbierto && (
+            <div className="mas-backdrop" onClick={() => setMasAbierto(false)}>
+              <div
+                className="mas-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Más opciones"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mas-sheet-titulo">Ir a</div>
+                <ul className="mas-lista">
+                  {clavesVistas.map((k) => (
+                    <li key={k}>
+                      <button
+                        type="button"
+                        className={`mas-item ${vista === k ? 'active' : ''}`}
+                        aria-current={vista === k ? 'page' : undefined}
+                        onClick={() => irYLlave(k)}
+                      >
+                        <Icono nombre={VISTA_ICONO[k]} size={20} />
+                        <span>{labelDe(k)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }

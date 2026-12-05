@@ -1,6 +1,6 @@
 # Manual de usuario
 
-> Estado: **Aprobado**. Guía de uso de la aplicación para cada rol.
+> Guía de uso de la aplicación para cada rol.
 > URL de acceso: `https://10.77.2.100:9443` (VPN del grupo) — aceptar la
 > advertencia del certificado autofirmado una vez por dispositivo.
 
@@ -8,11 +8,15 @@
 
 1. Abrir `https://10.77.2.100:9443` con la **VPN conectada** (hub
    `HUB_GRUPO2`).
-2. En la pantalla de login, tocar **"Ingresar"** e ingresar el
-   **identificador** de la cuenta (modo STUB actual: el identificador hace
-   las veces de código OIDC).
-3. La sesión dura **8 horas**; se renueva sola mientras la app esté abierta.
-   Para salir: menú → **Cerrar sesión**.
+2. En la pantalla de login, ingresar el **identificador** de la cuenta y
+   tocar **"Continuar"** (modo STUB actual: el identificador hace las veces
+   de código OIDC).
+3. Arriba a la derecha hay un botón **"Claro/Oscuro"** para cambiar el tema
+   visual; la preferencia queda guardada en el dispositivo.
+4. La sesión dura **8 horas**; se renueva sola mientras la app esté abierta.
+   Para salir: botón **"Salir"** en la barra superior.
+
+![Pantalla de login](img/01-login.png)
 
 ### Cuentas de prueba disponibles
 
@@ -28,16 +32,32 @@
 > Cuando el IdP institucional esté activo, el login pedirá usuario+clave del
 > campus en vez del identificador.
 
-## 2. Qué ve cada rol
+## 2. Navegación
+
+- **En computadora** (pantalla ancha): los destinos aparecen como pestañas
+  bajo la barra superior.
+- **En teléfono** (pantalla angosta): los 3 destinos principales quedan en
+  la **barra inferior** (zona del pulgar) y el resto se abre con el botón
+  **"Más"**, que muestra todas las secciones en una hoja inferior.
+  También se puede cerrar con la tecla `Esc` o tocando fuera.
+- El botón **"Volver"** regresa a la vista anterior.
+- Si aparece una franja **"Sin conexión"**, la app avisa y recarga los datos
+  al recuperar la red; las lecturas también se sirven de caché un tiempo.
+
+![Inicio en teléfono con barra inferior](img/05-movil-inicio.png)
+
+![Panel "Más" en teléfono](img/06-movil-mas.png)
+
+## 3. Qué ve cada rol
 
 ```mermaid
 flowchart LR
     subgraph Todos["Todos los roles con titular"]
         V1[Inicio]
-        V2[Mi expediente]
-        V3[Mi foto]
-        V4[Mi carné]
-        V5[Citas]
+        V2[Mi carné]
+        V3[Citas]
+        V4[Mi expediente]
+        V5[Mi foto]
         V6[Carta egresado]
     end
     subgraph Staff["ENCARGADO / ADMINISTRADOR"]
@@ -52,67 +72,84 @@ flowchart LR
     end
 ```
 
-## 3. Vistas del titular
+## 4. Vistas del titular
 
 ### Inicio
-Panel principal: estado del carné (vigente/vencido/por emitir), próxima cita,
-alertas (foto pendiente de confirmar, deuda detectada en elegibilidad).
+
+Panel principal con el estado del carné (vigente/vencido/por emitir), la
+próxima cita y las **alertas de solvencia** (deuda en Colecturía o multas
+de Biblioteca detectadas en línea). El botón **"Ver mi carné"** lleva
+directo al documento.
+
+![Vista Inicio](img/02-inicio.png)
 
 ### Mi expediente
+
 Datos del titular: tipo, facultad/escuela/carrera, datos de contacto
 (editables por el propio usuario), estado del trámite. Botón para actualizar
-teléfono/correo/dirección (`PATCH /mi-expediente/contacto`).
+teléfono/correo/dirección. Muestra cuándo se cargaron los datos
+("actualizado hace…").
 
 ### Mi foto
-- **Subir foto**: elegir archivo (JPG/PNG, máx. `FOTO_MAX_MB`=5 MB) → queda
-  en estado `CARGADA`.
+
+- **Subir foto**: elegir archivo (JPG/PNG, máx. 5 MB) → queda en estado
+  `CARGADA`.
 - La foto debe ser **confirmada presencialmente** por un encargado en su
-  cita (`POST /fotografias/{id}/confirmacion`) → pasa a `CONFIRMADA` y queda
-  disponible para el carné.
+  cita → pasa a `CONFIRMADA` y queda disponible para el carné.
 - Solo **una foto activa** por titular; subir otra reemplaza la anterior
-  (la vinculada a un carné emitido no se puede borrar — `ERR_FOTO_VINCULADA`).
+  (la vinculada a un carné emitido no se puede borrar).
 
 ### Citas
-- Ver **franjas de atención** por fecha con cupo restante.
+
+- Selector de **día** con franjas de atención y cupo restante ("Quedan N").
 - **Reservar** una franja → genera `comprobante` (preséntalo en la cita).
-- Reglas: una sola cita `CONFIRMADA` por titular (`ERR_CITA_DUPLICADA`),
-  cupo atómico (`ERR_SIN_CUPO` si se llenó), se puede **cancelar** (libera
-  el cupo).
+- Reglas: una sola cita `CONFIRMADA` por titular, cupo atómico
+  (`ERR_SIN_CUPO` si se llenó), se puede **cancelar** (libera el cupo).
 - En la cita presencial el encargado confirma la foto y/o emite el carné.
 
+![Vista Citas](img/04-citas.png)
+
 ### Mi carné
+
+- El carné se muestra como **documento** (frente y reverso): toca el carné
+  o el botón **"Ver reverso"** para voltearlo; **"Modo mostrar"** lo abre
+  en pantalla completa para exhibirlo.
 - Estado del carné vigente: código, emisión, vencimiento, foto usada.
-- **Verificación pública**: cualquier tercero puede validar el código en
-  `GET /carnes/{codigo}/verificacion` (el QR del carné apunta ahí) → detecta
-  si está vigente, vencido o adulterado (firma HMAC).
+- **Verificación pública**: cualquier tercero puede validar el código con el
+  QR del carné → detecta si está vigente, vencido o adulterado (firma HMAC).
 - **Renovación**: cuando venza, un encargado emite el nuevo carné
-  (`tipo_tramite=RENOVACION`) — el viejo queda `SUSTITUIDO` por el nuevo.
+  (`tipo_tramite=RENOVACION`) — el viejo queda `SUSTITUIDO`.
+
+![Vista Mi carné](img/03-carnet.png)
 
 ### Carta egresado
+
 - Solo para quienes cumplen requisitos (calidad `EGRESADO`,
-  `carrera_finalizada=true`, sin insolvencia en Colecturía/Biblioteca según
-  elegibilidad).
-- El encargado la **emite** → número único + documento imprimible.
+  `carrera_finalizada=true`, sin insolvencia en Colecturía/Biblioteca).
+- El encargado la **emite** → número único + documento imprimible
+  (vista previa en vivo antes de emitir).
 - La carta guarda **snapshot** de calidad/CUM al momento de emitir — si los
   datos cambian después, la carta emitida no se altera.
 
-## 4. Vistas de staff (ENCARGADO / ADMINISTRADOR)
+## 5. Vistas de staff (ENCARGADO / ADMINISTRADOR)
 
 | Vista | Qué hace |
 |---|---|
-| **Titulares** | Buscar/listar titulares, registrar nuevo (`POST /titulares`), inactivar, editar datos académicos, consultar **elegibilidad** (solvencia Colecturía + multas Biblioteca + datos completos) |
-| **Gestionar foto** | Cola de fotos pendientes de confirmación presencial (`/fotografias/pendientes`) → confirmar con `presente=true`. Si la foto no sirve, el usuario la elimina o sube otra (no hay estado "rechazada") |
-| **Generar carné** | Emitir carné a un titular elegible → elige tipo de trámite, cobra el arancel según tabla, genera QR firmado |
-| **Emitir carta** | Emitir carta de egresado a quien cumpla requisitos |
+| **Titulares** | Buscar/listar titulares con filtros por tipo y estado, registrar nuevo, inactivar, editar datos académicos, consultar **elegibilidad** (solvencia Colecturía + multas Biblioteca + datos completos) |
+| **Gestionar foto** | Cola de fotos pendientes de confirmación presencial. Botón **"Revisar"** abre la foto en grande con metadatos y atajos de teclado: `A` confirmar, `Q`/`Suprimir` eliminar, flechas navegar, `Esc` cerrar |
+| **Generar carné** | Emitir carné a un titular elegible → elige tipo de trámite, cobra el arancel según tabla, **vista previa del carné** antes de emitir, genera QR firmado |
+| **Emitir carta** | Emitir carta de egresado con **vista previa en vivo** de la hoja a la izquierda y el formulario a la derecha |
 
-## 5. Vistas de administrador (solo ADMINISTRADOR)
+![Generar carné con vista previa](img/07-generar-carne.png)
+
+## 6. Vistas de administrador (solo ADMINISTRADOR)
 
 | Vista | Qué muestra |
 |---|---|
-| **Entorno** | `GET /entorno`: modo STUB/REAL, `APP_ENTORNO`, `NODE_ID`, URLs configuradas — útil para la defensa (demuestra "un código, config por entorno") |
-| **Bitácora** | `GET /bitacora`: registro inmutable de acciones (logins, emisiones, cambios) con actor, IP y timestamp — append-only por trigger en BD |
+| **Entorno** | Modo STUB/REAL, `APP_ENTORNO`, `NODE_ID`, URLs configuradas y **salud de las integraciones** (Redis, base de datos, Colecturía, Biblioteca) — útil para la defensa (demuestra "un código, config por entorno") |
+| **Bitácora** | Registro inmutable de acciones con **filtros** por tipo de evento, entidad y fecha; `request_id` copiable para soporte; detalle expandible por fila; **exportación CSV** de lo cargado |
 
-## 6. Flujo típico del carné
+## 7. Flujo típico del carné
 
 ```mermaid
 flowchart LR
@@ -132,25 +169,29 @@ flowchart LR
 4. El encargado emite el carné (Generar carné) → aparece en "Mi carné".
 5. Al vencer, se repite como renovación.
 
-## 7. PWA — instalar y usar offline
+## 8. PWA — instalar y usar offline
 
 - **Instalar**: en el navegador del teléfono → "Agregar a pantalla de inicio"
   / "Instalar app". Ícono "Carné UES".
 - **Offline**: el shell carga siempre; las **lecturas** `/api/*` se sirven de
   caché hasta 5 min (NetworkFirst). Las **escrituras** (citas, fotos,
-  trámites) requieren conexión.
+  trámites) requieren conexión. Un aviso "Sin conexión" aparece en pantalla
+  cuando se pierde la red.
 - La app se actualiza sola (`autoUpdate`) en la próxima visita.
 
-## 8. Problemas frecuentes
+## 9. Problemas frecuentes
+
+Los errores llegan traducidos a lenguaje claro con la acción sugerida; si el
+aviso incluye un `request_id`, anótalo para soporte.
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | "Certificado no es seguro" | Autofirmado | Avanzado → continuar (una vez por dispositivo) |
 | No carga la app | VPN desconectada o IP cambió | Reconectar VPN; verificar `ipconfig` → la URL usa la IP actual |
 | "Sesión expirada" | 8 h sin uso o cierre | Volver a entrar con el identificador |
-| `ERR_SIN_CUPO` | Franja llena | Elegir otra franja/fecha |
-| `ERR_CITA_DUPLICADA` | Ya tiene cita vigente | Cancelarla primero |
-| `ERR_FOTO_SIN_CONFIRMAR` | Foto no confirmada presencialmente | Agendar cita / pedir confirmación a encargado |
-| `ERR_INSOLVENCIA_COLECTURIA` / `ERR_MULTAS_BIBLIOTECA` | Deuda detectada por el stub | Regularizar en el sistema correspondiente |
-| `ERR_DEMASIADAS_PETICIONES` | Rate limit | Esperar 1 min (login) o 1 s (API) |
+| Cupo agotado | Franja llena | Elegir otra franja/fecha |
+| Cita duplicada | Ya tiene cita vigente | Cancelarla primero |
+| Foto sin confirmar | Falta confirmación presencial | Agendar cita / pedir confirmación a encargado |
+| Insolvencia / multas | Deuda detectada por el stub | Regularizar en el sistema correspondiente |
+| Demasiadas peticiones | Rate limit | Esperar 1 min (login) o 1 s (API) |
 | Datos viejos offline | Caché NetworkFirst 5 min | Conectar para refrescar |

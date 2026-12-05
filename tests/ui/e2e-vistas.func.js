@@ -8,6 +8,7 @@ async (page) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } })
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errores.push(`pageerror: ${e.message}`))
+  p.on('response', (r) => { if (r.status() === 404) errores.push(`404: ${r.url()}`) })
   p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('401')) errores.push(`console: ${m.text()}`) })
 
   // ---------- Estado mutable del mock ----------
@@ -218,7 +219,7 @@ async (page) => {
   if (await btnElegir.count()) {
     await btnElegir.click()
     await p.waitForTimeout(900)
-    resumen.generar_preview = await p.locator('.carne-card, .cc-card, [class*="carne-card"]').count() ? 'preview visible' : 'sin preview'
+    resumen.generar_preview = await p.locator('.carnet-card, .carnet-scene, [class*="carnet"]').count() ? 'preview visible' : 'sin preview'
   } else resumen.generar_preview = 'sin resultados de búsqueda'
 
   // EmitirCarta: seleccionar titular → requisitos + preview

@@ -53,11 +53,13 @@ frontend/src/
   lib/formatos.js               fechas es-SV / importes USD
   lib/utils.js                  nuevaIdemKey (idempotencia de emisiones)
   components/
-    ui/                         Feedback, Panel, ErrorBoundary, FotoImg, OfflineBanner
+    ui/                         Feedback, Panel, ErrorBoundary, FotoImg,
+                                OfflineBanner, Iconos (SVG inline)
     carne/CarneCard.{jsx,css}   frente/reverso 3D, modo mostrar, impresión CR80
     carta/CartaHoja.jsx         hoja de egresado (vista + preview staff)
   views/
     Login.jsx
+    UiCatalogo.jsx              catálogo interno /ui (sin entrada en nav)
     estudiante/{Inicio,Expediente,Fotos,Carne,Citas,Carta}.jsx
     staff/{Titulares,GestionarFotos,GenerarCarne,EmitirCarta,
            SelectorTitular,PanelSolvencias}.jsx
@@ -68,8 +70,15 @@ frontend/src/
 ```
 
 Navegación por estado (`setVista` + pila para "Volver"); `?vista=` en la
-URL abre directo (shortcuts PWA del manifest). La migración a React
-Router quedó **diferida (D5)**: la división por archivos ya la prepara.
+URL abre directo (shortcuts PWA del manifest, incluida `?vista=ui`). La
+migración a React Router quedó **diferida (D5)**: la división por archivos
+ya la prepara.
+
+**Responsive**: en ≥768 px los destinos son pills bajo el appbar; en
+<768 px se ocultan y aparece `.bottomnav` fija con los 3 destinos
+principales del rol (`INFERIORES` en `App.jsx`) + "Más", que abre una hoja
+inferior con todas las vistas (cierra con `Esc`, backdrop o al elegir).
+El footer reserva `padding-bottom` para no quedar tapado por la barra.
 
 ## 4. Componentes UI (`components/ui/`)
 
@@ -84,6 +93,11 @@ Router quedó **diferida (D5)**: la división por archivos ya la prepara.
 | `FotoImg` | Foto de titular vía `/fotografias/{id}/contenido` |
 | `ErrorBoundary` | Aísla fallos por vista (remonta al cambiar) |
 | `OfflineBanner` | "Sin conexión" honesto; remonta la vista al volver |
+| `Icono` | SVG inline trazo/currentColor (feather-style, MIT) |
+
+`views/UiCatalogo.jsx` (`?vista=ui`) muestra todos los componentes con sus
+tokens y estados — herramienta interna de desarrollo, sin entrada en la
+navegación.
 
 ## 5. Estados, errores y offline
 
@@ -128,12 +142,15 @@ node ../tests/ui/contraste.mjs # 42 pares WCAG deben pasar
 E2E con API mockeada (Playwright, Service Worker bloqueado — si no, el SW
 intercepta las rutas): `tests/ui/e2e-vistas.func.js` recorre las 13 vistas
 en los 3 roles; `tests/ui/axe-vistas.func.js` corre axe-core sobre las
-vistas de estudiante (resultado actual: **0 violaciones**).
+vistas de estudiante (**0 violaciones**); `tests/ui/nav-movil.func.js`
+verifica la barra inferior + panel "Más" + `/ui` en viewport 390 px;
+`tests/ui/axe-movil.func.js` audita esas mismas superficies en móvil
+(**0 violaciones**).
 
 ## 8. Pendientes conocidos
 
 - **D1**: escudo/logo oficial UES (sustituir marca provisional).
 - **D5**: migración a React Router (URL por vista, deep-linking real).
-- **Fase 2 del plan**: página catálogo `/ui` de componentes (herramienta dev).
-- **Fase 3 del plan**: navegación responsive (barra inferior en móvil).
+- Sidebar de escritorio (248 px) del plan §5.1 — por ahora las pills
+  cumplen esa función; la barra inferior ya cubre móvil.
 - Iconos PWA: regenerar con la marca definitiva junto a D1.

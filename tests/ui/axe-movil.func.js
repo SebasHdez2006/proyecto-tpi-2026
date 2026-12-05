@@ -1,0 +1,44 @@
+// axe sobre la barra inferior móvil, el panel "Más" y el catálogo /ui.
+async (page) => {
+  const browser = page.context().browser()
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+  const p = await ctx.newPage()
+  const state = { logueado: false }
+  const json = (r, d, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(d) })
+  await p.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '')
+    const m = route.request().method()
+    if (path === '/info') return json(route, { node_id: 'app1', app_entorno: 'PRODUCCION' })
+    if (path === '/sesion' && m === 'POST') { state.logueado = true; return json(route, { rol: 'USUARIO', expira_en: 1 }, 201) }
+    if (path === '/sesion/actual') return state.logueado ? json(route, { sub: 't', rol: 'USUARIO', titular_id: 7, cuenta_activa: true }) : json(route, { error_code: 'X', mensaje: 'x' }, 401)
+    if (path === '/sesion/cierre') { state.logueado = false; return json(route, { ok: true }) }
+    if (path === '/mi-expediente') return json(route, { id: 7, nombre_completo: 'María López', datos_academicos: {} })
+    if (path === '/mi-solvencia') return json(route, { solvencia: { disponible: true, solvente: true, rubros: [] }, multas: { disponible: true, solvente: true, multas: [] } })
+    return json(route, { items: [], total: 0 })
+  })
+  const auditar = async (nombre) => {
+    await p.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js' })
+    const r = await p.evaluate(async () => {
+      const res = await window.axe.run(document, { resultTypes: ['violations'] })
+      return res.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))
+    })
+    return [nombre, r]
+  }
+  const out = {}
+  await p.goto('http://localhost:4173/', { waitUntil: 'domcontentloaded' })
+  await p.waitForSelector('#login-code')
+  await p.fill('#login-code', 'ST24001')
+  await p.click('button:has-text("Continuar")')
+  await p.waitForSelector('.bottomnav')
+  await p.waitForTimeout(900)
+  out.inicio_movil = (await auditar('inicio'))[1]
+  await p.locator('.bottomnav-item:has-text("Más")').click()
+  await p.waitForTimeout(400)
+  out.mas_abierto = (await auditar('mas'))[1]
+  await p.keyboard.press('Escape')
+  await p.goto('http://localhost:4173/?vista=ui', { waitUntil: 'domcontentloaded' })
+  await p.waitForSelector('.uicat')
+  out.catalogo_ui = (await auditar('ui'))[1]
+  await ctx.close()
+  return out
+}

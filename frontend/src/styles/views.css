@@ -215,3 +215,44 @@ tr.bitacora-row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .dia-tab, .chip-filtro { transition: none; }
 }
+
+/* ---------- Catálogo /ui ---------- */
+.uicat-seccion { margin-bottom: var(--ui-space-6); }
+.uicat-h2 {
+  font-size: 1.05rem; font-weight: 650; margin: 0 0 var(--ui-space-3);
+  padding-bottom: var(--ui-space-2); border-bottom: 1px solid var(--border);
+}
+.uicat-caja {
+  background: var(--ui-surface); border: 1px solid var(--border);
+  border-radius: var(--ui-radius-lg); padding: var(--ui-space-4);
+}
+.uicat-nota { font-size: 0.85rem; color: var(--ui-text-muted); margin: 0 0 var(--ui-space-3); }
+.uicat-sub { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-text-muted); margin: var(--ui-space-4) 0 var(--ui-space-2); }
+.uicat-sub:first-child { margin-top: 0; }
+.uicat-grid { display: grid; gap: var(--ui-space-3); grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.uicat-grid-col { grid-template-columns: 1fr; }
+.uicat-row { display: flex; flex-wrap: wrap; gap: var(--ui-space-3); align-items: flex-start; }
+.uicat-col { display: flex; flex-direction: column; gap: var(--ui-space-2); }
+.uicat-col > .inline-notice { margin: 0; }
+.uicat-serif { font-family: var(--font-serif); font-size: 1.6rem; font-weight: 600; }
+.uicat-sec { color: var(--ui-text-secondary); font-size: 0.85rem; }
+.uicat-muestra { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.uicat-muestra-caja {
+  min-height: 56px; display: flex; align-items: center; justify-content: center;
+  background: var(--ui-surface-2); border: 1px dashed var(--border-ctl);
+  border-radius: var(--ui-radius); padding: var(--ui-space-3); text-align: center;
+}
+.uicat-muestra-label { font-size: 0.72rem; color: var(--ui-text-muted); font-family: monospace; }
+.uicat-color { display: flex; flex-direction: column; gap: 4px; }
+.uicat-sw {
+  height: 44px; border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--border); box-shadow: var(--shadow-raised-sm);
+}
+.uicat-color-nombre { font-size: 0.8rem; font-weight: 600; }
+.uicat-color-tok { font-size: 0.7rem; color: var(--ui-text-muted); }
+.uicat-icono {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: var(--ui-space-3); background: var(--ui-surface-2);
+  border: 1px solid var(--border); border-radius: var(--ui-radius);
+}
+.uicat-icono code { font-size: 0.7rem; color: var(--ui-text-secondary); }
