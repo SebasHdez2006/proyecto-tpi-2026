@@ -28,7 +28,7 @@ flowchart TB
         PNF[pnf01_concurrencia.js<br/>30 VUs, cupo atómico]
     end
     subgraph UI["tests/ui — frontend (node + Playwright MCP)"]
-        CONTR[contraste.mjs<br/>42 pares WCAG]
+        CONTR[contraste.mjs<br/>44 pares WCAG]
         E2E[e2e-vistas.func.js<br/>13 vistas × 3 roles]
         AXE[axe-vistas / axe-movil<br/>0 violaciones]
         NAV[nav-movil.func.js<br/>barra inferior + Más]

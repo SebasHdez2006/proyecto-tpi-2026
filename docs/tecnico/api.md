@@ -24,6 +24,43 @@
 | `ENCARGADO` (staff) | Todo lo anterior **+** gestionar titulares, fotos, emitir carné/carta, ver elegibilidad |
 | `ADMINISTRADOR` | Todo lo anterior **+** `/entorno` y `/bitacora` |
 
+Superficie de la API agrupada por nivel de autenticación:
+
+```mermaid
+flowchart TB
+    subgraph publico["Público — sin autenticación"]
+        P1["GET /health · /info · /salud"]
+        P2["POST /sesion · /sesion/renovar · /sesion/cierre"]
+        P3["GET /carnes/{codigo}/verificacion"]
+    end
+    subgraph usuario["Usuario — cookie carne_sesion / Bearer JWT"]
+        U1["/sesion/actual · /mi-expediente"]
+        U2["/titulares (propio) · /citas · /catalogos"]
+        U3["/fotografias · /carnes · /cartas-egresado (lectura)"]
+    end
+    subgraph staff["Staff — rol ENCARGADO / ADMINISTRADOR"]
+        S1["/titulares gestión · /elegibilidad · /datos-academicos"]
+        S2["/fotografias confirmar · /fotografias/pendientes"]
+        S3["POST /carnes · POST /cartas-egresado"]
+    end
+    subgraph servicio["Servicio — Bearer svc_…"]
+        V1["/estudiantes/{id}/cuota-mensual"]
+        V2["/estudiantes/{id}/datos-academicos"]
+        V3["/carnes/{codigo}/vigencia"]
+    end
+    subgraph admin["Admin — rol ADMINISTRADOR"]
+        A1["/entorno · /bitacora"]
+    end
+```
+
+| Router | Endpoints |
+|---|---|
+| `sesion.py` | `/sesion*` (todos los niveles de auth de sesión) |
+| `titulares.py` | `/titulares*`, `/mi-expediente*`, `/citas*`, `/catalogos/*` |
+| `documentos.py` | `/fotografias*`, `/carnes*`, `/cartas-egresado*` |
+| `admin.py` | `/entorno`, `/bitacora` |
+| `ofrecidas.py` | `/estudiantes/*`, `/carnes/{codigo}/vigencia` (solo servicio) |
+
 ## 2. Endpoints públicos (sin auth)
 
 | Método | Ruta | Descripción |

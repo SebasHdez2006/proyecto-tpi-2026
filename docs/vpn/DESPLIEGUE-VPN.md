@@ -60,6 +60,25 @@ interna y **también dominios externos**:
 | App referencia | `registro.campus.dpdns.org:8443` | App del docente — usa `client_id=registro-web` + PKCE S256 |
 | Certificados | `*.campus.dpdns.org` | Wildcard Let's Encrypt válido (la llave privada no es compartible) |
 
+El ecosistema `campus.dpdns.org` dentro de la VPN:
+
+```mermaid
+flowchart LR
+    subgraph vpn["VPN HUB_GRUPO2 — 10.77.2.0/24"]
+        GRUPO["Equipo coordinador<br/>10.77.2.100"]
+        OTROS["Resto del grupo<br/>.100–.200 DHCP"]
+    end
+    DNS["dns.campus.dpdns.org:5380<br/>Technitium — DNS interno + externos"]
+    IDP["idp.campus.dpdns.org:8443<br/>Keycloak realm 'campus'"]
+    REF["registro.campus.dpdns.org:8443<br/>app de referencia del docente"]
+    NUEVO["registro-g2.campus.dpdns.org<br/>(pendiente — nuestro dominio)"]
+    GRUPO --> DNS
+    GRUPO --> IDP
+    GRUPO --> REF
+    NUEVO -.->|"A → 10.77.2.100<br/>cuando el docente lo cree"| GRUPO
+    OTROS --> GRUPO
+```
+
 ### Pendiente del docente (solicitado)
 
 Para pasar de `10.77.2.100:9443` autofirmado a un dominio real con cert

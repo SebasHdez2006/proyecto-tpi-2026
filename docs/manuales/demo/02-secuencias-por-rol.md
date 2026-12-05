@@ -20,6 +20,26 @@
 3. Si se va a emitir un carné/carta en vivo, usar `ST24080` (emisión feliz)
    o `EG24070` (carta, cum 7.0) — sus resultados son predecibles.
 
+Mapa de la demo completa (los tres roles sobre el mismo stack):
+
+```mermaid
+flowchart LR
+    subgraph Estudiante["1. ESTUDIANTE — oidc.estudiante → OIDCEST01"]
+        E1["Inicio + Mi expediente"] --> E2["Mi foto + Citas<br/>(reservar franja)"]
+        E2 --> E3["Mi carné + Carta egresado"]
+    end
+    subgraph Encargado["2. ENCARGADO — oidc.encargado"]
+        C1["Titulares: buscar + elegibilidad"] --> C2["Gestionar foto:<br/>confirmar cola"]
+        C2 --> C3["Generar carné<br/>(vista previa QR)"]
+        C3 --> C4["Emitir carta egresado"]
+    end
+    subgraph Admin["3. ADMINISTRADOR — oidc.admin"]
+        A1["Entorno: modo STUB/REAL"] --> A2["Bitácora:<br/>auditoría de lo emitido"]
+    end
+    Estudiante -.->|"la foto/cita del estudiante<br/>la procesa el encargado"| Encargado
+    Encargado -.->|"todo queda en bitácora"| Admin
+```
+
 ---
 
 ## 1. Rol ESTUDIANTE — `oidc.estudiante` (titular `OIDCEST01`)

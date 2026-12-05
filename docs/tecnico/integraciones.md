@@ -15,7 +15,7 @@ flowchart LR
         BI[Biblioteca<br/>multas]
         CA[Catálogos UES<br/>facultades/escuelas/carreras]
         PG2[Proceso de grado]
-        IDP[IdP OIDC<br/>Keycloak campus]
+        IDP[IdP OIDC<br/>Keycloak local ✓<br/>campus — pendiente]
     end
     APP -->|INT-01 GET /solvencia| CO
     APP -->|INT-02 GET /multas| BI
@@ -32,7 +32,7 @@ flowchart LR
 | Nosotros → Colecturía | INT-01 solvencia por trámite | Implementado (STUB/REAL) |
 | Nosotros → Biblioteca | INT-02 multas | Implementado (STUB/REAL) |
 | Nosotros → Catálogos | INT-07 adscripciones | Implementado (STUB) |
-| Nosotros → IdP | INT-09 login OIDC | STUB activo; REAL pendiente de `client_id` |
+| Nosotros → IdP | INT-09 login OIDC | Keycloak local ✓ (perfil `idp`); campus pendiente de `client_id`/`secret` |
 | Ellos → nosotros | INT-05 cuota, INT-08 datos académicos, INT-03 vigencia | Implementado (`ofrecidas.py`) |
 
 ## 2. Modo STUB — `INTEGRACION_MODO=STUB`

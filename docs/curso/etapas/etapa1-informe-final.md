@@ -80,6 +80,31 @@ Para mantener la claridad y legibilidad del diagrama de casos de uso, los perfil
 | **Sistema de Identidad** | Externo | Autentica y autoriza a los usuarios y encargados; procesa solicitudes de altas, bajas y actualización de roles/permisos; provee catálogos institucionales de facultades, escuelas y carreras. |
 | **Sistema de Proceso de Grado** | Externo | Consume la API de datos académicos del estudiante (estado, calidad académica, finalización de carrera y CUM) para permitir o denegar la inscripción al proceso de grado. |
 
+Contexto del sistema con sus actores:
+
+```mermaid
+flowchart LR
+    subgraph interno["Actores internos"]
+        USR["Usuario<br/>(Estudiante · Docente · Empleado)"]
+        ENC["Encargado<br/>(+ Administrador)"]
+    end
+    subgraph sistema["Sistema Carné UES"]
+        APP["App PWA + API<br/>nginx → 3 nodos app"]
+    end
+    subgraph externo["Sistemas externos"]
+        COL["Colecturía<br/>solvencias / cuota mensual"]
+        BIB["Biblioteca<br/>multas / verificación"]
+        IDP["Identidad<br/>OIDC + catálogos"]
+        GRD["Proceso de Grado<br/>datos académicos / CUM"]
+    end
+    USR --> APP
+    ENC --> APP
+    APP <-->|"solvencias"| COL
+    APP <-->|"multas · vigencia carné"| BIB
+    APP <-->|"login OIDC · catálogos"| IDP
+    APP <-->|"datos académicos"| GRD
+```
+
 ## **2.4. Entorno de operación**
 
 | Componente | Modo Internet | Modo Intranet (sin acceso a internet)   |

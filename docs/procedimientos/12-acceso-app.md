@@ -24,6 +24,27 @@
 | 9 | `http://localhost:8001` | API cruda app1 (solo con `.dev.yml`) | ⚠️ tests |
 | 10 | `https://<dominio>/` | Público — **futuro INTERNET** | ❌ no desplegado |
 
+Las mismas vías como grafo de acceso:
+
+```mermaid
+flowchart LR
+    subgraph origen["Desde dónde entras"]
+        VPN["Equipo con VPN<br/>HUB_GRUPO2 → IP 10.77.2.x"]
+        SRV["El propio servidor<br/>(localhost)"]
+        DEVM["Dev local<br/>(sin Docker)"]
+        PUB["Internet público<br/>(futuro INTERNET)"]
+    end
+    VPN -->|":9443 · :8080→redirect"| NGX["nginx :9443<br/>estáticos PWA + /api"]
+    SRV -->|":9443 · :8080"| NGX
+    DEVM -->|":5173 vite dev"| VITE["Vite dev server"]
+    DEVM -->|":4173 preview dist"| PREV["vite preview"]
+    DEVM -->|":8001 solo con .dev.yml"| API1["app1 API cruda"]
+    PUB -.->|"sin ruta hoy"| NGX
+    NGX -->|"round-robin"| APPS["app1 · app2 · app3 :8000"]
+    VITE --> APPS
+    PREV --> APPS
+```
+
 ---
 
 ## 1. Acceso por la VPN del grupo (INTRANET — el de hoy)

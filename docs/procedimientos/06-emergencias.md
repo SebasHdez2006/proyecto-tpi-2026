@@ -32,6 +32,21 @@ curl -k https://10.77.2.100:9443/api/v1/health
 | Local OK, VPN no | Red/firewall/puerto | §3 |
 | Todo OK pero login falla | Sesión/IdP/cuentas | §4 |
 
+El mismo diagnóstico como árbol de decisión:
+
+```mermaid
+flowchart TD
+    Q{"ipconfig muestra<br/>10.77.x?"}
+    Q -->|"no"| S1["§1 VPN caída<br/>reconectar SoftEther"]
+    Q -->|"sí"| Q2{"compose ps:<br/>contenedores up?"}
+    Q2 -->|"no"| S2["§2 Contenedores caídos<br/>logs + compose up -d"]
+    Q2 -->|"sí"| Q3{"curl :9443/api/v1/health<br/>local responde?"}
+    Q3 -->|"no"| S3["§2 App/puerto<br/>HTTPS_PORT=9443 si 443 ocupado"]
+    Q3 -->|"sí"| Q4{"curl por 10.77.2.100<br/>responde?"}
+    Q4 -->|"no"| S4["§3 Red/firewall<br/>o DHCP cambió la IP"]
+    Q4 -->|"sí"| S5["§4 Login/sesión/IdP<br/>AUTH_* + cuentas"]
+```
+
 ## 1. La VPN no conecta o se cayó
 
 | Síntoma | Causa | Solución |

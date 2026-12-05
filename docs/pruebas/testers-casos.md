@@ -16,6 +16,29 @@
 > Consejo: usa una **ventana de incógnito** para probar login/sesión, y
 > recuerda cerrar sesión (botón "Salir") entre cuentas.
 
+Mapa de los grupos de casos por cuenta:
+
+```mermaid
+flowchart LR
+    subgraph casos["Grupos de casos (este manual)"]
+        G1["ACC-* Acceso y navegación<br/>login, nav, tema, salir"]
+        G2["EST-* Vistas titular<br/>expediente, foto, carné, citas, carta"]
+        G3["STA-* Vistas staff<br/>titulares, foto, generar carné, carta"]
+        G4["ADM-* Vistas admin<br/>entorno, bitácora"]
+        G5["TRA-* Transversal<br/>PWA, offline, errores"]
+    end
+    subgraph cuentas["Cuenta de prueba"]
+        C1["estudiante_test<br/>/ ST24xxx"]
+        C2["encargado_test"]
+        C3["admin_test"]
+    end
+    C1 --> G1
+    C1 --> G2
+    C2 --> G3
+    C3 --> G4
+    C1 & C2 & C3 --> G5
+```
+
 ---
 
 ## 1. Acceso y navegación (ACC-*)

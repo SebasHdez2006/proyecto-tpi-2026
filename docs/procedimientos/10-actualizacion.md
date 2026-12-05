@@ -6,12 +6,12 @@
 
 ## 0. El modelo
 
-```
-Tu máquina (dev)  ──git push──▶  GitHub (origin/main)
-                                    │
-                                    ▼  git pull + docker compose up -d --build
-                              Servidor VPN (10.77.2.100)
-                              corre la imagen construida desde main
+```mermaid
+flowchart LR
+    DEV["Tu máquina (dev)<br/>git commit + push"] --> GH["GitHub<br/>origin/main"]
+    GH -->|"git pull"| SRV["Servidor VPN 10.77.2.100<br/>git pull + compose up -d --build"]
+    SRV --> VOL[("volúmenes Postgres/Redis<br/>persisten — rebuild no los toca")]
+    SRV -.->|"rollback: git revert<br/>+ compose up -d --build (§5)"| GH
 ```
 
 - **El servidor corre lo que está en `main`** — no corre tu working copy.

@@ -38,6 +38,28 @@ git pull origin main       # traer lo último
 | Timeout/reintentos de APIs externas | `deploy/env/.env` (`INTEGRACION_*`) |
 | Aranceles/vigencia de carné | `deploy/env/.env` (`ARANCEL_*`, `CARNE_VIGENCIA_DIAS`) |
 
+Capas del código y flujo de una petición típica:
+
+```mermaid
+flowchart LR
+    subgraph front["frontend/src/"]
+        V["views/ por rol<br/>(VISTAS_BASE/STAFF/ADMIN)"] --> AJ["api.js"]
+    end
+    subgraph back["backend/app/"]
+        RT["api/v1/routers/*<br/>+ deps.py (roles)"] --> SV["services/<br/>sesión · carné · carta"]
+        SV --> MD["models/ SQLAlchemy"]
+    end
+    AJ -->|"HTTPS /api/v1"| RT
+    MD --> PG[("PostgreSQL")]
+    SV -.->|"sesiones, rate-limit"| RD[("Redis")]
+    subgraph datos["database/"]
+        SCH["schema_v2.sql"]
+        SEED["seed_data_v2.py"]
+    end
+    SCH --> PG
+    SEED --> PG
+```
+
 ## 2. Modificar el FRONTEND (React)
 
 Todo el frontend está en `frontend/src/`:

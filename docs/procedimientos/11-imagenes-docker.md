@@ -30,6 +30,33 @@ docker images
 > de capas hace que la 2ª y 3ª sean rápidas. nginx es multi-stage: dentro
 > de la imagen corre `npm ci` + `vite build`, por eso es la parte lenta.
 
+Mapa imagen → contenedor → tráfico:
+
+```mermaid
+flowchart LR
+    subgraph build["Imágenes construidas (compose build)"]
+        NGX["deploy-nginx:latest<br/>nginx + frontend dist + TLS"]
+        APPIMG["deploy-app1/2/3:latest<br/>mismo Dockerfile, mismo contenido"]
+    end
+    subgraph base["Imágenes base (pull, no se construyen)"]
+        PG["postgres:16-alpine"]
+        RD["redis:7-alpine"]
+    end
+    subgraph contenedores["Contenedores en ejecución"]
+        C1["nginx<br/>:9443 TLS · :8080 redirect"]
+        C2["app1 · app2 · app3<br/>:8000 interno"]
+        C3["postgres :5432"]
+        C4["redis :6379"]
+    end
+    NGX --> C1
+    APPIMG --> C2
+    PG --> C3
+    RD --> C4
+    C1 -->|"round-robin /api"| C2
+    C2 --> C3
+    C2 --> C4
+```
+
 ## 1. Reconstruir solo lo que cambió
 
 `docker compose build` **solo construye la imagen — NO recrea el

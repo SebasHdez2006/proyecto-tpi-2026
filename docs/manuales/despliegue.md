@@ -36,6 +36,30 @@ deploy/
 | `deploy/.env` | Docker Compose (interpolación) | `HTTP_PORT`, `HTTPS_PORT`, `DOMAIN` |
 | `deploy/env/.env` | Los contenedores (`env_file`) | `DATABASE_URL`, `REDIS_URL`, `AUTH_*`, `INTEGRACION_MODO`, etc. |
 
+Stack en ejecución (los overrides `dev`/`intranet`/`internet` solo cambian
+puertos, `DOMAIN` y `env_file`):
+
+```mermaid
+flowchart TB
+    subgraph host["Equipo coordinador — Docker Desktop"]
+        NGX["nginx<br/>:8080→301 · :9443 TLS<br/>estáticos PWA + /api proxy"]
+        subgraph back["red backend (sin puertos al host)"]
+            A1["app1:8000"] --- A2["app2:8000"] --- A3["app3:8000"]
+            RDS[("redis:6379")]
+            PG[("postgres:5432")]
+            KC["keycloak:8080<br/>perfil idp, opcional"]
+        end
+        VOL[("volúmenes:<br/>postgres-data · redis-data")]
+    end
+    EXT(("VPN HUB_GRUPO2<br/>10.77.2.x")) -->|"HTTPS :9443"| NGX
+    NGX -->|"round-robin"| A1 & A2 & A3
+    A1 & A2 & A3 --> RDS
+    A1 & A2 & A3 --> PG
+    PG -.->|"persiste"| VOL
+    RDS -.->|"persiste"| VOL
+    A1 & A2 & A3 -.->|"canje OIDC"| KC
+```
+
 ## 3. Puesta en marcha
 
 ```sh

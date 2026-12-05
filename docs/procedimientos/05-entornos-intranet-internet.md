@@ -23,6 +23,25 @@ El comportamiento lo definen **tres variables independientes** en
 > (puertos, `DOMAIN`, `VITE_IDP_*`) tienen su propia plantilla:
 > `deploy/.env.example`.
 
+Los dos modos de despliegue lado a lado:
+
+```mermaid
+flowchart LR
+    subgraph intranet["INTRANET — activo hoy"]
+        I1["VPN 10.77.2.100<br/>HTTPS :9443"]
+        I2["cert autofirmado / CA interna"]
+        I3["IdP: Keycloak local :8081<br/>(campus pendiente)"]
+        I4["APP_ENV_MODE=INTRANET<br/>APP_ENTORNO=DESARROLLO/PRUEBAS<br/>INTEGRACION_MODO=STUB"]
+    end
+    subgraph internet["INTERNET — referencia"]
+        N1["dominio público<br/>HTTPS :443"]
+        N2["cert Let's Encrypt"]
+        N3["IdP externo o campus"]
+        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRODUCCION<br/>INTEGRACION_MODO=REAL"]
+    end
+    intranet -.->|"mismo código,<br/>solo cambian .env + compose"| internet
+```
+
 ## 1. Modo INTRANET (el que usamos hoy)
 
 **Contexto**: la app corre en la VPN del aula (`10.77.2.100`), dentro de la

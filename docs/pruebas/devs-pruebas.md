@@ -106,6 +106,22 @@ patrón `check "nombre" <cmd>` existente.
 Todo color nuevo se define en **ambos** temas (`:root` y
 `[data-theme="dark"]`) y se registra el par en `contraste.mjs`.
 
+Mapa de suites: qué cubre cada una y cuándo correrla:
+
+```mermaid
+flowchart LR
+    subgraph suites["tests/"]
+        U["unit/ — pytest + psycopg<br/>DDL y reglas de negocio"]
+        SM["e2e/smoke_e2e.sh<br/>humo API + flujos"]
+        UI["ui/*.func.js — Playwright MCP<br/>vistas × roles + axe"]
+        CC["ui/contraste.mjs<br/>44 pares WCAG"]
+        LD["load/nodes.js — k6<br/>balanceo y resiliencia"]
+    end
+    U --> SM --> UI --> LD
+    UI -.-> CC
+    CC -.->|"al tocar tokens.css"| UI
+```
+
 ## 4. Workflow de los tests de UI (importante)
 
 Los `*.func.js` NO corren con node — son funciones `(page) => {...}` que

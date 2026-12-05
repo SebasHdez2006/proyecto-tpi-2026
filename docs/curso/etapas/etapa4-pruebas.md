@@ -24,6 +24,17 @@ Funcionalidades entregadas vs. requisitos (trazabilidad resumida):
 | RNF-09 Un código dos despliegues | Todo por `.env`/overrides de compose | ✅ |
 | PWA instalable + offline lectura | vite-plugin-pwa, NetworkFirst `/api/*` | ✅ |
 
+Pirámide de pruebas del proyecto (de lo más barato/rápido a lo más lento):
+
+```mermaid
+flowchart BT
+    L4["Carga k6 — nodes.js<br/>resiliencia y balanceo"]
+    L3["UI E2E — *.func.js vía Playwright MCP<br/>13 vistas × roles + axe + contraste.mjs"]
+    L2["Smoke E2E — smoke_e2e.sh<br/>API + flujos críticos"]
+    L1["Unitarias/integración — tests/unit/*<br/>pytest + psycopg sobre schema_v2.sql"]
+    L1 --> L2 --> L3 --> L4
+```
+
 ## 2. Pruebas unitarias / integración
 
 **Capa de datos** (`tests/unit/`, pytest + psycopg) — ejercitan el DDL

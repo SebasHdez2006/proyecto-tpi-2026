@@ -13,6 +13,20 @@
 3. Tener **capturas de respaldo** (o `curl` con salida guardada) para lo
    visual si el navegador falla.
 
+Árbol de decisión rápido cuando algo falla en vivo:
+
+```mermaid
+flowchart TD
+    F{"¿Qué falló?"}
+    F -->|"VPN / red / app no carga"| V["§1 VPN o PC cae<br/>→ localhost:9443 tu PC<br/>+ capturas de respaldo"]
+    F -->|"Login OIDC / Keycloak"| O["§2 OIDC falla<br/>→ modo STUB (.env + restart)<br/>o cuentas stub"]
+    F -->|"Datos/escenario inesperado"| D["§3 Seed distinto<br/>→ revisar seed_data_v2<br/>o elegir otro titular"]
+    F -->|"Una cuenta no entra"| R["§4 Rol/cuenta<br/>→ verificar rol del sub<br/>y titular_id"]
+    F -->|"Navegador / PWA"| N["§5 Navegador<br/>→ incógnito / otro navegador<br/>+ capturas"]
+    F -->|"Postgres / Redis"| P["§6 Datos caídos<br/>→ docker compose ps<br/>+ restart del servicio"]
+    F -->|"Todo el stack"| T["§7 Stack caído<br/>→ compose up -d<br/>+ verificación §5 proc.10"]
+```
+
 ---
 
 ## 1. La VPN o el PC servidor cae

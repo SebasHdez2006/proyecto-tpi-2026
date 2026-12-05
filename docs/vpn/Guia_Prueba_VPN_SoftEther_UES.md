@@ -19,6 +19,21 @@ Esta guía contiene las instrucciones paso a paso para configurar, administrar y
 | HUB\_GRUPO7 | 10.77.7.0/24 | 10.77.7.1 | 10.77.7.254 | 10.77.7.100 – .200 | 4 estudiantes (incl. Coord.) |
 | HUB\_GRUPO8 | 10.77.8.0/24 | 10.77.8.1 | 10.77.8.254 | 10.77.8.100 – .200 | 4 estudiantes (incl. Coord.) |
 
+Cómo se interconectan los hubs (Layer 3 Switch del servidor SoftEther):
+
+```mermaid
+flowchart TB
+    DOC["HUB_DOCENTE<br/>10.77.0.0/24 · DHCP .100–.200"]
+    subgraph grupos["Hubs de grupo — /24 cada uno"]
+        G1["GRUPO1 · 10.77.1.x"] --- G2["GRUPO2 · 10.77.2.x"] --- G3["GRUPO3 · 10.77.3.x"] --- G4["GRUPO4 · 10.77.4.x"]
+        G5["GRUPO5 · 10.77.5.x"] --- G6["GRUPO6 · 10.77.6.x"] --- G7["GRUPO7 · 10.77.7.x"] --- G8["GRUPO8 · 10.77.8.x"]
+    end
+    L3["Layer 3 Switch del servidor<br/>enruta entre /24"]
+    DOC --> L3
+    grupos --> L3
+    L3 -->|"SecureNAT + DHCP por hub"| grupos
+```
+
 # **Parte 1: Guía para el Propietario del Servidor (Docente)**
 
 Abre SoftEther VPN Server Manager conectado como administrador global a vpn-ues.vpnazure.net (puerto 443\) y ejecuta estos 3 bloques:

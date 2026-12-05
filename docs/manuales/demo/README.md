@@ -84,3 +84,26 @@ docker compose ps | findstr keycloak
 ```
 
 Ver también el checklist de riesgos en [`../riesgos.md`](../riesgos.md) §final.
+
+Mapa de activos para la demo:
+
+```mermaid
+flowchart LR
+    subgraph acceso["Acceso"]
+        VPN["VPN HUB_GRUPO2<br/>g2_*"] --> URL["https://10.77.2.100:9443"]
+    end
+    subgraph oidc["Cuentas OIDC (realm tpi115)"]
+        OE["oidc.estudiante"] --> RO1["ESTUDIANTE → OIDCEST01"]
+        OC["oidc.encargado"] --> RO2["ENCARGADO → gestiona titulares"]
+        OA["oidc.admin"] --> RO3["ADMIN → todo + Entorno/Bitácora"]
+    end
+    subgraph fallback["Si el IdP cae"]
+        STUB["modo STUB:<br/>ST24001 · encargado_test · admin_test"]
+    end
+    subgraph datos["Datos semilla (seed)"]
+        SEED["ST24080 emisión feliz<br/>EG24070 carta cum 7.0<br/>ST24075-79 alertas"]
+    end
+    URL --> oidc
+    URL -.-> fallback
+    RO1 & RO2 & RO3 --> SEED
+```

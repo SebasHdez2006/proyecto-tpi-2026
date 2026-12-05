@@ -80,6 +80,38 @@ principales del rol (`INFERIORES` en `App.jsx`) + "Más", que abre una hoja
 inferior con todas las vistas (cierra con `Esc`, backdrop o al elegir).
 El footer reserva `padding-bottom` para no quedar tapado por la barra.
 
+Mapa de capas del frontend:
+
+```mermaid
+flowchart TB
+    subgraph Shell["App.jsx — shell"]
+        SES["sesión + tema + ErrorBoundary"]
+        NAV["navegación: pills ≥768px<br/>bottomnav + Más <768px"]
+        OFF["OfflineBanner"]
+    end
+    subgraph Vistas["views/"]
+        EST["estudiante/<br/>Inicio · Expediente · Fotos<br/>Carne · Citas · Carta"]
+        STAF["staff/<br/>Titulares · GestionarFotos<br/>GenerarCarne · EmitirCarta"]
+        ADM["admin/<br/>Entorno · Bitacora"]
+        EXT["Login · UiCatalogo (?vista=ui)"]
+    end
+    subgraph Comp["components/"]
+        UI["ui/<br/>Panel · Feedback · FotoImg<br/>ErrorBoundary · Iconos"]
+        CAR["carne/CarneCard<br/>frente/reverso 3D · impresión CR80"]
+        CRT["carta/CartaHoja<br/>vista + preview staff"]
+    end
+    subgraph Base["base"]
+        API["api.js → fetch /api/v1<br/>ApiError{status,code,detalle}"]
+        TOK["styles/tokens.css<br/>+ fonts + base + bootstrap-theme"]
+        ESTILOS["styles.css legacy<br/>+ styles/views.css"]
+    end
+    Shell --> Vistas
+    Vistas --> Comp
+    Vistas --> API
+    Comp --> TOK
+    Vistas --> ESTILOS
+```
+
 ## 4. Componentes UI (`components/ui/`)
 
 | Componente | Uso |

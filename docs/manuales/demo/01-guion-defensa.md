@@ -22,6 +22,21 @@ Ten a la mano:
 - Celular de un compañero con la VPN (acceso real desde otro equipo).
 - [`../riesgos.md`](../riesgos.md) por si algo cae en vivo.
 
+Mapa de los actos de la defensa:
+
+```mermaid
+flowchart LR
+    A0["Pre-checks<br/>VPN + compose + health"] --> A1["Acto 1<br/>Login OIDC real"]
+    A1 --> A2["Acto 2<br/>Arquitectura"]
+    A2 --> A3["Acto 3<br/>Balanceo app1/2/3"]
+    A3 --> A4["Acto 4<br/>Sesión centralizada Redis"]
+    A4 --> A5["Acto 5<br/>Flujo funcional completo"]
+    A5 --> A6["Acto 6<br/>PWA y offline"]
+    A6 --> A7["Acto 7<br/>Integraciones y seguridad"]
+    A7 --> A8["Acto 8<br/>Despliegue VPN real"]
+    A8 --> PB["Plan B exprés<br/>si algo falla"]
+```
+
 ## Acto 1 — Login OIDC real (2 min)
 
 1. Cerrar sesión → mostrar el botón **"Iniciar sesión con tu cuenta

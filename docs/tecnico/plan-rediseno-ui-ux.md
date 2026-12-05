@@ -281,6 +281,19 @@ Requiere Bootstrap ≥ 5.3 para `data-bs-theme`; verificar la versión en `front
 - Cada pantalla tiene un encabezado (`PageHeader`) con título en serif, una línea de contexto y la acción principal a la derecha.
 - Con router por URL (D5): enlaces profundos, botón "atrás" correcto y *code-splitting* por rol (el estudiante no descarga el código de staff/admin).
 
+Arquitectura de información por rol:
+
+```mermaid
+flowchart LR
+    APP["App — navegación por estado<br/>(router por URL: D5)"]
+    APP --> EST["ESTUDIANTE / DOCENTE / EMPLEADO<br/>Inicio · Carné · Citas<br/>+ Más: Expediente · Foto · Carta"]
+    APP --> STF["ENCARGADO<br/>Titulares · Gestionar foto<br/>Generar carné · Emitir carta"]
+    APP --> ADM["ADMINISTRADOR<br/>Entorno · Bitácora<br/>(+ vistas de staff)"]
+    APP --> NAV{"Ancho de viewport"}
+    NAV -->|"< 768 px"| MOV["bottomnav fija:<br/>3 destinos del rol + Más<br/>(hoja inferior con el resto)"]
+    NAV -->|"≥ 768 px"| desk["pills bajo el appbar<br/>todas las vistas del rol"]
+```
+
 ### 5.2 Wireframes
 
 **Login (móvil).** Entrada institucional con el bloque de pruebas separado y visible solo si el entorno no es producción.

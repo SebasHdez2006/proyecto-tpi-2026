@@ -4,6 +4,23 @@
 > y usar la app. Este manual es para **el que recibe** (le das los datos) y
 > para **el nuevo** (sigue los pasos).
 
+Dos pistas que se cruzan en el punto de entrega de credenciales:
+
+```mermaid
+flowchart LR
+    subgraph A["A. Coordinador da de alta"]
+        A1["vpncmd: UserCreate g2_nombre<br/>+ UserPasswordSet"] --> A2["Comparte: servidor · hub ·<br/>usuario · clave · URL app"]
+        A2 --> A3["Verifica que recibió<br/>IP 10.77.2.x"]
+    end
+    subgraph B["B. Nuevo integrante"]
+        B1["Instala SoftEther VPN Client"] --> B2["Conexión:<br/>vpn-ues.vpnazure.net:443<br/>hub HUB_GRUPO2"]
+        B2 --> B3["Login VPN con g2_*"]
+        B3 --> B4["Abre https://10.77.2.100:9443<br/>(acepta cert autofirmado)"]
+        B4 --> B5["Login app: ST24xxx<br/>u OIDC si aplica"]
+    end
+    A2 -.->|"datos de acceso"| B2
+```
+
 ## A. Para el que recibe (coordinador) — dar de alta
 
 ### 1. Crearle usuario VPN en el hub

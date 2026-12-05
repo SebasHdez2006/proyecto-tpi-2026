@@ -14,7 +14,7 @@
   `database/stubs/stubs_map.json`, credenciales generadas en
   `database/secrets/` (gitignored).
 - Despliegue: `deploy/docker-compose.yml` + overrides por entorno. Nginx sirve
-  estáticos y balancea a app1/2/3 (least_conn). Certificados en `deploy/certs/`
+  estáticos y balancea a app1/2/3 (round-robin). Certificados en `deploy/certs/`
   (autofirmado si faltan; mkcert recomendado).
 - Verificación rápida: `curl -k https://localhost/api/v1/info` debe rotar
   `node_id` entre app1/app2/app3; `/api/v1/session` mantiene el contador

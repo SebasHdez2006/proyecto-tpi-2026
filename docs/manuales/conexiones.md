@@ -27,6 +27,33 @@
                         └─────────────────────────────────────┘
 ```
 
+El mismo mapa en Mermaid:
+
+```mermaid
+flowchart LR
+    subgraph Clientes["Quién se conecta"]
+        PC["PC del integrante<br/>(Windows + SoftEther)"]
+        MOVIL["Teléfono<br/>(VPN móvil → PWA)"]
+        COORD["PC coordinador<br/>(localhost, sin VPN)"]
+        OTROS["Otros sistemas campus<br/>(Colecturía, Biblioteca…)"]
+        PUB["Internet público<br/>(futuro — no desplegado)"]
+    end
+    subgraph Red["VPN HUB_GRUPO2 — 10.77.2.x"]
+        NGX["nginx :9443 (TLS)<br/>:8080 → redirect"]
+        APPS["app1 · app2 · app3 :8000"]
+        DATOS["postgres :5432 · redis :6379"]
+        KC["keycloak :8081 (perfil idp)"]
+    end
+    PC -->|"VPN SoftEther"| NGX
+    MOVIL -->|"VPN SoftEther"| NGX
+    COORD -->|"sin VPN"| NGX
+    OTROS -->|"API Bearer svc_…"| APPS
+    PUB -.->|"sin ruta hoy"| NGX
+    NGX --> APPS
+    APPS --> DATOS
+    APPS -.->|"canje OIDC"| KC
+```
+
 | Quién se conecta | Desde dónde | Vía | Estado |
 |---|---|---|---|
 | Integrante del grupo | Su PC / laptop | VPN SoftEther → `https://10.77.2.100:9443` | ✅ hoy |

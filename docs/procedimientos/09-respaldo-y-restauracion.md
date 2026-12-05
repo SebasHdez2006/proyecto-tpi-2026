@@ -18,6 +18,24 @@
 > (los trámites, fotos y datos que el equipo haya generado) y los **`.env`**
 > con los secretos. El código ya está en git.
 
+Qué fluye hacia dónde en el ciclo respaldo → restauración:
+
+```mermaid
+flowchart LR
+    subgraph origen["Qué respaldar"]
+        PG["PostgreSQL<br/>volumen postgres-data"]
+        ENV[".env + database/secrets/<br/>gitignored"]
+        VOL["Redis<br/>volumen redis-data"]
+        GIT["Código y config<br/>→ git origin/main"]
+    end
+    PG -->|"pg_dump -F c (§1)"| BK["backups/*.dump<br/>+ copia de .env (§2)"]
+    ENV --> BK
+    VOL -.->|"opcional — solo sesiones"| BK
+    GIT -.->|"no hace falta:<br/>ya está en GitHub"| BK
+    BK -->|"§3 dump → pg_restore<br/>§4 desastre → seed + restore"| PG2[("PostgreSQL restaurada")]
+    BK --> ENV2[".env restaurados"]
+```
+
 ## 1. Respaldo de la base de datos (pg_dump)
 
 ### Opción A — dump SQL (recomendada, portable)

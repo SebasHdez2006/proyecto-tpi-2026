@@ -28,6 +28,35 @@
 | R11 | Docker Desktop con problemas (disco, WSL, imágenes) | 🟠 Stack | [11](#11-docker-desktop-con-problemas) |
 | R12 | `stubs_map.json` faltante o corrupto | 🟡 Integraciones STUB | [12](#12-stubs_mapjson-faltante-o-corrupto) |
 
+Los 12 riesgos agrupados por componente afectado:
+
+```mermaid
+flowchart TB
+    subgraph infra["Infraestructura del equipo"]
+        R1["R1 PC servidor apagado<br/>🔴 Total"]
+        R11["R11 Docker Desktop<br/>🟠 Stack"]
+        R7["R7 Puertos ocupados<br/>🟡 Acceso"]
+        R8["R8 Firewall Windows<br/>🟠 Acceso"]
+    end
+    subgraph red["Red y acceso"]
+        R2["R2 VPN SoftEther<br/>🔴 Total"]
+        R3["R3 Dominio / DNS<br/>🟡 Parcial"]
+        R6["R6 Certificado TLS<br/>🟡 Fricción"]
+    end
+    subgraph datos["Datos y servicios"]
+        R5["R5 Postgres / Redis<br/>🟠 Degradado"]
+        R9["R9 Pérdida de datos<br/>🔴 Datos"]
+        R12["R12 stubs_map.json<br/>🟡 STUB"]
+    end
+    subgraph app["Aplicación"]
+        R4["R4 Keycloak / IdP<br/>🟠 Login caído"]
+        R10["R10 Rate limit / sesión<br/>🟢 Menor"]
+    end
+    infra -->|"todo depende de"| app
+    red --> infra
+    datos --> app
+```
+
 ---
 
 ## 1. El PC servidor se apaga o se suspende

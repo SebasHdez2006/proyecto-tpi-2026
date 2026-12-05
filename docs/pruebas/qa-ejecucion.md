@@ -66,12 +66,22 @@ tiene ID (`EST-01`, `STA-03`, `ADM-02`…) para trazabilidad en el reporte.
 - `pnf01_concurrencia.js` — cupo atómico (30 VUs, 0 sobreventas)
 - Prueba inter-grupos por VPN (proc. `tecnico/pruebas.md` §5)
 
+Las cuatro fases del plan de ejecución:
+
+```mermaid
+flowchart LR
+    A["Fase A — Humo (5 min)<br/>tras cada deploy"] --> B["Fase B — Funcional por rol<br/>casos ACC/EST/STA/ADM/TRA"]
+    B --> C["Fase C — No funcional<br/>seguridad, PWA, balanceo"]
+    C --> D["Fase D — Regresión y carga<br/>k6 + ventana VPN inter-grupos"]
+    D -.->|"merge a main"| A
+```
+
 ## 4. Criterios de aceptación (Definition of Done)
 
 Un cambio se acepta cuando:
 
 - [ ] `npm run build` limpio (frontend) / `pytest tests/unit -v` verde (backend)
-- [ ] `contraste.mjs` 42/42 y axe 0 violaciones en las vistas tocadas
+- [ ] `contraste.mjs` 44/44 y axe 0 violaciones en las vistas tocadas
 - [ ] `e2e-vistas.func.js` recorre las vistas del rol afectado sin errores de página
 - [ ] El flujo manual del caso de prueba pasa en `localhost:9443`
 - [ ] Si toca API: `smoke_e2e.sh` PASS

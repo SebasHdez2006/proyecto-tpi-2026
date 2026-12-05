@@ -53,6 +53,32 @@ APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 > esquema es el SQL idempotente + el seed. Migraciones versionadas = mejora
 > pendiente.
 
+Topología resultante del despliegue INTRANET:
+
+```mermaid
+flowchart LR
+    subgraph vpn["VPN HUB_GRUPO2 — 10.77.2.x"]
+        USR["Estudiantes / staff<br/>g2_* → DHCP .100–.200"]
+    end
+    subgraph srv["Equipo coordinador — 10.77.2.100"]
+        KC["keycloak :8081<br/>(perfil idp, opcional)"]
+        NGX["nginx :9443 TLS<br/>:8080 → redirect"]
+        subgraph st["red backend"]
+            A1["app1"] --- A2["app2"] --- A3["app3"]
+        end
+        RDS[("redis :6379")] 
+        PG[("postgres :5432")]
+        VOL[("volúmenes<br/>postgres-data · redis-data")]
+    end
+    USR -->|"HTTPS :9443"| NGX
+    NGX -->|"round-robin"| A1 & A2 & A3
+    A1 & A2 & A3 --> RDS
+    A1 & A2 & A3 --> PG
+    A1 & A2 & A3 -.->|"canje OIDC"| KC
+    PG -.-> VOL
+    RDS -.-> VOL
+```
+
 ## 3. Despliegue modo INTERNET (referencia, no usado aún)
 
 ```sh

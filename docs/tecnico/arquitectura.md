@@ -106,7 +106,7 @@ sequenceDiagram
     A->>P: SELECT cuentas WHERE sub=...
     A->>R: SET sesion:<sid> {sub,rol,jti} EX 28800
     A->>P: UPDATE cuentas.ultimo_acceso_en
-    A-->>N: Set-Cookie: carne_sesion=sid.f; carne_rt=refresh
+    A-->>N: Set-Cookie: carne_sesion=sid.f, carne_rt=refresh
     N->>A: requests siguientes con cookie
 ```
 

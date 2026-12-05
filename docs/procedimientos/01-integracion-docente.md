@@ -32,6 +32,27 @@ Marca cada pieza conforme llegue:
 Si falta alguna pieza, salta al procedimiento parcial correspondiente
 (§8).
 
+Destino de cada pieza entregada:
+
+```mermaid
+flowchart LR
+    subgraph entrega["Lo que entrega el docente"]
+        DOM["Dominio DNS<br/>registro-g2.campus.dpdns.org"]
+        TEC["Credenciales<br/>Technitium :5380"]
+        TLS["Certificado TLS<br/>server.crt + server.key"]
+        OIDC["client_id + secret<br/>client 'registro-g2'"]
+        USR["Usuarios de prueba<br/>(≥2 cuentas)"]
+    end
+    DOM --> R1["Registro A → 10.77.2.100"]
+    TEC --> R1
+    TLS --> R2["deploy/certs/ → nginx"]
+    OIDC --> R3["deploy/env/.env AUTH_CLIENT_*<br/>+ rebuild con VITE_IDP_*"]
+    USR --> R4["pruebas de login<br/>realm campus"]
+    R1 --> APP["App en :9443"]
+    R2 --> APP
+    R3 --> APP
+```
+
 ## 1. DNS — crear el registro A
 
 **Objetivo**: `registro-g2.campus.dpdns.org` → `10.77.2.100`.
