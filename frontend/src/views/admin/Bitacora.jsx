@@ -3,6 +3,7 @@ import { api } from '../../api'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
 import { fmtFechaHora } from '../../lib/formatos'
+import { mensajeError } from '../../i18n/errores'
 
 const EVENTOS_BITACORA = ['SESION_INICIADA', 'SESION_CREADA', 'CARNE_EMITIDO', 'CARTA_EMITIDA',
   'FOTO_CARGADA', 'FOTO_CONFIRMADA', 'TITULAR_CREADO', 'TITULAR_EDITADO', 'TITULAR_INACTIVADO',
@@ -59,7 +60,7 @@ export default function Bitacora() {
       hasta: hasta ? `${hasta}T23:59:59` : undefined,
     })
       .then((d) => { setBit(d.items); setTotal(d.total) })
-      .catch((e) => { setBit([]); setError(e.message) })
+      .catch((e) => { setBit([]); setError(mensajeError(e)) })
   }, [evento, entidad, desde, hasta, pagina])
   const tonoEvento = (ev) => ev?.includes('ERROR') || ev?.includes('FALL') ? 'danger'
     : ev?.includes('EMIT') || ev?.includes('CREAD') || ev?.includes('CONFIRM') ? 'success'

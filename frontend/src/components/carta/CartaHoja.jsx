@@ -7,7 +7,7 @@ export default function CartaHoja({ nombre, identificador, calidad, cum, numero,
         <div className="carta-hoja-marca">Universidad Experimental</div>
         <div className="carta-hoja-unidad">Unidad de Carné Institucional</div>
       </header>
-      <h3 className="carta-hoja-titulo">Carta de egresado</h3>
+      <h2 className="carta-hoja-titulo">Carta de egresado</h2>
       <p className="carta-hoja-numero">N.º <strong>{numero || '—'}</strong></p>
       <div className="carta-hoja-cuerpo">
         <p>

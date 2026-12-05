@@ -3,6 +3,7 @@ import { api } from '../../api'
 import FotoImg from '../../components/ui/FotoImg.jsx'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader, ProcessSteps } from '../../components/ui/Panel.jsx'
+import { mensajeError } from '../../i18n/errores'
 
 export default function Fotos({ sesion }) {
   const [fotos, setFotos] = useState(undefined)
@@ -19,7 +20,7 @@ export default function Fotos({ sesion }) {
     if (!tid) return
     api.fotos(tid).then((d) => setFotos(d.items)).catch((e) => {
       setFotos([])
-      setMsg({ type: 'danger', text: e.message })
+      setMsg({ type: 'danger', text: mensajeError(e) })
     })
   }, [tid])
   useEffect(cargar, [cargar])
@@ -61,7 +62,7 @@ export default function Fotos({ sesion }) {
       limpiarSeleccion()
       cargar()
     } catch (e2) {
-      setMsg({ type: 'danger', text: e2.message })
+      setMsg({ type: 'danger', text: mensajeError(e2) })
     } finally {
       setSubiendo(false)
     }
@@ -72,14 +73,14 @@ export default function Fotos({ sesion }) {
       await api.confirmarFoto(fid, true)
       setMsg({ type: 'success', text: 'Fotografía confirmada.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
   }
   const eliminar = async (fid) => {
     try {
       await api.eliminarFoto(fid)
       setMsg({ type: 'success', text: 'Fotografía eliminada.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
   }
 
   const esStaff = ['ENCARGADO', 'ADMINISTRADOR'].includes(sesion.rol)
@@ -135,7 +136,7 @@ export default function Fotos({ sesion }) {
                 )}
               </div>
               <div>
-                <h3 className="h6">Requisitos de la imagen</h3>
+                <h2 className="h6">Requisitos de la imagen</h2>
                 <p className="small text-muted">Encuadra tu rostro dentro de la guía: el carné usa proporción 3:4.</p>
                 <ul className="requirement-list" aria-live="polite">
                   <li className={`requirement-item ${archivo ? formatoValido ? 'ok' : 'fail' : ''}`}>
@@ -168,7 +169,7 @@ export default function Fotos({ sesion }) {
               </div>
             </div>
 
-            <h3 className="h6 mt-4">Historial de fotografías</h3>
+            <h2 className="h6 mt-4">Historial de fotografías</h2>
             {!!lista.length && (
               <div className="photo-grid">
                 {lista.map((f) => (

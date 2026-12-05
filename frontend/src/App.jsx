@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import ErrorBoundary from './components/ui/ErrorBoundary.jsx'
+import OfflineBanner from './components/ui/OfflineBanner.jsx'
+import { mensajeError } from './i18n/errores'
 import { ROL_LABEL } from './constants'
 import Login from './views/Login.jsx'
 import Inicio from './views/estudiante/Inicio.jsx'
@@ -42,6 +44,7 @@ export default function App() {
   })
   const [pila, setPila] = useState([])        // historial para el botón volver
   const [err, setErr] = useState('')
+  const [refresco, setRefresco] = useState(0) // incrementa al volver la conexión: remonta la vista
   const [info, setInfo] = useState(null)
   const [tema, setTema] = useState(() => {
     try {
@@ -61,7 +64,7 @@ export default function App() {
       history.replaceState({}, '', location.pathname)
       try {
         await api.crearSesion(code, sessionStorage.getItem('pkce_verifier') || 'dev-verifier')
-      } catch (e) { setErr(`${e.status} ${e.message}`) }
+      } catch (e) { setErr(mensajeError(e)) }
     }
     try {
       setSesion(await api.sesionActual())
@@ -110,10 +113,7 @@ export default function App() {
   }
 
   if (!sesion) {
-    return (<>
-      <Login onLogin={login} tema={tema} onTema={setTema} />
-      {err && <p className="text-center text-danger small">{err}</p>}
-    </>)
+    return <Login onLogin={login} tema={tema} onTema={setTema} errorExterno={err} />
   }
 
   const esStaff = ['ENCARGADO', 'ADMINISTRADOR'].includes(sesion.rol)
@@ -182,8 +182,9 @@ export default function App() {
         </div>
       </nav>
 
+      <OfflineBanner onReconnect={() => setRefresco((r) => r + 1)} />
       <main id="contenido" className="container flex-grow-1 py-4" style={{ maxWidth: 1120 }}>
-        <ErrorBoundary key={vista}>{renderVista()}</ErrorBoundary>
+        <ErrorBoundary key={`${vista}-${refresco}`}>{renderVista()}</ErrorBoundary>
       </main>
 
       <footer className="app-footer text-center text-muted small py-3" style={{ borderTop: '1px solid var(--md-divider)' }}>

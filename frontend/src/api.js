@@ -6,18 +6,24 @@ export class ApiError extends Error {
     this.status = status
     this.code = payload?.error_code
     this.detalle = payload?.detalle
+    this.requestId = payload?.request_id
   }
 }
 
 async function request(path, { method = 'GET', body, headers, raw } = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    credentials: 'include',
-    headers: body && !(body instanceof FormData)
-      ? { 'Content-Type': 'application/json', ...headers }
-      : headers,
-    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
-  })
+  let res
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      credentials: 'include',
+      headers: body && !(body instanceof FormData)
+        ? { 'Content-Type': 'application/json', ...headers }
+        : headers,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, { error_code: 'ERR_SIN_CONEXION', mensaje: 'Sin conexión a la red' })
+  }
   if (res.status === 204) return null
   const ct = res.headers.get('content-type') || ''
   const data = ct.includes('json') ? await res.json() : await res.text()

@@ -5,6 +5,7 @@ import FotoImg from '../../components/ui/FotoImg.jsx'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader, ProcessSteps } from '../../components/ui/Panel.jsx'
 import { nuevaIdemKey } from '../../lib/utils'
+import { mensajeError } from '../../i18n/errores'
 import SelectorTitular from './SelectorTitular.jsx'
 import PanelSolvencias from './PanelSolvencias.jsx'
 
@@ -24,7 +25,7 @@ export default function GenerarCarne() {
       setEleg(await api.elegibilidad(t.id))
     } catch (e) {
       setEleg(null)
-      setMsg({ type: 'danger', text: `${e.status} ${e.message}` })
+      setMsg({ type: 'danger', text: mensajeError(e) })
     } finally { setBuscando(false) }
   }
   const confirmarFoto = async (fid) => {
@@ -32,7 +33,7 @@ export default function GenerarCarne() {
       await api.confirmarFoto(fid, true)
       setEleg(await api.elegibilidad(eleg.titular.id))
       setMsg({ type: 'success', text: 'Fotografía confirmada presencialmente.' })
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
   }
   const emitir = async () => {
     setEmitiendo(true)
@@ -49,7 +50,7 @@ export default function GenerarCarne() {
       setEleg(await api.elegibilidad(eleg.titular.id))
       setMsg({ type: 'success', text: `Carné ${c.codigo} emitido correctamente.` })
     } catch (e) {
-      setMsg({ type: 'danger', text: `${e.status} ${e.code ? `[${e.code}] ` : ''}${e.message}` })
+      setMsg({ type: 'danger', text: mensajeError(e) })
     } finally { setEmitiendo(false) }
   }
 
@@ -100,7 +101,7 @@ export default function GenerarCarne() {
         {eleg && !emitido && (
           <div className="row g-4">
             <div className="col-lg-5">
-              <h3 className="h6">Titular</h3>
+              <h2 className="h6">Titular</h2>
               <div className="mb-3">
                 <div className="fw-semibold">{eleg.titular.nombre_completo}</div>
                 <div className="small text-muted">
@@ -120,7 +121,7 @@ export default function GenerarCarne() {
                 )}
               </div>
 
-              <h3 className="h6">Fotografía</h3>
+              <h2 className="h6">Fotografía</h2>
               {eleg.foto ? (
                 <div className="d-flex gap-3 align-items-start flex-wrap">
                   <FotoImg fid={eleg.foto.id} alt="Fotografía del titular" />
@@ -145,7 +146,7 @@ export default function GenerarCarne() {
             </div>
 
             <div className="col-lg-7">
-              <h3 className="h6">Solvencias y requisitos</h3>
+              <h2 className="h6">Solvencias y requisitos</h2>
               <div className="table-responsive">
                 <PanelSolvencias solvencia={eleg.solvencia} multas={eleg.multas} />
               </div>
@@ -162,7 +163,7 @@ export default function GenerarCarne() {
                 </InlineNotice>
               )}
 
-              <h3 className="h6 mt-4">Vista previa del carné</h3>
+              <h2 className="h6 mt-4">Vista previa del carné</h2>
               {previsualizacion ? (
                 <div>
                   <CarneCard carne={previsualizacion} />

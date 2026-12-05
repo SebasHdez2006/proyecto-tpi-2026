@@ -3,6 +3,7 @@ import { api } from '../../api'
 import CarneCard from '../../components/carne/CarneCard.jsx'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
+import { mensajeError } from '../../i18n/errores'
 
 export default function Carne({ sesion }) {
   const [carne, setCarne] = useState(undefined)
@@ -14,7 +15,7 @@ export default function Carne({ sesion }) {
     }
     api.carneDeTitular(sesion.titular_id).then(setCarne).catch((e) => {
       if (e.status === 404) setCarne(null)
-      else setErr(e.message)
+      else setErr(mensajeError(e))
     })
   }, [sesion.titular_id])
 

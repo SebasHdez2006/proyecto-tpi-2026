@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../../api'
 import CartaHoja from '../../components/carta/CartaHoja.jsx'
 import { InlineNotice, StatusBadge } from '../../components/ui/Feedback.jsx'
+import { mensajeError } from '../../i18n/errores'
 import { PanelHeader, ProcessSteps } from '../../components/ui/Panel.jsx'
 import { nuevaIdemKey } from '../../lib/utils'
 import SelectorTitular from './SelectorTitular.jsx'
@@ -15,14 +16,14 @@ export default function EmitirCarta() {
   const elegir = async (t) => {
     setEmitida(null); setMsg('')
     try { setEleg(await api.elegibilidad(t.id)) }
-    catch (e) { setMsg(`${e.status} ${e.message}`) }
+    catch (e) { setMsg(mensajeError(e)) }
   }
   const emitir = async () => {
     try {
       const c = await api.emitirCarta({ titular_id: eleg.titular.id, idempotency_key: idem })
       setEmitida(c); setIdem(nuevaIdemKey())
       setEleg(await api.elegibilidad(eleg.titular.id))
-    } catch (e) { setMsg(`${e.status} ${e.code ? `[${e.code}] ` : ''}${e.message}`) }
+    } catch (e) { setMsg(mensajeError(e)) }
   }
 
   const requisitos = []
@@ -63,7 +64,7 @@ export default function EmitirCarta() {
       {eleg && !emitida && (
         <div className="citas-layout">
           <div>
-            <h3 className="h6">{eleg.titular.nombre_completo} <code className="small">{eleg.titular.identificador}</code></h3>
+            <h2 className="h6">{eleg.titular.nombre_completo} <code className="small">{eleg.titular.identificador}</code></h2>
             <ul className="list-group list-group-flush small mb-3">
               {requisitos.map((r) => (
                 <li key={r.texto} className="list-group-item d-flex align-items-center gap-2 py-2 px-0">
@@ -81,7 +82,7 @@ export default function EmitirCarta() {
             </div>
           </div>
           <div>
-            <h3 className="h6">Vista previa</h3>
+            <h2 className="h6">Vista previa</h2>
             <CartaHoja
               mini
               nombre={eleg.titular.nombre_completo}
@@ -96,7 +97,7 @@ export default function EmitirCarta() {
       {emitida && (
         <div className="citas-layout">
           <InlineNotice type="success" className="mt-0">
-            <h3 className="h6">Carta emitida: <code>{emitida.numero}</code></h3>
+            <h2 className="h6">Carta emitida: <code>{emitida.numero}</code></h2>
             <p className="small mb-2">Calidad: {emitida.calidad_al_emitir} · CUM: {emitida.cum_al_emitir} · {emitida.fecha_emision?.slice(0, 10)}</p>
             <a className="btn btn-primary btn-sm" target="_blank" rel="noreferrer"
                href={api.cartaDocumento(emitida.numero)}>Ver documento</a>

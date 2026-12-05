@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../../api'
 import { StatusBadge } from '../../components/ui/Feedback.jsx'
+import { mensajeError } from '../../i18n/errores'
 
 export default function SelectorTitular({ onElegir, placeholder = 'Identificador o nombre del titular' }) {
   const [q, setQ] = useState('')
@@ -12,7 +13,7 @@ export default function SelectorTitular({ onElegir, placeholder = 'Identificador
       const d = await api.titulares({ q, tamano: 8 })
       setItems(d.items || [])
       setMsg('')
-    } catch (e2) { setMsg(e2.message) }
+    } catch (e2) { setMsg(mensajeError(e2)) }
   }
   return (
     <div className="mb-3">

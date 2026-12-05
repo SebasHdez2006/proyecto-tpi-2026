@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import { InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
+import { mensajeError } from '../../i18n/errores'
 import { fmtImporte } from '../../lib/formatos'
 
 function Fila({ label, children }) {
@@ -16,7 +17,7 @@ function Fila({ label, children }) {
 function Seccion({ titulo, children }) {
   return (
     <section>
-      <h3 className="exp-seccion-titulo">{titulo}</h3>
+      <h2 className="exp-seccion-titulo">{titulo}</h2>
       <dl style={{ margin: 0 }}>{children}</dl>
     </section>
   )
@@ -34,7 +35,7 @@ export default function Expediente({ sesion }) {
     api.miExpediente().then((d) => {
       setExp(d); setActualizado(new Date())
       setForm({ telefono: d.telefono || '', correo: d.correo || '', direccion: d.direccion || '' })
-    }).catch((e) => setMsg({ type: 'danger', text: e.message }))
+    }).catch((e) => setMsg({ type: 'danger', text: mensajeError(e) }))
   }, [])
   useEffect(cargar, [cargar])
 
@@ -44,7 +45,7 @@ export default function Expediente({ sesion }) {
       await api.miContacto(form)
       setMsg({ type: 'success', text: 'Contacto actualizado.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
     finally { setGuardando(false) }
   }
 
@@ -100,7 +101,7 @@ export default function Expediente({ sesion }) {
           </Seccion>
         </div>
 
-        <h3 className="exp-seccion-titulo">Editar contacto</h3>
+        <h2 className="exp-seccion-titulo">Editar contacto</h2>
         <div className="row g-2" style={{ maxWidth: 640 }}>
           {[
             ['telefono', 'Teléfono', 'tel'],

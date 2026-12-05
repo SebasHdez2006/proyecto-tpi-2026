@@ -97,7 +97,7 @@
 .franja-item.is-agotada { opacity: 0.6; }
 .cita-resumen {
   margin-top: var(--ui-space-3); padding: var(--ui-space-3) var(--ui-space-4);
-  border-radius: var(--r-card); background: var(--ok-soft, rgba(46,125,70,.12));
+  border-radius: var(--r-card); background: var(--ok-bg);
   border: 1px solid var(--ok);
 }
 
@@ -182,6 +182,16 @@ kbd {
 }
 .bitacora-detalle pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 0.75rem; }
 tr.bitacora-row { cursor: pointer; }
+
+/* ---------- Banner offline ---------- */
+.offline-banner {
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn);
+  color: var(--texto);
+  padding: 0.6rem 1rem;
+  font-size: 0.88rem;
+  text-align: center;
+}
 
 /* ---------- Chips de filtro ---------- */
 .filtro-chips { display: flex; gap: var(--ui-space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--ui-space-3); }

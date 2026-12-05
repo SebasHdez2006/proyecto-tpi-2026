@@ -2,7 +2,7 @@ export function PanelHeader({ title, description, actions, id }) {
   return (
     <div className="panel-header">
       <div>
-        <h2 className="panel-title" id={id}>{title}</h2>
+        <h1 className="panel-title" id={id}>{title}</h1>
         {description && <p className="panel-description">{description}</p>}
       </div>
       {actions && <div className="d-flex align-items-center gap-2 flex-wrap">{actions}</div>}

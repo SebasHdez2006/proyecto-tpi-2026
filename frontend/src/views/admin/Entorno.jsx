@@ -52,7 +52,7 @@ export default function Entorno() {
       )}
       {entorno ? (
         <>
-          <h3 className="h6 mt-4">Configuración del nodo</h3>
+          <h2 className="h6 mt-4">Configuración del nodo</h2>
           <pre className="entorno-pre">{JSON.stringify(entorno, null, 2)}</pre>
         </>
       ) : cargando ? null : (

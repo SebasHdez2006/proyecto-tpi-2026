@@ -4,6 +4,7 @@ import FotoImg from '../../components/ui/FotoImg.jsx'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader, PaginationControls } from '../../components/ui/Panel.jsx'
 import { fmtFechaHora } from '../../lib/formatos'
+import { mensajeError } from '../../i18n/errores'
 
 export default function GestionarFotos() {
   const [items, setItems] = useState(undefined)
@@ -17,7 +18,7 @@ export default function GestionarFotos() {
     setSeleccionadas(new Set())
     api.fotosPendientes().then((d) => setItems(d.items)).catch((e) => {
       setItems([])
-      setMsg({ type: 'danger', text: e.message })
+      setMsg({ type: 'danger', text: mensajeError(e) })
     })
   }, [])
   useEffect(cargar, [cargar])
@@ -28,7 +29,7 @@ export default function GestionarFotos() {
       await api.confirmarFoto(fid, true)
       setMsg({ type: 'success', text: 'Fotografía confirmada.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
     finally { setProcesando(false) }
   }
   const quitar = async (fid) => {
@@ -37,7 +38,7 @@ export default function GestionarFotos() {
       await api.eliminarFoto(fid)
       setMsg({ type: 'success', text: 'Fotografía eliminada.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
     finally { setProcesando(false) }
   }
 
@@ -70,7 +71,7 @@ export default function GestionarFotos() {
       try {
         await api.confirmarFoto(fid, true)
         ok += 1
-      } catch (e) { errores.push(`#${fid}: ${e.message}`) }
+      } catch (e) { errores.push(`#${fid}: ${mensajeError(e)}`) }
     }
     setProcesando(false)
     if (errores.length) setMsg({ type: 'danger', text: `${ok} confirmada(s). Errores: ${errores.join(' | ')}` })
@@ -136,7 +137,7 @@ export default function GestionarFotos() {
                 <FotoImg fid={revision.id} alt={`Fotografía ${revision.id} de ${revision.titular}`} className="foto-review-img" style={{ aspectRatio: '3 / 4' }} />
               </div>
               <div>
-                <h3 className="h6">{revision.titular} <code className="small">{revision.identificador}</code></h3>
+                <h2 className="h6">{revision.titular} <code className="small">{revision.identificador}</code></h2>
                 <div className="foto-review-meta">
                   <div>Estado: <StatusBadge value={revision.estado} /></div>
                   <div>Formato: {revision.formato} · {(revision.tamano_bytes / 1024).toFixed(0)} KB · origen {revision.origen}</div>

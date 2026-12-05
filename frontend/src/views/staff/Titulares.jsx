@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import { LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PaginationControls } from '../../components/ui/Panel.jsx'
+import { mensajeError } from '../../i18n/errores'
 
 export default function Titulares({ rol }) {
   const [items, setItems] = useState(null)
@@ -18,18 +19,18 @@ export default function Titulares({ rol }) {
     setCargando(true)
     api.titulares({ q, tamano: 50 })
       .then((d) => setItems(d.items))
-      .catch((e) => setMsg(e.message))
+      .catch((e) => setMsg(mensajeError(e)))
       .finally(() => setCargando(false))
   }, [q])
   useEffect(cargar, [cargar])
   useEffect(() => setPagina(0), [q, filtroTipo, filtroEstado])
   const crear = async () => {
     try { await api.crearTitular(nuevo); setMsg('Titular creado'); cargar() }
-    catch (e) { setMsg(e.message) }
+    catch (e) { setMsg(mensajeError(e)) }
   }
   const inactivar = async (id) => {
     try { await api.inactivarTitular(id); setMsg('Titular inactivado'); cargar() }
-    catch (e) { setMsg(e.message) }
+    catch (e) { setMsg(mensajeError(e)) }
   }
   const abrirEdicion = async (t) => {
     try {
@@ -49,7 +50,7 @@ export default function Titulares({ rol }) {
           cuota_mensual: e.datos_academicos.cuota_mensual ?? '',
         } : null,
       })
-    } catch (e) { setMsg(e.message) }
+    } catch (e) { setMsg(mensajeError(e)) }
   }
   const guardar = async () => {
     const { titular, form, acad } = editando
@@ -65,7 +66,7 @@ export default function Titulares({ rol }) {
         if (Object.keys(body).length) await api.editarDatosAcademicos(titular.id, body)
       }
       setEditando(null); setMsg('Datos guardados'); cargar()
-    } catch (e) { setMsg(`${e.status} ${e.message}`) }
+    } catch (e) { setMsg(mensajeError(e)) }
   }
   const filtrados = (items || []).filter((t) =>
     (!filtroTipo || t.tipo === filtroTipo) && (!filtroEstado || t.estado === filtroEstado))
@@ -126,7 +127,7 @@ export default function Titulares({ rol }) {
         {cargando && items !== null && <p className="small text-muted mt-2" role="status">Actualizando resultados...</p>}
         {editando && (
           <div className="border rounded p-3 mb-3" style={{ background: 'var(--md-surface-high)' }}>
-            <h3 className="h6">Editar: {editando.titular.nombre_completo} <code className="small">{editando.titular.identificador}</code></h3>
+            <h2 className="h6">Editar: {editando.titular.nombre_completo} <code className="small">{editando.titular.identificador}</code></h2>
             <div className="row g-2">
               <div className="col-md-6"><label className="small">Nombre completo</label>
                 <input className="form-control form-control-sm" aria-label="Nombre completo" value={editando.form.nombre_completo}
@@ -153,7 +154,7 @@ export default function Titulares({ rol }) {
             </div>
             {editando.titular.tipo === 'ESTUDIANTE' && editando.acad && (
               <>
-                <h4 className="h6 mt-3">Datos académicos</h4>
+                <h3 className="h6 mt-3">Datos académicos</h3>
                 <div className="row g-2">
                   <div className="col-md-3"><label className="small">Calidad</label>
                     <select className="form-select form-select-sm" aria-label="Calidad académica" value={editando.acad.calidad}

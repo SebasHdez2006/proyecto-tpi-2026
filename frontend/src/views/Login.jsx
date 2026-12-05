@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { mensajeError } from '../i18n/errores'
 
 const IDP_AUTH = import.meta.env.VITE_IDP_AUTHORIZE_URL || ''
 const IDP_CLIENT = import.meta.env.VITE_IDP_CLIENT_ID || 'carne-pwa'
 const IDP_REDIRECT = import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
 
-export default function Login({ onLogin, tema, onTema }) {
+export default function Login({ onLogin, tema, onTema, errorExterno }) {
   const [code, setCode] = useState('')
   const [verifier, setVerifier] = useState('')
   const [err, setErr] = useState('')
@@ -23,12 +24,12 @@ export default function Login({ onLogin, tema, onTema }) {
     try {
       await onLogin(code.trim(), verifier.trim() || 'dev-verifier')
     } catch (e2) {
-      setErr(e2.message || 'No se pudo iniciar sesión')
+      setErr(mensajeError(e2) || 'No se pudo iniciar sesión')
     } finally { setBusy(false) }
   }
 
   return (
-    <div className="login-wrap">
+    <main className="login-wrap">
       {onTema && (
         <button
           type="button"
@@ -70,7 +71,7 @@ export default function Login({ onLogin, tema, onTema }) {
           </form>
         )}
 
-        {err && <div className="alert alert-danger small mt-3 mb-0 py-2" role="alert">{err}</div>}
+        {(err || errorExterno) && <div className="alert alert-danger small mt-3 mb-0 py-2" role="alert">{err || errorExterno}</div>}
 
         {esPruebas && !IDP_AUTH && (
           <div className="login-test">
@@ -85,6 +86,6 @@ export default function Login({ onLogin, tema, onTema }) {
       <footer className="login-footer">
         {entorno?.node_id ? `Atendido por ${entorno.node_id}` : 'TPI115'}
       </footer>
-    </div>
+    </main>
   )
 }

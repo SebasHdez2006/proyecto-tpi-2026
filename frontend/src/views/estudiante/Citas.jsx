@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
+import { mensajeError } from '../../i18n/errores'
 import { fmtFecha, fmtHora } from '../../lib/formatos'
 
 export default function Citas() {
@@ -14,7 +15,7 @@ export default function Citas() {
   const cargar = useCallback(() => {
     api.franjas().then((d) => setFranjas(d.items)).catch((e) => {
       setFranjas([])
-      setMsg({ type: 'danger', text: e.message })
+      setMsg({ type: 'danger', text: mensajeError(e) })
     })
     api.misCitas().then((d) => setCitas(d.items)).catch(() => setCitas([]))
   }, [])
@@ -52,7 +53,7 @@ export default function Citas() {
         setMsg({ type: 'warning', text: 'Ya tienes una cita vigente. Cancélala antes de reservar otra.' })
         cargar()
       } else {
-        setMsg({ type: 'danger', text: e.message })
+        setMsg({ type: 'danger', text: mensajeError(e) })
       }
     } finally { setAccion('') }
   }
@@ -63,7 +64,7 @@ export default function Citas() {
       await api.cancelarCita(cid)
       setMsg({ type: 'success', text: 'Cita cancelada.' })
       cargar()
-    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
     finally { setAccion('') }
   }
 
@@ -85,7 +86,7 @@ export default function Citas() {
         )}
         <div className="citas-layout">
           <div>
-            <h3 className="h6">Mis citas</h3>
+            <h2 className="h6">Mis citas</h2>
             {citas === undefined ? <LoadingBlock label="Cargando citas" lines={2} /> : (
               citas.length ? (
                 citas.map((c) => {
@@ -113,7 +114,7 @@ export default function Citas() {
             )}
           </div>
           <div>
-            <h3 className="h6">Franjas disponibles</h3>
+            <h2 className="h6">Franjas disponibles</h2>
             {franjas === undefined ? <LoadingBlock label="Cargando franjas" lines={3} /> : (
               <>
                 {!!dias.length && (

@@ -3,6 +3,7 @@ import { api } from '../../api'
 import CartaHoja from '../../components/carta/CartaHoja.jsx'
 import { EmptyState, InlineNotice, LoadingBlock } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
+import { mensajeError } from '../../i18n/errores'
 
 export default function Carta({ sesion }) {
   const [carta, setCarta] = useState(undefined)
@@ -11,7 +12,7 @@ export default function Carta({ sesion }) {
   useEffect(() => {
     if (!sesion.titular_id) { setCarta(null); return }
     api.cartaDeTitular(sesion.titular_id).then(setCarta).catch((e) => {
-      if (e.status === 404) setCarta(null); else setErr(e.message)
+      if (e.status === 404) setCarta(null); else setErr(mensajeError(e))
     })
     api.miExpediente().then(setExp).catch(() => {})
   }, [sesion.titular_id])
