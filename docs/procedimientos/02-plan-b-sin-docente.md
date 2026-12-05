@@ -119,28 +119,29 @@ de pruebas) ni el dominio/cert del ecosistema.
 ### Pasos
 
 ```sh
-# 1. Levantar el perfil idp (Keycloak) — OJO: mapea 8080:8080
-#    que choca con HTTP_PORT=8080. Cambiar temporalmente o usar otro perfil.
+# 1. Levantar el perfil idp (Keycloak) — ya mapea 8081:8080 (sin conflicto)
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.intranet.yml --profile idp up -d
 
-# 2. Keycloak admin: http://localhost:8080  (***REMOVED*** por defecto)
-#    Crear realm 'tpi115', client 'carne-pwa' (public o confidential+PKCE),
-#    usuarios de prueba.
+# 2. Keycloak admin: http://10.77.2.100:8081/admin  (***REMOVED*** por defecto)
+#    Aprovisionar realm 'tpi115' + cliente 'carne-pwa' + usuarios:
+python scripts/keycloak_setup.py
 
 # 3. Apuntar el backend al Keycloak local en deploy/env/.env:
 IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
-AUTH_ISSUER=http://keycloak:8080/realms/tpi115
+AUTH_ISSUER=http://10.77.2.100:8081/realms/tpi115   # = KC_HOSTNAME (iss real)
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
 AUTH_CLIENT_ID=carne-pwa
-AUTH_CLIENT_SECRET=<secret del client>
-AUTH_REDIRECT_URI=https://10.77.2.100:9443/
+AUTH_CLIENT_SECRET=***REMOVED***
+AUTH_AUDIENCE=account
 
-# 4. Frontend: VITE_IDP_AUTHORIZE_URL + VITE_IDP_CLIENT_ID + VITE_IDP_REDIRECT_URI
-#    (build args en nginx Dockerfile — ver procedimiento 01 §4.2/§6)
+# 4. Frontend (build args en deploy/.env → Dockerfile nginx):
+VITE_IDP_AUTHORIZE_URL=http://10.77.2.100:8081/realms/tpi115/protocol/openid-connect/auth
+VITE_IDP_CLIENT_ID=carne-pwa
+VITE_IDP_REDIRECT_URI=            # vacío = location.origin (IP/nip.io/duckdns)
 
 # 5. Insertar los sub de los usuarios Keycloak en cuentas (ver 01 §4.3)
 
-# 6. Rebuild + verificar login real
+# 6. Rebuild + verificar: python scripts/test_oidc_e2e.py
 ```
 
 > **Complejidad**: requiere los mismos cambios de código del procedimiento

@@ -85,7 +85,7 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 | `DATABASE_URL` | `postgresql+psycopg://app_user:***@postgres:5432/tpi115` | Conexión app→BD |
 | `REDIS_URL` | `redis://redis:6379/0` | Sesiones + rate limit |
 | `INTEGRACION_MODO` | `STUB` | `REAL` para llamar APIs verdaderas |
-| `IDENTIDAD_API_URL` / `AUTH_*` | vacío/dev | IdP OIDC (pendiente Keycloak) |
+| `IDENTIDAD_API_URL` / `AUTH_*` | Keycloak local (`:8081`, realm `tpi115`) | IdP OIDC real — campus pendiente docente |
 | `COLECTURIA/BIBLIOTECA/CATALOGOS_API_*` | vacío | URLs/tokens de sistemas reales |
 | `CORS_ALLOWED_ORIGINS` | `https://localhost` | Orígenes permitidos |
 | `FOTO_MAX_MB`, `RATE_*`, `CARNE_*`, `ARANCEL_*` | defaults | Reglas de negocio |
@@ -178,6 +178,6 @@ Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
 - [ ] `curl -k https://localhost:9443/api/v1/info` → rota `app1/app2/app3`
 - [ ] `curl -k https://localhost:9443/api/v1/health` → `{"status":"ok"}`
 - [ ] `curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/` → `:9443`
-- [ ] Login STUB funciona (`estudiante_test` → expediente ST24001)
+- [ ] Login OIDC funciona (`oidc.estudiante`/`***REMOVED***` → expediente OIDCEST01); STUB solo si `IDENTIDAD_API_URL` vacío
 - [ ] PWA instala y `sw.js`/`manifest` responden 200
-- [ ] Desde otro equipo VPN: `https://10.77.2.100:9443` accesible
+- [ ] Desde otro equipo VPN: `https://10.77.2.100:9443` (o nip.io/duckdns) accesible

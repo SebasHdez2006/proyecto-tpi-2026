@@ -1,36 +1,38 @@
 # Manual de usuario
 
 > Guía de uso de la aplicación para cada rol.
-> URL de acceso: `https://10.77.2.100:9443` (VPN del grupo) — aceptar la
-> advertencia del certificado autofirmado una vez por dispositivo.
+> URLs de acceso (VPN del grupo `HUB_GRUPO2` conectada):
+> `https://registro-g2.duckdns.org:9443` (recomendada),
+> `https://10.77.2.100.nip.io:9443` o `https://10.77.2.100:9443`.
+> El certificado es mkcert: en equipos con la CA instalada
+> (`deploy/certs/mkcert-rootCA.pem`) no hay advertencia; en los demás se
+> acepta una vez por dispositivo.
 
 ## 1. Acceso y login
 
-1. Abrir `https://10.77.2.100:9443` con la **VPN conectada** (hub
-   `HUB_GRUPO2`).
-2. En la pantalla de login, ingresar el **identificador** de la cuenta y
-   tocar **"Continuar"** (modo STUB actual: el identificador hace las veces
-   de código OIDC).
-3. Arriba a la derecha hay un botón **"Claro/Oscuro"** para cambiar el tema
+1. Abrir la URL con la **VPN conectada** (hub `HUB_GRUPO2`).
+2. Tocar **"Iniciar sesión con tu cuenta institucional"** → te lleva al
+   **Keycloak local** (`10.77.2.100:8081`), donde ingresas usuario y
+   contraseña del realm `tpi115`.
+3. Al validar, Keycloak te regresa a la app ya autenticado.
+4. Arriba a la derecha hay un botón **"Claro/Oscuro"** para cambiar el tema
    visual; la preferencia queda guardada en el dispositivo.
-4. La sesión dura **8 horas**; se renueva sola mientras la app esté abierta.
+5. La sesión dura **8 horas**; se renueva sola mientras la app esté abierta.
    Para salir: botón **"Salir"** en la barra superior.
 
 ![Pantalla de login](img/01-login.png)
 
-### Cuentas de prueba disponibles
+### Cuentas de prueba del IdP local
 
-| Identificador | Rol | Ve |
+| Usuario Keycloak | Clave | Rol en la app |
 |---|---|---|
-| `estudiante_test` | ESTUDIANTE | Su expediente, foto, citas, carné, carta |
-| `docente_test` | DOCENTE | Lo mismo (titular docente) |
-| `empleado_test` | EMPLEADO | Lo mismo (titular empleado) |
-| `encargado_test` | ENCARGADO | Todo + gestión de trámites |
-| `admin_test` | ADMINISTRADOR | Todo + Entorno y Bitácora |
-| `ST24001`…`EG24xxx` | según cuenta | Cualquier titular del seed (~1500) |
+| `oidc.estudiante` | `***REMOVED***` | ESTUDIANTE (titular `OIDCEST01`) |
+| `oidc.encargado` | `***REMOVED***` | ENCARGADO (gestión de trámites) |
+| `oidc.admin` | `***REMOVED***` | ADMINISTRADOR (+ Entorno y Bitácora) |
 
-> Cuando el IdP institucional esté activo, el login pedirá usuario+clave del
-> campus en vez del identificador.
+> Cuando el IdP institucional del campus esté activo, estas cuentas se
+> reemplazan por las del realm `campus` sin cambiar la app (misma
+> configuración OIDC).
 
 ## 2. Navegación
 

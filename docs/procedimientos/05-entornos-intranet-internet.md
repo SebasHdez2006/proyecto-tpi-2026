@@ -35,9 +35,14 @@ red del campus. Identidad prevista: Keycloak propio del ecosistema
 APP_ENV_MODE=INTRANET
 APP_ENTORNO=DESARROLLO          # o PRUEBAS para la defensa
 INTEGRACION_MODO=STUB
-IDENTIDAD_API_URL=              # vacío → STUB de login
-AUTH_JWKS_URL=                  # vacío → JWT HS256 dev
+IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
+AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
+AUTH_ISSUER=http://10.77.2.100:8081/realms/tpi115   # = KC_HOSTNAME del IdP local
 ```
+
+> El IdP es el **Keycloak local** (perfil `idp`, `:8081`); el campus
+> `idp.campus.dpdns.org` queda como destino final cuando el docente entregue
+> el `client_id`/`secret` (proc. `01`).
 
 ### Qué implica INTRANET en el código
 
@@ -134,12 +139,13 @@ Para pruebas **sin** el IdP del campus ni internet, el override
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
 ```
 
-- Levanta Keycloak 26 (`quay.io/keycloak/keycloak`) en `keycloak:8080`.
-- Admin: `http://localhost:8080` (***REMOVED*** por defecto, ajustable
-  con `KC_ADMIN`/`KC_ADMIN_PASSWORD`).
-- ⚠️ **Conflicto de puerto**: mapea `8080:8080` → choca con `HTTP_PORT=8080`
-  de nginx. Para usarlo hay que cambiar `HTTP_PORT` a otro (ej. 8081) o el
-  mapeo del keycloak.
+- Levanta Keycloak 26 (`quay.io/keycloak/keycloak`) en `keycloak:8080`
+  (interno) → publicado en **`http://10.77.2.100:8081`** del host.
+- `KC_HOSTNAME=http://10.77.2.100:8081` → el `iss` de los tokens usa esa
+  dirección (estable para validar `AUTH_ISSUER`).
+- Admin: `http://10.77.2.100:8081/admin` (***REMOVED*** por defecto,
+  ajustable con `KC_ADMIN`/`KC_ADMIN_PASSWORD`).
+- Puerto **8081** elegido porque `HTTP_PORT=8080` es de nginx (resuelto).
 - Sirve para probar el flujo OIDC **real** (no STUB) en local antes de
   tener el del campus — ver proc. 02 Opción 3.
 

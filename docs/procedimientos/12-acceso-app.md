@@ -144,19 +144,23 @@ son "la app" pero comparten el acceso:
 | Servicio | URL | Para qué |
 |---|---|---|
 | DNS admin Technitium | `https://dns.campus.dpdns.org:5380` | Zona DNS interna (pendiente: registro A del dominio definitivo) |
-| IdP Keycloak campus | `https://idp.campus.dpdns.org:8443` | OIDC real — realm `campus` (pendiente integración, proc. 01) |
+| IdP Keycloak campus | `https://idp.campus.dpdns.org:8443` | OIDC institucional — realm `campus` (pendiente docente, proc. 01) |
 | App referencia docente | `https://registro.campus.dpdns.org:8443` | App de referencia del ecosistema |
 
-Y en local, el perfil `idp` del compose levanta un **Keycloak de pruebas**:
+Y en local, el perfil `idp` del compose levanta un **Keycloak de pruebas
+YA EN USO** (es el IdP real del login actual):
 
 ```sh
 cd deploy
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
-# → http://localhost:8080  (***REMOVED*** por defecto)
+# → http://10.77.2.100:8081  (***REMOVED***; realm tpi115, cliente carne-pwa)
 ```
 
-> ⚠️ Conflicto: mapea `8080:8080` y `HTTP_PORT` de nginx también es 8080 —
-> para usarlo hay que cambiar `HTTP_PORT` a otro (ej. 8081) en `deploy/.env`.
+> El Keycloak local mapea **`8081:8080`** (8080 lo ocupa nginx `HTTP_PORT`) y
+> `KC_HOSTNAME=http://10.77.2.100:8081` para que el `iss` sea estable.
+> Usuarios de prueba: `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
+> (claves en `scripts/keycloak_setup.py`). Verificación:
+> `python scripts/test_oidc_e2e.py`.
 
 ## 5. Acceso INTERNET (futuro — no desplegado aún)
 

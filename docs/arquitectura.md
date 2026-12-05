@@ -19,7 +19,7 @@ flowchart TB
         RD[(Redis 7<br/>sesiones + rate limit + AOF)]
         PG[(PostgreSQL 16<br/>11 tablas + volumen)]
     end
-    IDP[IdP OIDC<br/>Keycloak campus — pendiente]
+    IDP[IdP OIDC<br/>Keycloak local :8081 ✓<br/>campus — pendiente docente]
     EXT[APIs otros equipos<br/>Colecturía · Biblioteca · Catálogos]
 
     U -->|HTTPS| NG
@@ -110,13 +110,14 @@ sequenceDiagram
     N->>A: requests siguientes con cookie
 ```
 
-- **Hoy en STUB**: si `IDENTIDAD_API_URL` está vacío y
-  `APP_ENTORNO≠PRODUCCION`, el "código" ES el identificador
+- **Hoy (OIDC real local)**: `IDENTIDAD_API_URL` apunta al Keycloak del
+  perfil `idp` (`http://keycloak:8080/realms/tpi115/...`); el frontend hace
+  authorize+PKCE y el backend canjea el `code` en `/token` con
+  `client_secret` + `redirect_uri`.
+- **Fallback STUB** (solo si `IDENTIDAD_API_URL` está vacío y
+  `APP_ENTORNO≠PRODUCCION`): el "código" ES el identificador
   (`estudiante_test`, `ST24001`…) y el backend firma un JWT HS256 de
-  desarrollo — todo el flujo posterior (sesión Redis, cookies, RBAC) es el
-  real.
-- **Con IdP real**: el canje va a `{IDENTIDAD_API_URL}/token`; el JWT se
-  valida por JWKS (`AUTH_JWKS_URL`, RS256) y se exige `issuer`/`audience`.
+  desarrollo — con IdP configurado ese camino queda inalcanzable.
 - **Renovación**: `POST /sesion/renovar` rota el `jti` en Redis (el access
   token viejo queda revocado); `POST /sesion/cierre` borra la sesión y
   revoca el jti → efecto inmediato en cualquier nodo.
