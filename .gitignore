@@ -34,7 +34,7 @@ secrets/
 
 # Artefactos de herramientas de prueba
 .playwright-mcp/
-tests/manual/.foto_smoke.jpg
+tests/e2e/.foto_smoke.jpg
 
 # Excepción: la CA pública de mkcert SÍ se versiona (los compañeros la instalan)
 !deploy/certs/mkcert-rootCA.pem

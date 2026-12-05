@@ -31,9 +31,9 @@ git pull origin main       # traer lo último
 | Validación de payloads | modelos Pydantic en el router (`class XIn(BaseModel)`) |
 | Mensaje/código de error | `backend/app/core/errors.py` (`CATALOGO`) |
 | Variable de configuración | `backend/app/core/config.py` + `deploy/env/.env` |
-| Esquema de BD (tabla, columna, CHECK) | `database/schema_v2.sql` (idempotente) |
-| Datos de prueba | `database/seed_data_v2.py` |
-| Escenario STUB (solvencia/multa) | `database/stubs_map.json` (vía seed) |
+| Esquema de BD (tabla, columna, CHECK) | `database/schema/schema_v2.sql` (idempotente) |
+| Datos de prueba | `database/seed/seed_data_v2.py` |
+| Escenario STUB (solvencia/multa) | `database/stubs/stubs_map.json` (vía seed) |
 | Balanceo/TLS/puertos | `deploy/nginx/nginx.conf`, `deploy/.env` |
 | Timeout/reintentos de APIs externas | `deploy/env/.env` (`INTEGRACION_*`) |
 | Aranceles/vigencia de carné | `deploy/env/.env` (`ARANCEL_*`, `CARNE_VIGENCIA_DIAS`) |
@@ -125,12 +125,12 @@ docker compose exec app1 python -c "import app.main"
 
 ### 4.1 Cambio de esquema (tabla/columna/CHECK/índice)
 
-Editar `database/schema_v2.sql` — es **idempotente** (`IF NOT EXISTS`,
+Editar `database/schema/schema_v2.sql` — es **idempotente** (`IF NOT EXISTS`,
 `CREATE OR REPLACE`), así que se puede re-ejecutar:
 
 ```sh
 # Aplicar como usuario MIGRADOR (tpi115), no app_user
-psql "postgresql://tpi115:***@localhost:55432/tpi115" -f database/schema_v2.sql
+psql "postgresql://tpi115:***@localhost:55432/tpi115" -f database/schema/schema_v2.sql
 # (55432 es el puerto dev del override; en el stack VPN es interno :5432)
 ```
 
@@ -141,10 +141,10 @@ psql "postgresql://tpi115:***@localhost:55432/tpi115" -f database/schema_v2.sql
 
 ### 4.2 Cambiar datos de prueba
 
-Editar `database/seed_data_v2.py` y re-ejecutar:
+Editar `database/seed/seed_data_v2.py` y re-ejecutar:
 
 ```sh
-APP_ENTORNO=PRUEBAS python database/seed_data_v2.py
+APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 ```
 
 > ⚠️ **Destructivo**: el seed hace TRUNCATE de las tablas de datos — borra
@@ -154,7 +154,7 @@ APP_ENTORNO=PRUEBAS python database/seed_data_v2.py
 
 ### 4.3 Escenarios STUB (solvencias/multas)
 
-`database/stubs_map.json` lo genera el seed. Para cambiar escenarios:
+`database/stubs/stubs_map.json` lo genera el seed. Para cambiar escenarios:
 editar el seed y re-ejecutar, **o** editar el JSON a mano (se recarga por
 mtime sin restart). Escenarios válidos: `solvente`, `deuda_matricula`,
 `deuda_mensualidad`, `multa_pendiente`, `timeout`.

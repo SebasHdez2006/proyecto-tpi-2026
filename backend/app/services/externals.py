@@ -14,7 +14,7 @@ from app.core.errors import raise_err
 
 _STUBS_PATH = Path(os.environ.get(
     "STUBS_MAP_PATH",
-    Path(__file__).resolve().parents[3] / "database" / "stubs_map.json"))
+    Path(__file__).resolve().parents[3] / "database" / "stubs" / "stubs_map.json"))
 _STUBS: dict | None = None
 _STUBS_MTIME: float = 0.0
 

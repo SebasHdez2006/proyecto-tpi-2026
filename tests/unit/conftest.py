@@ -1,6 +1,6 @@
 """conftest.py — fixtures de las suites unitarias de capa de datos (ST-11 a ST-17).
 
-Estas suites ejercitan el DDL de database/schema.sql directamente: restricciones
+Estas suites ejercitan el DDL de database/schema/schema_v2.sql directamente: restricciones
 CHECK, triggers, llaves únicas, llaves foráneas y el mínimo privilegio de
 `app_user`. NO prueban la API (eso corresponde a las suites ST-01.. de 3.6).
 
@@ -32,7 +32,7 @@ def db_url():
     url = _url()
     if not url:
         pytest.skip("TEST_DATABASE_URL no definida: las suites de capa de datos "
-                    "requieren una base migrada (schema.sql) y sembrada (seed_data.py).")
+                    "requieren una base migrada (schema/schema_v2.sql) y sembrada (seed/seed_data_v2.py).")
     try:
         with psycopg.connect(url, connect_timeout=3) as c:
             c.execute("SELECT 1")

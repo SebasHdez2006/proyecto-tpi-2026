@@ -8,7 +8,7 @@
 
 1. Conecta la **VPN** (`HUB_GRUPO2`) — ver `procedimientos/12-acceso-app.md`.
 2. Abre `https://10.77.2.100:9443` y acepta el certificado una vez.
-3. Ten a la mano las **cuentas de prueba** (`manual-usuario.md` §1):
+3. Ten a la mano las **cuentas de prueba** (`manuales/usuario.md` §1):
    `estudiante_test`, `encargado_test`, `admin_test`…
 4. Para probar en teléfono: misma URL en el navegador móvil (idealmente
    instalar la PWA — casos `PWA-*`).

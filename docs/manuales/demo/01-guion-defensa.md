@@ -1,0 +1,166 @@
+# Guion de la defensa (~15–20 min)
+
+> Demo en vivo del sistema desplegado en `https://10.77.2.100:9443`.
+> Las cuentas OIDC y sus claves están en [`README.md`](README.md) §Cuentas
+> (las claves reales en `secrets/credenciales.md` §4). Si el IdP falla, ver
+> [`03-plan-b.md`](03-plan-b.md).
+
+## 0. Antes de empezar (5 min)
+
+```sh
+ipconfig | findstr "10.77"                                   # VPN conectada
+cd deploy && docker compose -f docker-compose.yml ps          # 6 contenedores
+docker compose ps | findstr keycloak                          # IdP arriba
+curl -k https://10.77.2.100:9443/api/v1/health                # {"status":"ok"}
+curl -k https://10.77.2.100:9443/api/v1/info                  # node_id app1/2/3
+```
+
+Ten a la mano:
+- Navegador con la app abierta y **sesión OIDC iniciada** (`oidc.admin` para
+  lo completo; `oidc.estudiante` para lo del titular).
+- Terminal lista para los `curl` de balanceo.
+- Celular de un compañero con la VPN (acceso real desde otro equipo).
+- [`../riesgos.md`](../riesgos.md) por si algo cae en vivo.
+
+## Acto 1 — Login OIDC real (2 min)
+
+1. Cerrar sesión → mostrar el botón **"Iniciar sesión con tu cuenta
+   institucional"**.
+2. Login con `oidc.estudiante` → el navegador salta al **Keycloak local**
+   (`10.77.2.100:8081`) → vuelve autenticado.
+3. Frase: *"Login OIDC real con PKCE + canje BFF en el backend — el
+   client_secret nunca toca el navegador. La sesión vive en Redis, no en
+   el IdP: cerrar sesión revoca en Redis y en el IdP."*
+
+> Si el tiempo apremia, este acto se puede comprimir a "mira, salta a
+> Keycloak y vuelve" — el detalle está en `tecnico/seguridad.md`.
+
+## Acto 2 — La arquitectura (2 min)
+
+Mostrar `docs/tecnico/arquitectura.md` o el diagrama:
+- **3 nodos FastAPI** stateless detrás de **nginx** (TLS + balanceo least_conn).
+- **PostgreSQL** centralizado + **Redis** para sesiones (sin sticky sessions).
+- **Keycloak** como IdP OIDC + **un solo código, dos despliegues**
+  (internet/intranet solo por `.env` y overrides de compose).
+
+> *"Los nodos no guardan sesión en memoria — nginx puede mandar cada
+> request a cualquier nodo sin perder la sesión."*
+
+## Acto 3 — Balanceo y resiliencia (3 min)
+
+```sh
+# Repetir varias veces — node_id rota app1/app2/app3
+for i in 1 2 3 4 5 6; do curl -k https://10.77.2.100:9443/api/v1/info; echo; done
+```
+
+Luego (impacto alto, opcional):
+```sh
+cd deploy
+docker compose stop app2
+curl -k https://10.77.2.100:9443/api/v1/info   # sigue app1/app3
+docker compose start app2
+```
+
+> *"Nginx detecta el nodo caído y redistribuye — el usuario no nota nada."*
+
+## Acto 4 — Sesión centralizada (2 min)
+
+Con el usuario logueado:
+```sh
+docker compose -f deploy/docker-compose.yml exec redis redis-cli keys "sesion:*"
+docker compose -f deploy/docker-compose.yml exec redis redis-cli get "sesion:<sid>"
+```
+
+Hacer requests que caigan en **nodos distintos** → la sesión sigue válida.
+
+> *"La cookie `carne_sesion` solo lleva el sid; sub/rol/jti están en Redis
+> compartido — cualquier nodo atiende cualquier sesión, y revocar es
+> inmediato."*
+
+## Acto 5 — Flujo funcional completo (5 min)
+
+Recorrer el ciclo del carné (detalle por rol en
+[`02-secuencias-por-rol.md`](02-secuencias-por-rol.md)):
+
+1. **Estudiante** (`oidc.estudiante` → `OIDCEST01`): Inicio con alertas de
+   solvencia, Mi expediente, Mi foto, Citas (franjas con cupo), Mi carné.
+2. **Encargado** (`oidc.encargado` → EN24001-like): Titulares (buscar +
+   elegibilidad), Gestionar foto (confirmar `ST24079`), Generar carné
+   (`ST24080` — emisión feliz), Emitir carta (`EG24070` — cum 7.0 límite).
+3. **Admin** (`oidc.admin`): Entorno (modo STUB/REAL, salud de
+   integraciones) + Bitácora (filtros + exportar CSV — mostrar que la demo
+   misma ya generó eventos).
+
+> Frase: *"Un solo código para todos los trámites — el rol decide qué
+> vistas ve cada cuenta; el `titular_id` siempre sale de la sesión, nunca
+> del body (RN-25)."*
+
+## Acto 6 — PWA y offline (2 min)
+
+- Instalable (manifest + Service Worker Workbox).
+- Modo avión → la app abre y muestra datos cacheados (lecturas NetworkFirst
+  5 min; escrituras requieren conexión).
+
+## Acto 7 — Integraciones y seguridad (3 min)
+
+- **STUB vs REAL**: `INTEGRACION_MODO=STUB` responde Colecturía/Biblioteca
+  desde `database/stubs/stubs_map.json` — mostrar `ST24075` (deuda),
+  `ST24077` (multa), `ST24078` (timeout) en el expediente/elegibilidad.
+  Cambiar el JSON cambia el comportamiento **sin rebuild**.
+- **APIs para otros equipos**: `GET /estudiantes/{id}/cuota-mensual` con
+  `Bearer svc_...` — demuestra consumo de API por otro equipo (requisito).
+  Las credenciales están en `database/secrets/service_credentials.local.txt`.
+- **Seguridad**: rate limit, cookies HttpOnly/SameSite=Strict, bitácora
+  append-only, QR del carné firmado HMAC, `titular_id` nunca del body.
+
+```sh
+# Verificación pública del carné (sin auth) — si hay uno emitido:
+curl -k https://10.77.2.100:9443/api/v1/carnes/<CODIGO>/verificacion
+```
+
+## Acto 8 — Despliegue real en la VPN (2 min)
+
+- Corre en `https://10.77.2.100:9443` dentro de la VPN del aula — no es localhost.
+- Que **otro equipo** (celular del compañero) entre con su usuario VPN.
+- Mencionar el ecosistema `campus.dpdns.org` (Keycloak institucional +
+  DNS Technitium + cert) ya solicitado al docente — el código soporta
+  ambos IdPs cambiando solo `.env` (proc. 01).
+
+## Respuestas a preguntas probables
+
+| Pregunta | Respuesta |
+|---|---|
+| "¿Por qué 3 nodos?" | Requisito de balanceo; stateless → Redis comparte sesiones. |
+| "¿Por qué Redis y no sticky sessions?" | Sticky amarra al usuario a un nodo; si cae, se cae su sesión. Redis central = cualquier nodo atiende. |
+| "¿Por qué no JWT stateless?" | Validamos el JWT del IdP, pero además la sesión viva está en Redis → revocación inmediata al cerrar sesión. |
+| "¿Cómo es un solo código para internet e intranet?" | Mismo compose+código; solo cambian `APP_ENV_MODE`/`APP_ENTORNO`/`INTEGRACION_MODO` y las URLs en `.env` (proc. 05). |
+| "¿Qué pasa si se cae la BD o Redis?" | `/health` lo reporta (degraded); Postgres tiene volumen persistente; Redis solo guarda sesiones (se re-loguea). |
+| "¿Cómo evitan sobreventa de cupos?" | `UPDATE … WHERE cupos_ocupados < cupo_max` atómico — el último cupo lo gana uno solo (probado con k6 PNF-01). |
+| "¿Cómo se autentican los otros sistemas?" | `Bearer svc_...` contra `clientes_servicio` con hash Argon2id; el secreto nunca está en la BD en claro. |
+| "¿Y si el IdP institucional no existe?" | Hoy usamos un Keycloak propio en Docker (mismo flujo OIDC real). Cuando el docente entregue el del campus, solo cambian las URLs en `.env`. |
+| "¿Por qué autofirmado/mkcert?" | Es la PoC en VPN; el cert real viene del ecosistema campus (ya solicitado). mkcert da confianza local sin advertencia. |
+| "¿Escalaron a producción?" | No — es PoC académica. Los puntos de producción (cert válido, IdP institucional, backups, migraciones) están documentados en `manuales/riesgos.md` y `manuales/despliegue.md`. |
+| "¿Qué pasa si se cae la VPN o el PC?" | La app solo vive en la VPN del aula; el PC del coordinador es el servidor. Mitigaciones documentadas en `manuales/riesgos.md` (IP fija, suspensión off, dumps). |
+
+## Plan B exprés (si algo falla en vivo)
+
+| Si falla… | Plan B |
+|---|---|
+| Keycloak / login OIDC | Modo STUB: `IDENTIDAD_API_URL=` vacío + `docker compose restart app1 app2 app3` → login con `ST24001`/`encargado_test` (ver `03-plan-b.md` §2) |
+| La VPN se cae | Mostrar `https://localhost:9443` local (misma imagen) + capturas de respaldo |
+| Un nodo cae "a propósito" y no vuelve | `docker compose start app2` o seguir con 2 nodos |
+| El navegador no abre la URL | `curl -k` en terminal + capturas previas |
+| Se acaban los datos de prueba | Cualquier `ST24xxx`/`EG24xxx`/`EM24xxx` del seed; más con `seed_data_v2.py` |
+| El celular del compañero no tiene VPN | Mostrar acceso desde tu navegador + explicar topología |
+| Postgres/Redis caído | `docker compose restart <svc>`; sesiones se re-loguean |
+| Todo el stack caído | `docker compose up -d` + `docker compose ps` — ver `riesgos.md` §1 |
+
+## Checklist final post-defensa
+
+- [ ] Guion repasado, comandos probados 10 min antes
+- [ ] VPN estable, IP del servidor verificada (`ipconfig`)
+- [ ] Stack healthy **incluido keycloak** (perfil idp)
+- [ ] Login OIDC probado con los 3 usuarios
+- [ ] Sesión de `oidc.admin` iniciada en el navegador
+- [ ] Capturas de respaldo por si falla lo visual
+- [ ] `riesgos.md` y `03-plan-b.md` a la mano

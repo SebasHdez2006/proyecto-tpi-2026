@@ -125,7 +125,7 @@ docker compose exec postgres psql -U tpi115 -d tpi115 -c "SELECT count(*) FROM t
 ```sh
 # 1. Sembrar esquema + datos de prueba
 cd ..
-APP_ENTORNO=PRUEBAS python database/seed_data_v2.py
+APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 # 2. Reiniciar apps para que recarguen stubs_map
 cd deploy && docker compose restart app1 app2 app3
 ```

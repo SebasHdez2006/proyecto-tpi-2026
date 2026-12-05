@@ -6,7 +6,7 @@ pruebas de la Etapa 2. NO ejecuta flujos de negocio ni valida errores de
 interfaz (eso corresponde a las suites ST/DS de 3.6).
 
 Requisitos (100 % locales, sin servicios externos):
-    pip install -r database/requirements-seed.txt
+    pip install -r database/seed/requirements-seed.txt
 
 Uso (usuario de MIGRACIONES, nunca app_user — el seed hace TRUNCATE):
     APP_ENTORNO=PRUEBAS SEED_DATABASE_URL=postgresql://migrador:***@host:5432/db \\
@@ -30,8 +30,8 @@ Seguridad de los datos sembrados:
 
 Datos deterministas (valores FIJOS, no aleatorios) para las pruebas:
   Los registros listados en la tabla "Registros frontera" del documento de la
-  sección 3.3 (docs/etapas/etapa2-3.3-dominio-datos.md) y el mapa de stubs en
-  `database/stubs_map.json` (generado por este script).
+  sección 3.3 (docs/curso/etapas/etapa2-3.3-dominio-datos.md) y el mapa de stubs en
+  `database/stubs/stubs_map.json` (generado por este script).
 """
 
 import hashlib
@@ -77,7 +77,7 @@ CARRERAS = ["ISC", "IM", "ARQ", "IND", "AL", "PSI", "IMI", "IG"]
 
 # Escenarios fijos de los stubs externos (INT-01 solvencias, INT-02 multas) por
 # identificador de titular. Todo titular no listado responde "solvente"/"sin_multa".
-# Contrato completo en database/stubs_map.json.
+# Contrato completo en database/stubs/stubs_map.json.
 STUBS = {
     "ST24075": {"colecturia": "deuda_matricula",    "biblioteca": "sin_multa"},
     "ST24076": {"colecturia": "deuda_mensualidad", "biblioteca": "sin_multa"},

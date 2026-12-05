@@ -11,7 +11,7 @@
 //      de carné, salud) + escrituras POST /citas sobre franjas con cupo.
 //
 // Autenticación: los tokens de acceso los emite el IdP de pruebas para las
-// cuentas estudiante_load_01..40 (sembradas por seed_data.py). Colocar en
+// cuentas estudiante_load_01..40 (sembradas por seed/seed_data_v2.py). Colocar en
 // tests/load/tokens.json un objeto {"<sub>": "<access_token>", ...} — un token
 // por cuenta de carga. Alternativa: AUTH_TOKEN único (modo degradado: solo 1
 // escritura puede confirmarse por titular por RN-15).

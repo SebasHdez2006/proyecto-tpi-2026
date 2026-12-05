@@ -14,7 +14,7 @@
 | **Internet (futuro)** | `https://<dominio>/` | Producción pública | Aún no existe (proc. 05) |
 
 > En todos los entornos actuales el login es **STUB** (identificador =
-> credencial). Las cuentas de prueba están en `manual-usuario.md` §1.
+> credencial). Las cuentas de prueba están en `manuales/usuario.md` §1.
 
 ## 2. Cuentas por rol
 
@@ -27,7 +27,7 @@
 | `ST24001`…`EG24xxx` | titulares seed | Casos con datos variados (inactivos, sin foto, con deuda) |
 
 > Para casos de borde busca en el seed titulares **INACTIVOS**, **sin
-> foto**, **sin solvencia** (`database/seed_data_v2.py` / `stubs_map.json`)
+> foto**, **sin solvencia** (`database/seed/seed_data_v2.py` / `stubs_map.json`)
 > — cubren estados que las cuentas "felices" no muestran.
 
 ## 3. Plan de ejecución por fases
@@ -61,10 +61,10 @@ tiene ID (`EST-01`, `STA-03`, `ADM-02`…) para trazabilidad en el reporte.
 
 ### Fase D — Regresión y carga (ventana de pruebas)
 
-- `bash tests/manual/smoke_e2e.sh` contra `:8001`
+- `bash tests/e2e/smoke_e2e.sh` contra `:8001`
 - `k6 run tests/load/nodes.js` — balanceo round-robin
 - `pnf01_concurrencia.js` — cupo atómico (30 VUs, 0 sobreventas)
-- Prueba inter-grupos por VPN (proc. `pruebas.md` §5)
+- Prueba inter-grupos por VPN (proc. `tecnico/pruebas.md` §5)
 
 ## 4. Criterios de aceptación (Definition of Done)
 

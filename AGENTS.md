@@ -7,8 +7,12 @@
 - Backend: FastAPI en `backend/`, prefijo `/api/v1`, config por
   `app/core/config.py` (pydantic-settings, variables de entorno). OpenAPI en
   `/api/docs`.
-- Frontend: React+Vite PWA en `frontend/` (`vite-plugin-pwa`, cola offline
-  IndexedDB en `src/syncQueue.js`). `npm run build` genera `dist/` + `sw.js`.
+- Frontend: React+Vite PWA en `frontend/` (`vite-plugin-pwa`). `npm run build`
+  genera `dist/` + `sw.js`.
+- Estructura de datos: DDL en `database/schema/schema_v2.sql`, seed en
+  `database/seed/seed_data_v2.py`, escenarios STUB en
+  `database/stubs/stubs_map.json`, credenciales generadas en
+  `database/secrets/` (gitignored).
 - Despliegue: `deploy/docker-compose.yml` + overrides por entorno. Nginx sirve
   estáticos y balancea a app1/2/3 (least_conn). Certificados en `deploy/certs/`
   (autofirmado si faltan; mkcert recomendado).

@@ -6,14 +6,14 @@ Etapa 2 está cerrada.
 
 | Ruta | Qué era | Por qué es obsoleto |
 |---|---|---|
-| `backend/app/models/item.py` | Modelo SQLAlchemy `Item` (tabla `items`) | La Fase 0 usaba una tabla genérica; Etapa 2 usa las 11 tablas de `database/schema_v2.sql` (`app/models/domain.py`). |
+| `backend/app/models/item.py` | Modelo SQLAlchemy `Item` (tabla `items`) | La Fase 0 usaba una tabla genérica; Etapa 2 usa las 11 tablas de `database/schema/schema_v2.sql` (`app/models/domain.py`). |
 | `backend/app/core/security.py` | `require_service_key` con header `X-Service-Key` | Reemplazado por `app/core/deps.py`: servicios se autentican con `Authorization: Bearer` + hash Argon2id en `clientes_servicio`. |
 | `backend/app/api/v1/routers/session.py` | Router PoC `/session`, `/session/login`, `/session/logout` con contador en Redis | Reemplazado por `app/api/v1/routers/sesion.py` (INT-09: canje OIDC `{code, code_verifier}`, cookies HttpOnly, `sesion:{sid}`/`revocado:{jti}`). Ya no está incluido en `api/v1/router.py`. |
-| `backend/alembic/versions/0001_initial.py` | Migración que creaba la tabla `items` | La base canónica es `database/schema_v2.sql`. Pendiente: regenerar la migración baseline de las 11 tablas con `alembic revision --autogenerate` dentro del contenedor app. |
+| `backend/alembic/versions/0001_initial.py` | Migración que creaba la tabla `items` | La base canónica es `database/schema/schema_v2.sql`. Pendiente: regenerar la migración baseline de las 11 tablas con `alembic revision --autogenerate` dentro del contenedor app. |
 | `frontend/src/syncQueue.js` | Cola offline IndexedDB | El contrato §3.5.4 clasifica las operaciones como NetworkOnly: sin cola offline ni datos locales. |
 | `frontend/src/hooks.js` | `useOnline`, `useInstallPrompt` del demo PoC | La `App.jsx` actual no los importa. |
-| `database/schema.sql` | DDL v1 de la PoC | Sustituido por `database/schema_v2.sql` (sección 4.3 del documento de diseño). |
-| `database/seed_data.py` | Seed v1 de la PoC | Sustituido por `database/seed_data_v2.py` (volumetría realista, credenciales Argon2id sin secretos en claro). |
+| `database/schema.sql` | DDL v1 de la PoC | Sustituido por `database/schema/schema_v2.sql` (sección 4.3 del documento de diseño). |
+| `database/seed_data.py` | Seed v1 de la PoC | Sustituido por `database/seed/seed_data_v2.py` (volumetría realista, credenciales Argon2id sin secretos en claro). |
 
 ## Notas
 

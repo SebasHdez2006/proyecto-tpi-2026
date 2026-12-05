@@ -1,5 +1,5 @@
 """ST-17 — CONTRATO DE LA SEMILLA: verifica que los datos deterministas
-sembrados por database/seed_data.py existen con los valores frontera que
+sembrados por database/seed/seed_data_v2.py existen con los valores frontera que
 esperan las demás suites (Acuerdos de la Etapa 2, sección "Datos de prueba").
 
 Nivel: Unitaria (datos). Solo lectura; no requiere rollback pero usa la misma

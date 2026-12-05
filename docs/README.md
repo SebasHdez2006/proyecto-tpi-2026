@@ -1,27 +1,47 @@
 # Documentación del proyecto
 
-> Índice de toda la documentación técnica del Sistema Universitario de
-> Registro de Personas (Carné Institucional UES).
+> Índice de toda la documentación del Sistema Universitario de Registro de
+> Personas (Carné Institucional UES).
 > Convenciones y simbología: [`convenciones.md`](convenciones.md).
 
-## Documentos principales
+## Organización
+
+| Carpeta | Contenido |
+|---|---|
+| [`tecnico/`](tecnico/) | Documentación técnica de referencia del sistema construido |
+| [`manuales/`](manuales/) | Manuales de uso y operación (usuario, conexiones, despliegue, riesgos, demo) |
+| [`procedimientos/`](procedimientos/README.md) | Runbooks paso a paso por caso operativo |
+| [`pruebas/`](pruebas/README.md) | Manuales de pruebas por rol (devs, QA, testers) |
+| [`vpn/`](vpn/) | Entorno VPN SoftEther UES y ecosistema `campus.dpdns.org` |
+| [`curso/`](curso/) | Entregables del curso: `fase0/` (diseño de referencia) y `etapas/` (informes) |
+| [`img/`](img/) | Capturas de pantalla usadas por los manuales |
+| [`diagrams/`](diagrams/) | Diagramas (reservado) |
+
+## tecnico/ — referencia del sistema
 
 | Documento | Contenido |
 |---|---|
-| [`tecnologias.md`](tecnologias.md) | **El stack completo explicado**: qué es cada tecnología, cómo se comporta, para qué se usa y dónde vive en el código. Punto de partida recomendado. |
-| [`arquitectura.md`](arquitectura.md) | Arquitectura **tal como está construida**: flujo de una petición de punta a punta, sesiones, balanceo, PWA offline y topología de despliegue. |
-| [`base-de-datos.md`](base-de-datos.md) | Modelo de datos: las 11 tablas, relaciones, restricciones que implementan las RN y datos semilla. |
-| [`api.md`](api.md) | Referencia de la API REST `/api/v1`: endpoints, autenticación, roles y catálogo de errores. |
-| [`integraciones.md`](integraciones.md) | Sistemas externos: modos STUB/REAL, `stubs_map.json`, credenciales de servicio e identidad OIDC. |
-| [`seguridad.md`](seguridad.md) | Autenticación, autorización por roles, sesiones en Redis, cookies, rate limiting, cabeceras y secretos. |
-| [`pruebas.md`](pruebas.md) | Documentación de pruebas: suites unitarias de capa de datos, humo E2E, carga k6, UI (contraste/axe) y prueba entre grupos por VPN. |
-| [`pruebas/`](pruebas/) | **Manuales de pruebas por rol**: devs (cómo correr/escribir tests), QA (plan de ejecución y bugs) y testers (casos manuales paso a paso). |
-| [`manual-usuario.md`](manual-usuario.md) | Manual de usuario: login, expediente, foto, citas, carné y carta por rol. |
-| [`manual-despliegue.md`](manual-despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
-| [`diseno-ui.md`](diseno-ui.md) | Sistema de diseño implementado: tokens, temas, componentes, estructura de vistas, errores/offline y verificación. |
-| [`plan-rediseno-ui-ux.md`](plan-rediseno-ui-ux.md) | Plan de rediseño UI/UX por fases (documento de trabajo del que salió `diseno-ui.md`). |
+| [`tecnologias.md`](tecnico/tecnologias.md) | **El stack completo explicado**: qué es cada tecnología, cómo se comporta, para qué se usa y dónde vive en el código. Punto de partida recomendado. |
+| [`arquitectura.md`](tecnico/arquitectura.md) | Arquitectura **tal como está construida**: flujo de una petición de punta a punta, sesiones, balanceo, PWA offline y topología de despliegue. |
+| [`base-de-datos.md`](tecnico/base-de-datos.md) | Modelo de datos: las 11 tablas, relaciones, restricciones que implementan las RN y datos semilla. |
+| [`api.md`](tecnico/api.md) | Referencia de la API REST `/api/v1`: endpoints, autenticación, roles y catálogo de errores. |
+| [`integraciones.md`](tecnico/integraciones.md) | Sistemas externos: modos STUB/REAL, `stubs_map.json`, credenciales de servicio e identidad OIDC. |
+| [`seguridad.md`](tecnico/seguridad.md) | Autenticación, autorización por roles, sesiones en Redis, cookies, rate limiting, cabeceras y secretos. |
+| [`pruebas.md`](tecnico/pruebas.md) | Documentación de pruebas: suites unitarias de capa de datos, humo E2E, carga k6, UI (contraste/axe) y prueba entre grupos por VPN. |
+| [`diseno-ui.md`](tecnico/diseno-ui.md) | Sistema de diseño implementado: tokens, temas, componentes, estructura de vistas, errores/offline y verificación. |
+| [`plan-rediseno-ui-ux.md`](tecnico/plan-rediseno-ui-ux.md) | Plan de rediseño UI/UX por fases (documento de trabajo del que salió `diseno-ui.md`). |
 
-## Procedimientos (runbooks paso a paso)
+## manuales/ — uso y operación
+
+| Documento | Contenido |
+|---|---|
+| [`usuario.md`](manuales/usuario.md) | Manual de usuario: login, expediente, foto, citas, carné y carta por rol. |
+| [`conexiones.md`](manuales/conexiones.md) | Conexiones paso a paso: VPN SoftEther → app (PC y teléfono), localhost del servidor, APIs de servicio y el camino a internet. |
+| [`despliegue.md`](manuales/despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
+| [`riesgos.md`](manuales/riesgos.md) | Manual de riesgos: qué puede fallar (servidor apagado, VPN caída, dominio/DNS, IdP, TLS…) y cómo prevenirlo y mitigarlo. |
+| [`demo/`](manuales/demo/) | Secuencias de demostración: guion de defensa, recorridos por rol con cuentas OIDC y plan B. |
+
+## procedimientos/ — runbooks por caso
 
 > [`procedimientos/`](procedimientos/README.md) — manuales independientes por
 > caso: qué hacer cuando el docente entregue los datos, plan B sin docente,
@@ -47,15 +67,15 @@
 
 | Carpeta | Contenido |
 |---|---|
-| [`fase0/`](fase0/) | Diseño de referencia: selección tecnológica, herramientas, arquitectura objetivo y reporte de la PoC. |
-| [`etapas/`](etapas/) | Informes por etapa del curso (requisitos, análisis, diseño, pruebas, instalación). |
+| [`curso/fase0/`](curso/fase0/) | Diseño de referencia: selección tecnológica, herramientas, arquitectura objetivo y reporte de la PoC. |
+| [`curso/etapas/`](curso/etapas/) | Informes por etapa del curso (requisitos, análisis, diseño, pruebas, instalación). |
 | [`vpn/`](vpn/) | Documentos del entorno VPN SoftEther de la UES y del ecosistema `campus.dpdns.org`, más el registro del despliegue realizado. |
 
 ## Lectura sugerida
 
-1. **Primera vez en el proyecto**: `tecnologias.md` → `arquitectura.md` → `manual-usuario.md`.
-2. **Para probar o defender**: `pruebas.md` → `api.md` → `seguridad.md`.
-3. **Para desplegar, operar o defender**: `manual-despliegue.md` →
-   `procedimientos/` (runbooks por caso) → `vpn/DESPLIEGUE-VPN.md`.
+1. **Primera vez en el proyecto**: `tecnico/tecnologias.md` → `tecnico/arquitectura.md` → `manuales/usuario.md`.
+2. **Para probar o defender**: `tecnico/pruebas.md` → `tecnico/api.md` → `tecnico/seguridad.md` → `manuales/demo/`.
+3. **Para desplegar, operar o defender**: `manuales/despliegue.md` →
+   `manuales/riesgos.md` → `procedimientos/` (runbooks por caso) → `vpn/DESPLIEGUE-VPN.md`.
 4. **¿Qué hago si…?**: `procedimientos/README.md` tiene el índice por
-   situación.
+   situación y `manuales/riesgos.md` el de riesgos con mitigaciones.

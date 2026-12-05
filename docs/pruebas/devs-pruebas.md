@@ -10,7 +10,7 @@
 |---|---|---|
 | **Stack dev** (recomendado) | `cd deploy && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` | Expone app1 en `:8001`, Postgres `:55432`, Redis `:56379` — todo lo que las suites necesitan |
 | **Stack normal** | `docker compose up -d --build` | Simula producción local (`:8080`/`:9443`) |
-| **BD migrada+sembrada** | `python database/seed_data_v2.py` con `APP_ENTORNO=PRUEBAS` | Requisito de `tests/unit` y del smoke |
+| **BD migrada+sembrada** | `python database/seed/seed_data_v2.py` con `APP_ENTORNO=PRUEBAS` | Requisito de `tests/unit` y del smoke |
 
 > Las unitarias **no** tocan la API — ejercitan el DDL directo sobre
 > Postgres. Cada test corre en su transacción con ROLLBACK: el seed nunca
@@ -30,10 +30,10 @@ python -m pytest tests/unit -v
 - Por nombre: `pytest tests/unit -k "cupo" -v`
 - Fallos guardados: `pytest --lf` (últimos que fallaron)
 
-### Smoke E2E (`tests/manual/smoke_e2e.sh`)
+### Smoke E2E (`tests/e2e/smoke_e2e.sh`)
 
 ```sh
-bash tests/manual/smoke_e2e.sh    # BASE=http://localhost:8001/api/v1 por defecto
+bash tests/e2e/smoke_e2e.sh    # BASE=http://localhost:8001/api/v1 por defecto
 ```
 
 Recorre el flujo API completo: salud → sesión STUB → RBAC → titulares →
@@ -92,7 +92,7 @@ fixture hace ROLLBACK solo.
 
 ### Endpoint nuevo → smoke + (ideal) unit del DDL afectado
 
-Agregar el chequeo al final de `tests/manual/smoke_e2e.sh` siguiendo el
+Agregar el chequeo al final de `tests/e2e/smoke_e2e.sh` siguiendo el
 patrón `check "nombre" <cmd>` existente.
 
 ### Vista nueva → `tests/ui/e2e-vistas.func.js`
@@ -123,7 +123,7 @@ se pasan a Playwright vía MCP:
   intercepta `/api/*` y los mocks de `page.route` nunca ven las peticiones.
 - Errores de página se capturan con `p.on('pageerror')` y `console` —
   un 404 "Mock sin ruta" suele ser un endpoint nuevo sin mock (agregarlo).
-- Para screenshots: `p.screenshot({ path: 'tests/ui/x.png' })` — las rutas
+- Para screenshots: `p.screenshot({ path: 'tests/ui/screenshots/x.png' })` — las rutas
   relativas resuelven desde la raíz del repo.
 - `page.setViewportSize` cambia el breakpoint responsive en caliente —
   así `nav-movil.func.js` prueba móvil y luego desktop en la misma sesión.
@@ -141,7 +141,7 @@ Si tocaste `backend/` o `database/`:
 
 ```sh
 python -m pytest tests/unit -v      # verde
-bash tests/manual/smoke_e2e.sh      # PASS
+bash tests/e2e/smoke_e2e.sh      # PASS
 ```
 
 ## 6. Debugging de tests

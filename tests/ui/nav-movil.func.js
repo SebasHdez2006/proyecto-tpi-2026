@@ -55,7 +55,7 @@ async (page) => {
   resumen.mas_sheet = await p.locator('.mas-sheet').isVisible()
   const masItems = await p.locator('.mas-item').allTextContents()
   resumen.mas_items = masItems.map((t) => t.trim())
-  await p.screenshot({ path: 'tests/ui/movil-mas.png' })
+  await p.screenshot({ path: 'tests/ui/screenshots/movil-mas.png' })
 
   // Elegir "Mi expediente" desde Más
   await p.locator('.mas-item:has-text("Mi expediente")').click()
@@ -75,7 +75,7 @@ async (page) => {
   await p.waitForSelector('.uicat', { timeout: 10000 })
   resumen.ui_secciones = await p.locator('.uicat-seccion').count()
   resumen.ui_h1 = (await p.locator('h1').first().textContent().catch(() => '')).trim()
-  await p.screenshot({ path: 'tests/ui/catalogo-ui.png', fullPage: false })
+  await p.screenshot({ path: 'tests/ui/screenshots/catalogo-ui.png', fullPage: false })
 
   // Desktop: barra inferior oculta, pills visibles
   await p.setViewportSize({ width: 1280, height: 900 })

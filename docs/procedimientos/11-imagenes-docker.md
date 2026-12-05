@@ -108,7 +108,7 @@ docker compose up -d                # recrea con la imagen anterior
 | `deploy/env/.env` (variables de la app) | `docker compose restart app1 app2 app3` |
 | `deploy/.env` (puertos/DOMAIN) o `nginx.conf` | `docker compose up -d` (recrea nginx) |
 | `deploy/certs/` (certificados TLS) | `docker compose restart nginx` |
-| `database/stubs_map.json` | **Nada** — volumen montado, se recarga solo |
+| `database/stubs/stubs_map.json` | **Nada** — volumen montado, se recarga solo |
 | Esquema de BD (`schema_v2.sql`) | `psql` manual — la imagen no cambia |
 | Datos de prueba (seed) | Re-ejecutar seed + `restart` de apps |
 | Código en `frontend/` o `backend/` | **Rebuild** (§1) — esto sí toca imágenes |

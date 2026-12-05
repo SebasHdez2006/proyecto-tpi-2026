@@ -105,7 +105,7 @@ El esquema no se migra solo — hay que aplicarlo:
 ```sh
 # Aplicar schema_v2.sql como migrador (idempotente)
 docker compose exec postgres psql -U tpi115 -d tpi115 -f /tmp/schema.sql
-# (primero copiar el archivo: docker compose cp ../database/schema_v2.sql postgres:/tmp/schema.sql)
+# (primero copiar el archivo: docker compose cp ../database/schema/schema_v2.sql postgres:/tmp/schema.sql)
 ```
 
 > Para cambios destructivos (ALTER de columna con datos), hacer el ALTER
@@ -117,7 +117,7 @@ docker compose exec postgres psql -U tpi115 -d tpi115 -f /tmp/schema.sql
 ```sh
 # Re-sembrar (TRUNCATE — destructivo, solo PRUEBAS/DESARROLLO)
 cd ..
-APP_ENTORNO=PRUEBAS python database/seed_data_v2.py
+APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 cd deploy && docker compose restart app1 app2 app3
 ```
 

@@ -1,7 +1,7 @@
 # Convenciones de documentación — normas y simbología
 
 Este documento define las reglas que siguen **todos** los documentos del
-proyecto (`docs/fase0/` y `docs/etapas/`). Su objetivo es que cualquier lector
+proyecto (`docs/curso/fase0/` y `docs/curso/etapas/`). Su objetivo es que cualquier lector
 (docente, equipo u otros grupos) interprete los diagramas y tablas de forma
 consistente.
 

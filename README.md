@@ -46,10 +46,12 @@ override de compose. Nada en el código fuente depende del entorno.
 
 | Variable | Qué controla |
 |---|---|
-| `OIDC_ISSUER` | Proveedor de identidad (Google/Auth0 ↔ Keycloak) |
+| `APP_ENV_MODE` | `INTRANET` ↔ `INTERNET` (cookies `Secure`, verificación TLS saliente) |
+| `APP_ENTORNO` | `DESARROLLO`/`PRUEBAS` ↔ `PRODUCCION` (en prod se apaga el STUB) |
+| `INTEGRACION_MODO` | `STUB` ↔ `REAL` (APIs externas simuladas o reales) |
+| `AUTH_*` / `IDENTIDAD_API_URL` | Issuer, JWKS, client_id/secret y redirect del IdP OIDC |
 | `DATABASE_URL` / `REDIS_URL` | Servidores de datos |
-| `CDN_BASE_URL` | URL base de fuentes/íconos/imágenes |
-| `CORS_ORIGINS` | Orígenes permitidos (otros equipos) |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos (otros equipos) |
 
 ## Desarrollo local sin Docker
 
@@ -85,7 +87,7 @@ docker compose up -d --build
 - La URL pública del grupo es `https://<IP-VPN>:9443` — el certificado es
   autofirmado: cada usuario debe aceptar la advertencia una vez.
 - Datos: Postgres y Redis persisten en volúmenes `deploy_postgres-data` y
-  `deploy_redis-data`; `database/stubs_map.json` se monta en vivo en las
+  `deploy_redis-data`; `database/stubs/stubs_map.json` se monta en vivo en las
   apps (los escenarios STUB se regeneran con el seed sin rebuild).
 
 Verificación:
@@ -99,19 +101,21 @@ curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/   # -> :9443
 ## Migraciones
 
 No hay cadena de Alembic versionada para el esquema v2: el DDL idempotente
-es `database/schema_v2.sql` (aplicar como usuario migrador) y los datos de
-prueba los genera `database/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`).
+es `database/schema/schema_v2.sql` (aplicar como usuario migrador) y los datos de
+prueba los genera `database/seed/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`).
 
 ## Estructura
 
 ```
-backend/    FastAPI — api/v1 (info, sesion, titulares, documentos, admin, ofrecidas, health), core/config+deps+errors, db, models, services
-frontend/   React+Vite PWA — App.jsx, api.js, manifest, Service Worker (Workbox)
+backend/    FastAPI — api/v1 (info, sesion, titulares, documentos, admin, ofrecidas, health), core/config+deps+errors, db, models, services, alembic/
+frontend/   React+Vite PWA — App.jsx, api.js, vistas/, components/, i18n/, lib/, styles/
 deploy/     nginx (plantilla envsubst), Dockerfile multi-stage, docker-compose + overrides, envs, certs
-database/   schema_v2.sql (DDL idempotente), seed_data_v2.py, stubs_map.json, secrets/ (gitignored)
-docs/       README.md (índice) + tecnologias, arquitectura, base-de-datos, api, integraciones, seguridad,
-            pruebas, manual-usuario, manual-despliegue + fase0/ + etapas/ + vpn/
-tests/      unit/ (pytest capa de datos ST-11..17), manual/ (smoke E2E), load/ (k6)
+database/   schema/schema_v2.sql (DDL idempotente), seed/ (seed_data_v2.py + requirements),
+            stubs/stubs_map.json (montado en contenedores), secrets/ (gitignored)
+docs/       README.md (índice) + tecnico/ (referencia) + manuales/ (usuario, despliegue,
+            riesgos, demo/) + procedimientos/ (runbooks) + pruebas/ (por rol) + vpn/ + curso/
+tests/      unit/ (pytest capa de datos ST-11..17), e2e/ (smoke E2E), load/ (k6), ui/ (Playwright+axe)
+scripts/oidc/  Aprovisionamiento y pruebas del IdP Keycloak local
 legacy/     versión anterior del proyecto (referencia)
 ```
 
@@ -120,8 +124,8 @@ legacy/     versión anterior del proyecto (referencia)
 - **Índice de toda la documentación**: [`docs/README.md`](docs/README.md)
 - Guía del curso: `2026_Guía del proyecto_ desarrollo de una aplicación web.md`
 - Convenciones: [`docs/convenciones.md`](docs/convenciones.md) — normas y simbología
-- **Stack explicado**: [`docs/tecnologias.md`](docs/tecnologias.md)
-- Arquitectura real: [`docs/arquitectura.md`](docs/arquitectura.md)
-- Fase 0: [`docs/fase0/`](docs/fase0/) — selección tecnológica, herramientas, arquitectura, PoC
-- Etapas 1–5: [`docs/etapas/`](docs/etapas/) — informes del curso
+- **Stack explicado**: [`docs/tecnico/tecnologias.md`](docs/tecnico/tecnologias.md)
+- Arquitectura real: [`docs/tecnico/arquitectura.md`](docs/tecnico/arquitectura.md)
+- Fase 0: [`docs/curso/fase0/`](docs/curso/fase0/) — selección tecnológica, herramientas, arquitectura, PoC
+- Etapas 1–5: [`docs/curso/etapas/`](docs/curso/etapas/) — informes del curso
 - VPN UES: [`docs/vpn/`](docs/vpn/) — requisitos, guía de prueba, ecosistema campus y despliegue realizado

@@ -1,5 +1,5 @@
 /* Base del sistema: tipografía, foco, impresión, contraste forzado y movimiento.
-   Plan: docs/plan-rediseno-ui-ux.md §4.6, §9, §10, §11 */
+   Plan: docs/tecnico/plan-rediseno-ui-ux.md §4.6, §9, §10, §11 */
 
 *, *::before, *::after { box-sizing: border-box; }
 

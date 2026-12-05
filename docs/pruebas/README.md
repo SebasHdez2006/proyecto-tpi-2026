@@ -2,7 +2,7 @@
 
 > Índice de las guías de prueba según tu función en el equipo. La referencia
 > técnica de las suites (qué cubre cada una y resultados) está en
-> [`../pruebas.md`](../pruebas.md).
+> [`../tecnico/pruebas.md`](../tecnico/pruebas.md).
 
 | Soy… | Manual | Qué encuentro |
 |---|---|---|
@@ -15,7 +15,7 @@
 | Suite | Herramienta | Quién la corre típicamente |
 |---|---|---|
 | `tests/unit/` (ST-11..17) | pytest + Postgres | Dev / CI |
-| `tests/manual/smoke_e2e.sh` | bash + curl | Dev / QA |
+| `tests/e2e/smoke_e2e.sh` | bash + curl | Dev / QA |
 | `tests/load/` (k6) | k6 | QA / Dev (rendimiento) |
 | `tests/ui/contraste.mjs` | node | Dev (WCAG) |
 | `tests/ui/*.func.js` | Playwright (MCP) | Dev / QA (E2E + axe) |

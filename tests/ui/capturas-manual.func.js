@@ -1,4 +1,4 @@
-// Capturas del nuevo diseño para docs/manual-usuario.md
+// Capturas del nuevo diseño para docs/manuales/usuario.md
 async (page) => {
   const browser = page.context().browser()
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } })

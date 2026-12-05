@@ -36,7 +36,8 @@
 | IP del equipo | `10.77.2.100` (verificar con `ipconfig` tras reconectar VPN) |
 | Puerto HTTP (redirect) | `8080` |
 | Puerto HTTPS (app) | `9443` |
-| Login de prueba | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test` o cualquier `ST24001`…`EG24xxx` |
+| Login OIDC (Keycloak `tpi115`) | `oidc.estudiante` / `oidc.encargado` / `oidc.admin` — claves en `secrets/credenciales.md` §4 |
+| Login STUB (solo si `IDENTIDAD_API_URL` vacío) | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test`, `staff_test` o cualquier identificador `ST24001`…`EG24xxx` |
 | Admin del hub VPN | en `secrets/credenciales.md` §2 (vpncmd, hub `HUB_GRUPO2`) |
 | Servidor VPN | `vpn-ues.vpnazure.net:443` |
 | Health check | `https://10.77.2.100:9443/api/v1/health` |

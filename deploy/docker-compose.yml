@@ -46,7 +46,7 @@ services:
     volumes:
       # stubs_map.json lo regenera el seed; se monta para que los escenarios
       # STUB (solvencias/multas) sean visibles sin rebuild de la imagen.
-      - ../database/stubs_map.json:/database/stubs_map.json:ro
+      - ../database/stubs/stubs_map.json:/database/stubs_map.json:ro
     networks:
       - backend
     restart: unless-stopped

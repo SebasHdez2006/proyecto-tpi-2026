@@ -1,0 +1,141 @@
+# Plan B — qué hacer si algo falla en vivo
+
+> Orden de prioridad: **la demo debe seguir siendo creíble aunque falle una
+> pieza**. Cada sección dice qué cambia y qué se pierde. El manual completo
+> de riesgos está en [`../riesgos.md`](../riesgos.md).
+
+## Regla general
+
+1. **No improvisar en silencio**: decir "esto es parte de la demo — les
+   muestro cómo lo resolvemos". Un fallo bien manejado demuestra más que
+   una demo perfecta.
+2. Prioridad de rescate: **stack → login → datos → visual**.
+3. Tener **capturas de respaldo** (o `curl` con salida guardada) para lo
+   visual si el navegador falla.
+
+---
+
+## 1. La VPN o el PC servidor cae
+
+**Síntoma**: nadie entra a `https://10.77.2.100:9443` (ni tú).
+
+- En tu propio PC: `https://localhost:9443` **sigue funcionando** (misma
+  imagen, sin VPN) — demuestra que el sistema es el mismo.
+- Explicar: la app vive en la VPN del aula (`HUB_GRUPO2`) sobre el PC del
+  coordinador; si la VPN de la UES cae, no hay forma de entrar (red
+  privada). Mitigaciones: IP fija del servidor, suspensión off, dumps —
+  todo en `riesgos.md` §1–§2.
+- Plan B visual: capturas guardadas del flujo + `curl` de `/health` y
+  `/info` hechos antes de empezar.
+
+## 2. El login OIDC falla (Keycloak caído o realm perdido)
+
+**Mitigación rápida — modo STUB** (solo funciona con
+`INTEGRACION_MODO=STUB` y `APP_ENTORNO` ≠ `PRODUCCION`, que es nuestro caso):
+
+```sh
+# 1. En deploy/env/.env:
+#    IDENTIDAD_API_URL=          (vacío — comenta o borra la línea)
+
+# 2. Reiniciar los nodos:
+cd deploy
+docker compose restart app1 app2 app3
+```
+
+3. En la app: el login vuelve a aceptar el **identificador del titular**
+   directo (formulario simple, sin Keycloak):
+
+   | Cuenta | Identificador de login | Rol |
+   |---|---|---|
+   | Estudiante | `ST24001` | ESTUDIANTE (foto OK, sin carné) |
+   | Encargado | `encargado_test` | ENCARGADO sin titular |
+   | Admin | `admin_test` | ADMINISTRADOR sin titular |
+   | Staff sin expediente | `staff_test` | ENCARGADO `titular_id NULL` |
+   | Deudor | `ST24075` | escenario insolvencia |
+
+   (Claves de las cuentas STUB en `secrets/credenciales.md`.)
+
+**Qué se pierde**: el salto a Keycloak y el PKCE — pero todo lo demás del
+sistema es idéntico (misma app, misma BD, mismo flujo de carné). Frase:
+*"El IdP es una pieza intercambiable — el sistema valida cualquier OIDC;
+   sin él, el modo STUB cubre el acceso."*
+
+**Si Keycloak solo está caído (no quieres cambiar nada)**:
+```sh
+docker compose ps | findstr keycloak
+docker compose restart keycloak    # o: docker compose up -d --profile idp
+```
+
+---
+
+## 3. Un escenario del seed no está como esperabas
+
+| Problema | Solución rápida |
+|---|---|
+| `OIDCEST01` sin foto/carné | Usar `ST24001`/`ST24080` en modo STUB (§2) — mismo recorrido |
+| La franja de citas del día +2 está ocupada por otra demo | Reservar otra franja con cupo; o cancelar la cita previa del seed (encargado → Citas) |
+| El carné `ST24080` ya se emitió | `EM24001`/`DO24001` para renovación/emisión, o re-ejecutar el seed (⚠️ borra cuentas OIDC — `riesgos.md` §9.2) |
+| Se agotaron los datos "buenos" | Cualquier `ST24xxx`/`EG24xxx`/`EM24xxx`; `LOAD0001`–`LOAD0040` para volumen; o re-sembrar |
+
+---
+
+## 4. La demo es por rol y una cuenta no entra
+
+- `oidc.encargado`/`oidc.admin` no tienen titular propio — **es lo
+  correcto**: entran y usan "Titulares → Buscar" para elegir a quién
+  gestionar. Si la app les pide expediente, es un bug — reportarlo.
+- Si el rol no es el esperado: verificar en Keycloak que el usuario tiene
+  el atributo/rol correcto, o mirar `cuentas` en la BD
+  (`SELECT * FROM cuentas WHERE sub='<sub>'`).
+
+---
+
+## 5. El navegador / PWA falla
+
+- Probar en **otro navegador** o en incógnito (las cookies `Secure`/`HttpOnly`
+  a veces chocan con extensiones).
+- Si el cert molesta: "Avanzado → Continuar" o instalar
+  `deploy/certs/mkcert-rootCA.pem`.
+- Modo avión para el PWA: recargar → debe abrir con caché; si no, el SW
+  no estaba listo — recargar una vez con conexión antes de cortar.
+
+---
+
+## 6. Postgres o Redis caído
+
+```sh
+cd deploy
+docker compose ps                  # ¿quién está exited/unhealthy?
+docker compose restart postgres    # o redis
+docker compose ps                  # verificar healthy
+```
+
+- Postgres: los datos están en el volumen — un restart no pierde nada.
+- Redis: las sesiones mueren → todos re-login (30 segundos). Si Redis no
+  vuelve, las apps responden `degraded` en `/health` pero la BD sigue.
+
+---
+
+## 7. Todo el stack Docker caído
+
+```sh
+cd deploy
+docker compose up -d                # levanta los 6 contenedores
+docker compose ps                  # todo running/healthy
+curl -k https://10.77.2.100:9443/api/v1/health
+```
+
+Si Docker Desktop ni siquiera abre: ver `riesgos.md` §11 (WSL, disco,
+engine). Último recurso: capturas + explicación.
+
+---
+
+## 8. Checklist "estoy en modo sobrevivencia"
+
+- [ ] Stack arriba (`docker compose ps`)
+- [ ] `/health` = `ok`
+- [ ] Login funcionando (OIDC o STUB)
+- [ ] Al menos un titular con recorrido completo verificado
+  (`ST24001` o `ST24080`)
+- [ ] Capturas/curls de respaldo listos
+- [ ] `riesgos.md` abierto por si cae otra cosa

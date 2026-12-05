@@ -82,7 +82,7 @@ resuelve dominios externos) — pero el cert sigue autofirmado, así que
 En el teléfono con VPN conectada: abrir `https://10.77.2.100:9443` →
 "Agregar a pantalla de inicio" / "Instalar app". El icono "Carné UES"
 abre la app a pantalla completa; funciona offline para lecturas en caché
-(ver `manual-usuario.md` §8).
+(ver `manuales/usuario.md` §8).
 
 ## 2. Acceso en el propio equipo servidor (sin VPN)
 
@@ -159,8 +159,8 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
 > El Keycloak local mapea **`8081:8080`** (8080 lo ocupa nginx `HTTP_PORT`) y
 > `KC_HOSTNAME=http://10.77.2.100:8081` para que el `iss` sea estable.
 > Usuarios de prueba: `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
-> (claves en `scripts/keycloak_setup.py`). Verificación:
-> `python scripts/test_oidc_e2e.py`.
+> (claves en `scripts/oidc/keycloak_setup.py`). Verificación:
+> `python scripts/oidc/test_oidc_e2e.py`.
 
 ## 5. Acceso INTERNET (futuro — no desplegado aún)
 

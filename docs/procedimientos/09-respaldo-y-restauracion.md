@@ -105,7 +105,7 @@ cd deploy && docker compose up -d
 
 # 2. Aplicar esquema
 docker compose exec postgres psql -U tpi115 -d tpi115 -f /docker-entrypoint-initdb.d/schema_v2.sql 2>/dev/null || \
-  docker compose cp ../database/schema_v2.sql postgres:/tmp/schema.sql && \
+  docker compose cp ../database/schema/schema_v2.sql postgres:/tmp/schema.sql && \
   docker compose exec postgres psql -U tpi115 -d tpi115 -f /tmp/schema.sql
 
 # 3. Restaurar el dump (si tienes backup)
@@ -113,7 +113,7 @@ docker compose cp backups/backup_XXX.dump postgres:/tmp/restore.dump
 docker compose exec postgres pg_restore -U tpi115 -d tpi115 --clean --if-exists /tmp/restore.dump
 
 # 4. Si NO hay backup: re-sembrar datos de prueba
-cd .. && APP_ENTORNO=PRUEBAS python database/seed_data_v2.py
+cd .. && APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 cd deploy && docker compose restart app1 app2 app3
 ```
 
