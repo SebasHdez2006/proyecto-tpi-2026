@@ -62,6 +62,46 @@ uvicorn app.main:app --reload
 cd frontend && npm install && npm run dev
 ```
 
+## Despliegue en el servidor VPN del grupo (HUB_GRUPO2)
+
+La app se sirve desde el equipo del coordinador conectado a la VPN
+SoftEther (`vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`, IP asignada por
+SecureNAT en `10.77.2.100–200`). Requisitos en el equipo: Docker Desktop
+en ejecución y el adaptador VPN conectado.
+
+```sh
+cd deploy
+docker compose up -d --build
+```
+
+- `deploy/.env` (raíz de compose) define `HTTP_PORT=8080`, `HTTPS_PORT=9443`
+  y `DOMAIN`. **No confundir** con `env/.env`, que es el `env_file` de los
+  contenedores. Sin `deploy/.env`, compose usa `HTTPS_PORT=443` por defecto
+  y choca con `vpnserver_x64` local.
+- nginx publica `8080→80` (redirect 301) y `9443→443` (TLS). El 443 del host
+  está ocupado por el servidor SoftEther local del equipo.
+- `nginx.conf` es plantilla: `${HTTPS_PORT}` se sustituye por envsubst al
+  arrancar el contenedor (ver `deploy/nginx/Dockerfile`).
+- La URL pública del grupo es `https://<IP-VPN>:9443` — el certificado es
+  autofirmado: cada usuario debe aceptar la advertencia una vez.
+- Datos: Postgres y Redis persisten en volúmenes `deploy_postgres-data` y
+  `deploy_redis-data`; `database/stubs_map.json` se monta en vivo en las
+  apps (los escenarios STUB se regeneran con el seed sin rebuild).
+
+Verificación:
+
+```sh
+curl -k https://localhost:9443/api/v1/info     # rota app1/app2/app3
+curl -k https://localhost:9443/api/v1/health   # redis + postgres
+curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/   # -> :9443
+```
+
+## Migraciones
+
+No hay cadena de Alembic versionada para el esquema v2: el DDL idempotente
+es `database/schema_v2.sql` (aplicar como usuario migrador) y los datos de
+prueba los genera `database/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`).
+
 ## Estructura
 
 ```

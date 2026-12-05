@@ -1,0 +1,44 @@
+=== IMAGEN 1 ===
+
+SERVIDOR VPN-SOFTETHER
+ACLARACION: Lo que no funciono fue aislar las redes de cada hub(aisladas con acceso restringido), pero se dejo hub separados pero redes no aisladas, acceso no restringido
+IP: 140.84.162.54
+DNS: http://dns.campus.dpdns.org:5380/ <--solo desde dentro de la intranet vpn(debe estar dentor de la vpn)
+Hostname: vpn-ues.vpnazure.net/
+Cada coordinador de grupo administra su hub de grupo y su zona dns.
+***La clave de administracion de hub se les dio a los coordinadores, y les crearon usuarios a cada integrante. en un reunión  de pruebas vpn
+
+GRUPO | NOMBRE COORDINADOR | CARNET | EMAIL(se actualiza con su carnet) | Zona o Dominio a administrar(se creara usuario para el coordinador)
+1 |  |  | @ues.edu.sv | 
+2 | David Sebastián Hernández Elías | HE24006 | HE24006@ues.edu.sv | 
+3 | Chacon Linares, Fernando Miguel | CL23010 | CL23010@ues.edu.sv | 
+4 | Murgas Hernández, David Fernando | MH25061 | mh25061@ues.edu.sv | 
+5 | Hernández Carballo, Gerson André | HC21011 | HC21011@ues.edu.sv | 
+6 | Adam Brandon Echeverría Retana | ER21008 | ER21008@ues.edu.sv | 
+7 | Carlos David Vázquez Rivas | VR24001 | VR24001@ues.edu.sv | 
+8 | Kelvin Jair Zacarias Candray | ZC23006 | ZC23006@ues.edu.sv | 
+
+USANDO EL VPN SERVER MANAGER DE SOFTETHERNET *vea imagen de referencia para iniciar en appserver en la hoja referencia.en este mismo libro
+El coordinador de grupo, debe ingresar con la clave asignada al HUB_GRUPO# asignado donde # es el numero de grupo
+Una vez ingreseado, debe crear un usuario para cada integrante incluido el coordinador mismo consulte guia de pruebas en
+Guía de pruebas(está en carpeta de proyecto)  Parte 2: Guía para los Coordinadores de Grupo <----- Click
+Debe llenar la tabla de la hoja: datos, con el nombre de dominio que desea administrar para crearle el usuario y clave para el DNS
+
+
+=== IMAGEN 2 ===
+
+GRUPO | # | Nombre, apellido Integrante | CARNET | link al HUB-GRUPO | CAPTURAS DE LAS PAGINAS
+ | 2 | David Sebastián Hernández Elías | HE24006 | http://10.77.2.100:8080 | https://prnt.sc/meRrLS-sOosk
+
+
+=== IMAGEN 3 ===
+
+# Grupo | Tema | Enunciado ( revisar simuladora en https://campus.ues.edu.sv/mod/resource/view.php?id=5260362) | Detalles
+
+2 | Sistema Universitario de Registro de Personas | Servicio de emisión y renovación de carne universitario: el usuario debe presentarse a la unidad fisicamente, para la toma de fotografia y generación de carne digital(incluye codigo QR en carnet, con los datos del usuario, pero puede imprimirse). Para emitir el carne el usuario debe estar solvente del pago de derechos de carne(solo para la primera vez es gratis) consultando al Colecturía la solvencia de pago en las renovaciones. Además el usuario(caso estudiante) debe estar solvente de pagos de matricula, mensualidad y multas de biblioteca. Previo a la emisión de carne el usuario puede subir la fotografia que desee, siempre y cuando este solvente del pago del derecho de carnet(cuando sea renovación, si es primera vez deja subir la foto sin restricción). La primera vez que solicita el carne debe presentar carta de contratación o carta de nuevo ingreso(estudiante), donde indica facultad, escuela en la cual esta contratado(docente,empleado) y para estudiante indica facultad, escuela-carrera en la que fue aceptado, la carta del estudiante incluye valor cuota mensual. Para los estudiantes el sistema registra valor mensualidad(dato que es consultado por colecturia para que el estudiante realice el pago), valor matricula es igual para todo estudiante $10 por ciclo.
+
+Todos, estudiantes, docentes, empleados quedan registrados en este sistema y su estado al momento de ingresar es activo, posteriormente puede ser cambiado a inactivo. En el caso de estudiantes se registra tambien su "calidad", al momento de ingresar es estudiante, para quienes ya finalizaron toda su carrera la calidad es egresado(puede realizar trabajo de grado, solo si cum>=7.0) y finalmente calidad de graduado.
+
+Todos los usuarios(estudiante,empleado,docente), pueden ver su expediente y editar solo datos permitidos(el resto deben estar bloqueados).
+El sistema de proceso de grado mediante api consultara datos de estudiante, para permitir o denegar inscripcion de proceso de grado; entre esos datos, cum, calidad(debe ser egresado para poder inscribir)
+Dar servicio de Emision de carta de egresado(ya finaizo carrera y cum minimo de 7) , debe estar solvente. | Presta Servicio a toda la comunidad universitaria. Estudiantes, Docentes, Empleados
