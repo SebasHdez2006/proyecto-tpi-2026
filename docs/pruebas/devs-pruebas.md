@@ -60,7 +60,7 @@ Playwright (no hay runner local — ver §4):
 | `axe-vistas.func.js` | axe-core sobre login + vistas de estudiante (desktop) |
 | `nav-movil.func.js` | Barra inferior móvil + panel "Más" + `/ui` en 390px |
 | `axe-movil.func.js` | axe en móvil: inicio, sheet "Más", catálogo `/ui` |
-| `capturas-manual.func.js` | Regenera las capturas de `docs/img/` |
+| `capturas-manual.func.js` | Regenera las capturas de `docs/img/`. `01-login.png` requiere build con las vars `VITE_IDP_*` de `deploy/.env` (botón OIDC); con build STUB esa captura se conserva |
 
 Requisito: `cd frontend && npm run build && npm run preview`
 (el preview sirve `dist/` en `http://localhost:4173`).
