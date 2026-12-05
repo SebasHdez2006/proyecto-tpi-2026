@@ -37,7 +37,7 @@
 | Puerto HTTP (redirect) | `8080` |
 | Puerto HTTPS (app) | `9443` |
 | Login de prueba | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test` o cualquier `ST24001`…`EG24xxx` |
-| Admin del hub VPN | `***REMOVED***` (vpncmd, hub `HUB_GRUPO2`) |
+| Admin del hub VPN | en `secrets/credenciales.md` §2 (vpncmd, hub `HUB_GRUPO2`) |
 | Servidor VPN | `vpn-ues.vpnazure.net:443` |
 | Health check | `https://10.77.2.100:9443/api/v1/health` |
 | Balanceo | `https://10.77.2.100:9443/api/v1/info` (rota app1/2/3) |

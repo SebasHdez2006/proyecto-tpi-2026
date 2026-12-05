@@ -21,8 +21,8 @@
 ### Unitarias (`tests/unit/` — pytest)
 
 ```sh
-TEST_DATABASE_URL=postgresql://app_user:***REMOVED***@localhost:55432/tpi115 \
-TEST_MIGRADOR_DATABASE_URL=postgresql://tpi115:changeme@localhost:55432/tpi115 \
+TEST_DATABASE_URL=postgresql://app_user:***@localhost:55432/tpi115 \
+TEST_MIGRADOR_DATABASE_URL=postgresql://tpi115:***@localhost:55432/tpi115 \
 python -m pytest tests/unit -v
 ```
 

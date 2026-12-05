@@ -7,6 +7,7 @@ import base64
 import hashlib
 import http.cookiejar
 import json
+import os
 import re
 import ssl
 import sys
@@ -18,8 +19,12 @@ IDP = "http://10.77.2.100:8081/realms/tpi115/protocol/openid-connect"
 REDIRECT = "https://10.77.2.100:9443/"
 CLIENT = "carne-pwa"
 
-USER = sys.argv[1] if len(sys.argv) > 1 else "oidc.estudiante"
-PASS = sys.argv[2] if len(sys.argv) > 2 else "***REMOVED***"
+# Usuario/clave por argv o env (las claves están en secrets/credenciales.md §4).
+USER = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OIDC_TEST_USER", "oidc.estudiante")
+PASS = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("OIDC_TEST_PASS", "")
+if not PASS:
+    sys.exit("Falta la clave: pasala como argv[2] o env OIDC_TEST_PASS "
+             "(está en secrets/credenciales.md §4)")
 
 ctx = ssl.create_default_context()
 ctx.check_hostname = False

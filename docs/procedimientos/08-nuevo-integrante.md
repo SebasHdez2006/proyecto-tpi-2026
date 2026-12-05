@@ -10,7 +10,8 @@
 
 ```sh
 "C:\Program Files\SoftEther VPN Client\vpncmd.exe" \
-  /SERVER:vpn-ues.vpnazure.net /HUB:HUB_GRUPO2 /PASSWORD:***REMOVED***
+  /SERVER:vpn-ues.vpnazure.net /HUB:HUB_GRUPO2 /PASSWORD:<CLAVE_HUB>
+# <CLAVE_HUB> está en secrets/credenciales.md §2 (no va en el repo)
 # Dentro de vpncmd (Hub):
 UserCreate g2_nombre_apellido     # crea el usuario
 UserPasswordSet g2_nombre_apellido # asigna clave
@@ -99,7 +100,8 @@ Para la prueba formal de la guía (otro equipo consume tu API):
    curl -k -X POST https://10.77.2.100:9443/api/v1/sesion \
      -H "Content-Type: application/json" \
      -d '{"code":"estudiante_test","code_verifier":"v"}'   # cookies
-   curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual \
-     -H "Authorization: Bearer ***REMOVED***"  # API servicio
+   # API de servicio (Bearer): la clave está en database/secrets/service_credentials.local.txt
+   #   → curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual \
+   #        -H "Authorization: Bearer $(grep '^colecturia_test=' ../../database/secrets/service_credentials.local.txt | cut -d= -f2)"
    ```
 3. Documentar la evidencia (capturas) para la defensa.

@@ -66,7 +66,7 @@ DIA_INICIAL, DIA_FINAL = -20, 30   # franjas: 51 días × 3 franjas = 153
 N_CITAS = 600
 N_CARNES = 800              # carnés base generados (correlativos 100..899)
 N_RENOVADOS = 80            # de ellos, 80 son renovaciones: +80 carnés SUSTITUIDO (900..979)
-QR_FIRMA_SECRET = os.environ.get("QR_FIRMA_SECRET", "***REMOVED***")
+QR_FIRMA_SECRET = os.environ.get("QR_FIRMA_SECRET") or secrets.token_urlsafe(24)  # aleatorio si no se define; nunca se versiona
 VIGENCIA_DIAS = 365         # AJ-11 [SUPUESTO]: vigencia de un año
 N_BITACORA = 15000
 

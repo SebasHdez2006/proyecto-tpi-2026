@@ -102,14 +102,16 @@ Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
   escribe en claro **solo** en
   [`database/secrets/service_credentials.local.txt`](../database/secrets/service_credentials.local.txt)
   (gitignored).
-- Ejemplo real generado:
+- Las claves completas **no van en el repo** — están en
+  `database/secrets/service_credentials.local.txt` (gitignored), formato
+  `nombre=svc_<nombre>_<sufijo>`:
 
-| Servicio | API key |
+| Servicio | Variable en el archivo |
 |---|---|
-| Colecturía | `***REMOVED***` |
-| Biblioteca | `***REMOVED***` |
-| Proceso de grado | `***REMOVED***` |
-| Revocado (prueba 401) | `***REMOVED***` |
+| Colecturía | `colecturia_test` |
+| Biblioteca | `biblioteca_test` |
+| Proceso de grado | `proceso_grado_test` |
+| Revocado (prueba 401) | `servicio_revocado_test` |
 
 - **Rotación**: reejecutar el seed (nuevo sufijo) o regenerar el hash con
   `hash_credencial()` en `seed_data_v2.py`.
@@ -138,8 +140,8 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
 ```
 
 - `KC_HOSTNAME=http://10.77.2.100:8081` → el `iss` de los tokens es estable.
-- Puerto **8081** (8080 es nginx). Admin: ***REMOVED*** en
-  `http://10.77.2.100:8081/admin`.
+- Puerto **8081** (8080 es nginx). Admin: credenciales en
+  `secrets/credenciales.md` §4 en `http://10.77.2.100:8081/admin`.
 - Realm `tpi115`, cliente confidencial `carne-pwa` (secret en `env/.env`).
 - Aprovisionamiento repetible: `python scripts/keycloak_setup.py`.
 - Prueba E2E del flujo: `python scripts/test_oidc_e2e.py [usuario] [clave]`.

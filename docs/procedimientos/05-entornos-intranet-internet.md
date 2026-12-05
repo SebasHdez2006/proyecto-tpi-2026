@@ -143,8 +143,8 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
   (interno) → publicado en **`http://10.77.2.100:8081`** del host.
 - `KC_HOSTNAME=http://10.77.2.100:8081` → el `iss` de los tokens usa esa
   dirección (estable para validar `AUTH_ISSUER`).
-- Admin: `http://10.77.2.100:8081/admin` (***REMOVED*** por defecto,
-  ajustable con `KC_ADMIN`/`KC_ADMIN_PASSWORD`).
+- Admin: `http://10.77.2.100:8081/admin` (credenciales en
+  `secrets/credenciales.md` §4, ajustables con `KC_ADMIN`/`KC_ADMIN_PASSWORD`).
 - Puerto **8081** elegido porque `HTTP_PORT=8080` es de nginx (resuelto).
 - Sirve para probar el flujo OIDC **real** (no STUB) en local antes de
   tener el del campus — ver proc. 02 Opción 3.

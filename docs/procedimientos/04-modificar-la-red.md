@@ -34,14 +34,15 @@ flowchart LR
 ## 1. Usuarios VPN del grupo
 
 Los usuarios se crean en el **hub** `HUB_GRUPO2` del servidor
-`vpn-ues.vpnazure.net`, con la clave de admin del hub (`***REMOVED***`).
+`vpn-ues.vpnazure.net`, con la clave de admin del hub (está en
+`secrets/credenciales.md` §2 — **no va en el repo**).
 
 ### Con vpncmd (CLI)
 
 ```sh
-# Conectarse al hub como admin
+# Conectarse al hub como admin — sustituir <CLAVE_HUB> por la de secrets/credenciales.md §2
 "C:\Program Files\SoftEther VPN Client\vpncmd.exe" \
-  /SERVER:vpn-ues.vpnazure.net /HUB:HUB_GRUPO2 /PASSWORD:***REMOVED***
+  /SERVER:vpn-ues.vpnazure.net /HUB:HUB_GRUPO2 /PASSWORD:<CLAVE_HUB>
 ```
 
 Dentro de vpncmd (modo `Hub`):

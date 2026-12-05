@@ -26,9 +26,9 @@
 
 | Usuario Keycloak | Clave | Rol en la app |
 |---|---|---|
-| `oidc.estudiante` | `***REMOVED***` | ESTUDIANTE (titular `OIDCEST01`) |
-| `oidc.encargado` | `***REMOVED***` | ENCARGADO (gestión de trámites) |
-| `oidc.admin` | `***REMOVED***` | ADMINISTRADOR (+ Entorno y Bitácora) |
+| `oidc.estudiante` | en `secrets/credenciales.md` §4 | ESTUDIANTE (titular `OIDCEST01`) |
+| `oidc.encargado` | en `secrets/credenciales.md` §4 | ENCARGADO (gestión de trámites) |
+| `oidc.admin` | en `secrets/credenciales.md` §4 | ADMINISTRADOR (+ Entorno y Bitácora) |
 
 > Cuando el IdP institucional del campus esté activo, estas cuentas se
 > reemplazan por las del realm `campus` sin cambiar la app (misma

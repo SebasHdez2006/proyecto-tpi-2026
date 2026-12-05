@@ -137,7 +137,7 @@ Recorrer el ciclo del carné en la UI:
 | Cuenta staff | `encargado_test` → EN24001 |
 | Cuenta admin | `admin_test` → AD24001 |
 | Cuenta sin expediente | `staff_test` (ENCARGADO, titular NULL) |
-| API key servicio | `***REMOVED***` etc. (en `database/secrets/`) |
+| API key servicio | `svc_<nombre>_<sufijo>` — valores en `database/secrets/service_credentials.local.txt` (gitignored) |
 | Verificación pública carné | `GET /api/v1/carnes/{codigo}/verificacion` (sin auth) |
 
 ## 5. Checklist final post-defensa

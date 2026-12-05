@@ -89,8 +89,8 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 | `COLECTURIA/BIBLIOTECA/CATALOGOS_API_*` | vacío | URLs/tokens de sistemas reales |
 | `CORS_ALLOWED_ORIGINS` | `https://localhost` | Orígenes permitidos |
 | `FOTO_MAX_MB`, `RATE_*`, `CARNE_*`, `ARANCEL_*` | defaults | Reglas de negocio |
-| `CARNE_QR_HMAC_SECRET` | `***REMOVED***` | Firma del QR — **cambiar en real** |
-| `SERVICE_API_KEY` | `***REMOVED***` | Fallback dev de credencial de servicio |
+| `CARNE_QR_HMAC_SECRET` | `***` | Firma del QR — valor en `secrets/credenciales.md` §8 |
+| `SERVICE_API_KEY` | `***` | Fallback dev — valor en `secrets/credenciales.md` §8 |
 
 ## 6. Certificados TLS
 
@@ -178,6 +178,6 @@ Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
 - [ ] `curl -k https://localhost:9443/api/v1/info` → rota `app1/app2/app3`
 - [ ] `curl -k https://localhost:9443/api/v1/health` → `{"status":"ok"}`
 - [ ] `curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/` → `:9443`
-- [ ] Login OIDC funciona (`oidc.estudiante`/`***REMOVED***` → expediente OIDCEST01); STUB solo si `IDENTIDAD_API_URL` vacío
+- [ ] Login OIDC funciona (`oidc.estudiante` → expediente OIDCEST01; claves en `secrets/credenciales.md` §4); STUB solo si `IDENTIDAD_API_URL` vacío
 - [ ] PWA instala y `sw.js`/`manifest` responden 200
 - [ ] Desde otro equipo VPN: `https://10.77.2.100:9443` (o nip.io/duckdns) accesible

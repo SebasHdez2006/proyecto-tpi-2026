@@ -5,18 +5,26 @@ Imprime los `sub` (UUID) de cada usuario para insertarlos en `cuentas.sub`.
 
 Uso:  python scripts/keycloak_setup.py
 Requiere: Keycloak arriba en http://localhost:8081 (perfil `idp` del compose).
+
+Credenciales por variables de entorno (NUNCA hardcodear — ver
+secrets/credenciales.md §4/§8). Si no se definen, se generan aleatorias y se
+imprimen al final para guardarlas en secrets/credenciales.md:
+  KC_ADMIN_USER / KC_ADMIN_PASSWORD   (admin bootstrap de Keycloak)
+  OIDC_CLIENT_SECRET                  (client_secret del cliente carne-pwa)
+  OIDC_PASS_ESTUDIANTE / _ENCARGADO / _ADMIN   (claves de los usuarios)
 """
 import json
-import urllib.parse
+import os
+import secrets as _secrets
 import urllib.request
 import urllib.error
 
 BASE = "http://localhost:8081"
 REALM = "tpi115"
-ADMIN_USER = "admin"
-ADMIN_PASS = "admin"
+ADMIN_USER = os.environ.get("KC_ADMIN_USER", "admin")
+ADMIN_PASS = os.environ.get("KC_ADMIN_PASSWORD", "admin")
 CLIENT_ID = "carne-pwa"
-CLIENT_SECRET = "***REMOVED***"  # dev local; el del campus lo da el docente
+CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET") or _secrets.token_urlsafe(24)
 
 REDIRECT_URIS = [
     "https://10.77.2.100:9443/*",
@@ -27,9 +35,9 @@ REDIRECT_URIS = [
 ]
 
 USUARIOS = [
-    {"username": "oidc.estudiante", "password": "***REMOVED***", "firstName": "Estudiante", "lastName": "OIDC"},
-    {"username": "oidc.encargado", "password": "***REMOVED***", "firstName": "Encargado", "lastName": "OIDC"},
-    {"username": "oidc.admin", "password": "***REMOVED***", "firstName": "Admin", "lastName": "OIDC"},
+    {"username": "oidc.estudiante", "password": os.environ.get("OIDC_PASS_ESTUDIANTE") or _secrets.token_urlsafe(12), "firstName": "Estudiante", "lastName": "OIDC"},
+    {"username": "oidc.encargado", "password": os.environ.get("OIDC_PASS_ENCARGADO") or _secrets.token_urlsafe(12), "firstName": "Encargado", "lastName": "OIDC"},
+    {"username": "oidc.admin", "password": os.environ.get("OIDC_PASS_ADMIN") or _secrets.token_urlsafe(12), "firstName": "Admin", "lastName": "OIDC"},
 ]
 
 
@@ -88,10 +96,11 @@ def main():
         subs[u["username"]] = uid
         print(f"usuario {u['username']}: create={st} sub={uid}")
 
-    print("\n=== RESUMEN ===")
-    print(f"client_secret: {CLIENT_SECRET}")
+    print("\n=== RESUMEN (guardar en secrets/credenciales.md §4/§8) ===")
+    print(f"AUTH_CLIENT_SECRET={CLIENT_SECRET}")
     for k, v in subs.items():
-        print(f"{k} -> sub={v}")
+        pw = next(u["password"] for u in USUARIOS if u["username"] == k)
+        print(f"{k} -> sub={v}  clave={pw}")
 
 
 if __name__ == "__main__":

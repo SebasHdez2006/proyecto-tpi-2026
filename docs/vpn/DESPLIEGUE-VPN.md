@@ -37,7 +37,7 @@ vpnserver — bug corregido en el commit `93b3ad7`.
 
 ## 3. Usuarios VPN del grupo
 
-Creados en el hub `HUB_GRUPO2` (admin `***REMOVED***` por vpncmd):
+Creados en el hub `HUB_GRUPO2` (admin del hub por vpncmd — clave en `secrets/credenciales.md` §2):
 
 | Usuario | Uso |
 |---|---|

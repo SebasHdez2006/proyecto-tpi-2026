@@ -133,13 +133,18 @@ R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: applicat
 chk "  duplicada -> ERR_" 'ERR_' "$(body "$R")"
 
 echo "== INT-03/05/08 ofrecidas (Bearer servicio) =="
-SVC="Authorization: Bearer ***REMOVED***"
+# La API key se lee del archivo gitignored (nunca hardcodear en el repo).
+SVC_FILE="$(dirname "$0")/../../database/secrets/service_credentials.local.txt"
+SVC_KEY=$(grep '^colecturia_test=' "$SVC_FILE" | cut -d= -f2 | tr -d '[:space:]')
+if [ -z "$SVC_KEY" ]; then echo "  XX  sin service_credentials.local.txt"; FAIL=$((FAIL+1)); else
+SVC="Authorization: Bearer $SVC_KEY"
 R=$(req -H "$SVC" "$BASE/estudiantes/ST24001/cuota-mensual"); chk "cuota-mensual" 'cuota_mensual' "$(body "$R")"
 R=$(req -H "$SVC" "$BASE/estudiantes/EG24070/datos-academicos"); chk "datos-academicos" '"calidad":"EGRESADO"' "$(body "$R")"
 [ -n "$CARNE" ] && { R=$(req -H "$SVC" "$BASE/carnes/$CARNE/vigencia"); chk "carnes/vigencia" '"estado":"EMITIDO"' "$(body "$R")"; }
 R=$(req "$BASE/estudiantes/ST24001/cuota-mensual"); chk "  sin credencial -> 401" 'ERR_' "$(body "$R")"
 R=$(req -H "Authorization: Bearer svc_mala" "$BASE/estudiantes/ST24001/cuota-mensual")
 chk "  credencial mala -> 401" 'ERR_CREDENCIAL_SERVICIO_INVALIDA' "$(body "$R")"
+fi
 
 echo "== INT-17 bitácora + admin =="
 R=$(req -b "$JAR_ADMIN" "$BASE/bitacora?tamano=5"); chk "GET /bitacora" '"total"' "$(body "$R")"

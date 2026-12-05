@@ -122,7 +122,8 @@ de pruebas) ni el dominio/cert del ecosistema.
 # 1. Levantar el perfil idp (Keycloak) — ya mapea 8081:8080 (sin conflicto)
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.intranet.yml --profile idp up -d
 
-# 2. Keycloak admin: http://10.77.2.100:8081/admin  (***REMOVED*** por defecto)
+# 2. Keycloak admin: http://10.77.2.100:8081/admin
+#    (credenciales admin en secrets/credenciales.md §4 — no van en el repo)
 #    Aprovisionar realm 'tpi115' + cliente 'carne-pwa' + usuarios:
 python scripts/keycloak_setup.py
 
@@ -131,7 +132,7 @@ IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
 AUTH_ISSUER=http://10.77.2.100:8081/realms/tpi115   # = KC_HOSTNAME (iss real)
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
 AUTH_CLIENT_ID=carne-pwa
-AUTH_CLIENT_SECRET=***REMOVED***
+AUTH_CLIENT_SECRET=<el generado por scripts/keycloak_setup.py — guardar en secrets/credenciales.md>
 AUTH_AUDIENCE=account
 
 # 4. Frontend (build args en deploy/.env → Dockerfile nginx):

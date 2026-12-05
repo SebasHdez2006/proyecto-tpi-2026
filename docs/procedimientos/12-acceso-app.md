@@ -153,7 +153,7 @@ YA EN USO** (es el IdP real del login actual):
 ```sh
 cd deploy
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
-# → http://10.77.2.100:8081  (***REMOVED***; realm tpi115, cliente carne-pwa)
+# → http://10.77.2.100:8081  (credenciales admin en secrets/credenciales.md §4; realm tpi115, cliente carne-pwa)
 ```
 
 > El Keycloak local mapea **`8081:8080`** (8080 lo ocupa nginx `HTTP_PORT`) y
