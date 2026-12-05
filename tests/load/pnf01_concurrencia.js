@@ -10,11 +10,14 @@
 //   B) mixto — carga sostenida: lecturas (franjas, expediente, verificación
 //      de carné, salud) + escrituras POST /citas sobre franjas con cupo.
 //
-// Autenticación: los tokens de acceso los emite el IdP de pruebas para las
-// cuentas estudiante_load_01..40 (sembradas por seed/seed_data_v2.py). Colocar en
-// tests/load/tokens.json un objeto {"<sub>": "<access_token>", ...} — un token
-// por cuenta de carga. Alternativa: AUTH_TOKEN único (modo degradado: solo 1
-// escritura puede confirmarse por titular por RN-15).
+// Autenticación: tests/load/tokens.json mapea {"<sub>": "<credencial>"}.
+// La credencial puede ser:
+//   - un sid de sesión (UUID) -> se envía Cookie: carne_sesion=<sid>.f
+//     (la genera monitor/app.py -> Utilidades -> "Sesiones de carga";
+//      es la misma credencial que usa el navegador en producción, BFF)
+//   - un JWT -> se envía Authorization: Bearer <jwt>
+// Alternativa: AUTH_TOKEN único (modo degradado: solo 1 escritura puede
+// confirmarse por titular por RN-15).
 //
 // Variables de entorno:
 //   BASE_URL        https://localhost (defecto)
@@ -65,14 +68,15 @@ function cargarTokens() {
 }
 const TOKENS = new SharedArray('tokens', cargarTokens);
 
-function headers(token) {
-  return {
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      'X-Request-Id': encoding.b64encode(String(Math.random())).slice(0, 16),
-    },
+function headers(cred) {
+  const h = {
+    'Content-Type': 'application/json',
+    'X-Request-Id': encoding.b64encode(String(Math.random())).slice(0, 16),
   };
+  // JWT (dos puntos) -> Bearer; sid de sesión (UUID, sin puntos) -> cookie BFF.
+  if (cred && cred.includes('.')) h['Authorization'] = `Bearer ${cred}`;
+  else if (cred) h['Cookie'] = `carne_sesion=${cred}.f`;
+  return { headers: h };
 }
 
 function tokenDe(vu) {

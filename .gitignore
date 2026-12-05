@@ -27,6 +27,7 @@ Thumbs.db
 
 # Test artifacts
 tests/load/results/
+tests/load/tokens.json
 
 # Credenciales de servicio generadas por el seed (RN-21)
 database/secrets/
