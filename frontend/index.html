@@ -1,12 +1,19 @@
 <!doctype html>
-<html lang="es" data-bs-theme="dark">
+<html lang="es" data-theme="dark" data-bs-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#121212" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <title>Carné Institucional — UES</title>
+    <title>Carné Institucional UES</title>
+    <script>
+      try {
+        const tema = localStorage.getItem('tpi115-theme') === 'light' ? 'light' : 'dark'
+        document.documentElement.dataset.theme = tema
+        document.documentElement.dataset.bsTheme = tema
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
