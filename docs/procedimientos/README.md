@@ -27,6 +27,7 @@
 | Tengo las **credenciales del docente** y quiero la lista de tareas marca-por-marca | [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md) |
 | Quiero hacer **commits, push, pull** o deshacer cambios en git | [`14-devops-git.md`](14-devops-git.md) |
 | Acabo de **clonar el repo** y quiero montar mi entorno de desarrollo | [`15-devops-entorno-desarrollo.md`](15-devops-entorno-desarrollo.md) |
+| Quiero **crear/editar/borrar cuentas u objetos** en la BD sin la app | [`16-monitor-crud.md`](16-monitor-crud.md) |
 
 > Los manuales `05` a `10` están en `docs/procedimientos/` con sus nombres
 > reales de archivo (ver la tabla).
