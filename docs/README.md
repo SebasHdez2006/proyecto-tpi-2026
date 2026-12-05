@@ -17,6 +17,8 @@
 | [`pruebas.md`](pruebas.md) | Documentación de pruebas: suites unitarias de capa de datos, humo E2E, carga k6 y prueba entre grupos por VPN. |
 | [`manual-usuario.md`](manual-usuario.md) | Manual de usuario: login, expediente, foto, citas, carné y carta por rol. |
 | [`manual-despliegue.md`](manual-despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
+| [`diseno-ui.md`](diseno-ui.md) | Sistema de diseño implementado: tokens, temas, componentes, estructura de vistas, errores/offline y verificación. |
+| [`plan-rediseno-ui-ux.md`](plan-rediseno-ui-ux.md) | Plan de rediseño UI/UX por fases (documento de trabajo del que salió `diseno-ui.md`). |
 
 ## Procedimientos (runbooks paso a paso)
 
