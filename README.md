@@ -64,6 +64,43 @@ uvicorn app.main:app --reload
 cd frontend && npm install && npm run dev
 ```
 
+## Arranque del servidor — launcher
+
+`launcher/` es una GUI de escritorio (tkinter, **sin dependencias**) que
+hace el encendido completo del sistema con un botón — automatiza el
+procedimiento 17:
+
+```sh
+python launcher/app.py        # o doble clic en launcher/Arrancar-Servidor.bat
+```
+
+- **Modo INTRANET**: verifica Docker → conecta la VPN (vpncmd) → detecta la
+  IP `10.77.2.x` real → reescribe los `.env` afectados con backup `.bak` →
+  `compose up -d --profile idp` (`--build` solo si cambian los `VITE_*`) →
+  health checks con reintentos. Botones extra: **Detectar IP**, **Regenerar
+  cert** (mkcert) y **Actualizar Keycloak** (redirect URIs por Admin API)
+  para cuando la IP VPN cambia.
+- **Modo INTERNET**: ya preparado para el despliegue público — dominio,
+  IdP campus, client OIDC y override `docker-compose.internet.yml`.
+
+Los campos se guardan en `launcher/config.json` (gitignored).
+
+## Monitor CRUD
+
+`monitor/` es un panel web **local** (FastAPI + SPA en `http://localhost:8090`)
+para gestionar cuentas y objetos de la base de datos sin pasar por la app:
+CRUD por tabla, sync de usuarios OIDC del IdP, alta manual de cuentas y
+generador de sesiones para las pruebas k6. Requiere la credencial del
+usuario **migrador** — nunca se expone. Guía completa:
+[`docs/procedimientos/16-monitor-crud.md`](docs/procedimientos/16-monitor-crud.md).
+
+```sh
+pip install -r monitor/requirements.txt
+MONITOR_DATABASE_URL=postgresql://tpi115:<clave>@localhost:55432/tpi115 \
+REDIS_URL=redis://localhost:56379/0 \
+python monitor/app.py
+```
+
 ## Despliegue en el servidor VPN del grupo (HUB_GRUPO2)
 
 La app se sirve desde el equipo del coordinador conectado a la VPN
@@ -118,11 +155,14 @@ cd backend && alembic upgrade head --sql
 backend/    FastAPI — api/v1 (info, sesion, titulares, documentos, admin, ofrecidas, health), core/config+deps+errors, db, models, services, alembic/
 frontend/   React+Vite PWA — App.jsx, api.js, vistas/, components/, i18n/, lib/, styles/
 deploy/     nginx (plantilla envsubst), Dockerfile multi-stage, docker-compose + overrides, envs, certs
+monitor/    Panel CRUD standalone (:8090) — cuentas/objetos, sync OIDC, tokens k6 (proc.16)
+launcher/   GUI de arranque del servidor — modos intranet/internet, botón "Iniciar todo" (proc.17)
 database/   schema/schema_v2.sql (DDL idempotente), seed/ (seed_data_v2.py + requirements),
             stubs/stubs_map.json (montado en contenedores), secrets/ (gitignored)
 docs/       README.md (índice) + tecnico/ (referencia) + manuales/ (usuario, despliegue,
-            riesgos, demo/) + procedimientos/ (runbooks) + pruebas/ (por rol) + vpn/ + curso/
-tests/      unit/ (pytest capa de datos ST-11..17), e2e/ (smoke E2E), load/ (k6), ui/ (Playwright+axe)
+            riesgos, demo/) + procedimientos/ (runbooks 01-17) + pruebas/ (por rol) + vpn/ + curso/
+tests/      unit/ (pytest datos ST-11..17), api/ (pytest routers FastAPI), e2e/ (smoke E2E),
+            load/ (k6), ui/ (Playwright+axe)
 scripts/oidc/  Aprovisionamiento y pruebas del IdP Keycloak local
 legacy/     versión anterior del proyecto (referencia)
 ```

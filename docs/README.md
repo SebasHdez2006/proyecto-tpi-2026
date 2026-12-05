@@ -62,6 +62,11 @@
 | [`10-actualizacion.md`](procedimientos/10-actualizacion.md) | Llevar cambios al servidor |
 | [`11-imagenes-docker.md`](procedimientos/11-imagenes-docker.md) | Imágenes Docker: rebuild selectivo, tags de rollback, limpieza |
 | [`12-acceso-app.md`](procedimientos/12-acceso-app.md) | Todas las vías de acceso: VPN, localhost, dev, PWA, internet futuro |
+| [`13-checklist-credenciales-docente.md`](procedimientos/13-checklist-credenciales-docente.md) | Checklist ejecutable post-credenciales del docente |
+| [`14-devops-git.md`](procedimientos/14-devops-git.md) | Commits, push, pull, deshacer cambios en git |
+| [`15-devops-entorno-desarrollo.md`](procedimientos/15-devops-entorno-desarrollo.md) | Montar el entorno desde un clone limpio |
+| [`16-monitor-crud.md`](procedimientos/16-monitor-crud.md) | Monitor CRUD: crear/editar/borrar cuentas y objetos |
+| [`17-arranque-y-apagado.md`](procedimientos/17-arranque-y-apagado.md) | Encendido del PC, apagado y cambio de IP (+ launcher) |
 
 ## Por etapa del curso
 
