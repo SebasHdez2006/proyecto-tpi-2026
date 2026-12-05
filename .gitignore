@@ -40,3 +40,7 @@ tests/e2e/.foto_smoke.jpg
 # Excepción: la CA pública de mkcert SÍ se versiona (los compañeros la instalan)
 !deploy/certs/mkcert-rootCA.pem
 tools/
+
+# Launcher: config local del usuario y backups de .env/certs que genera
+launcher/config.json
+*.bak

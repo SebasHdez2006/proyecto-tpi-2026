@@ -236,16 +236,35 @@ otra IP del rango — no es un error, es DHCP.
   estabiliza una IP, migrar todo a `registro-g2.duckdns.org` (ya está en
   los redirect URIs y SAN del cert) y solo cambiaría el DNS, no la config.
 
-## 6. Automatización opcional — arranque de 1 clic
+## 6. Automatización — el launcher
 
-Para no depender de la memoria ni del checklist manual:
+Existe una **GUI de escritorio** que hace todo el §2 (y el §5 cuando la IP
+cambia) con un botón: `launcher/` — ver `launcher/README.md`.
+
+```sh
+python launcher/app.py          # o doble clic en launcher/Arrancar-Servidor.bat
+```
+
+**INICIAR TODO** (modo INTRANET): Docker check → conecta la VPN → detecta la
+IP real → reescribe los `.env` afectados (con backup `.bak`) →
+`compose up -d --profile idp [--build si cambiaron VITE_*]` → health checks
+con reintentos → avisos si falta cert/Keycloak para la nueva IP.
+
+Incluye botones para **Detectar IP**, **Regenerar cert** (mkcert),
+**Actualizar Keycloak** (redirect URIs por Admin API) y **Abrir app**.
+Los campos se guardan en `launcher/config.json`.
+
+**Modo INTERNET** ya está preparado en el mismo launcher (selector arriba):
+campos de dominio/IdP/secret y flujo con `docker-compose.internet.yml` —
+queda listo para cuando lleguen las credenciales del docente (proc. 13).
+
+Configuración manual equivalente (si no usas el launcher):
 
 | Qué | Cómo |
 |---|---|
 | Docker Desktop al login | Settings → General → ✅ "Start Docker Desktop when you sign in" |
 | **Restart policies faltantes** (recomendado) | Agregar `restart: unless-stopped` a `nginx`, `postgres`, `redis` (y `frontend`) en `docker-compose.yml` → todo el stack se auto-sana tras reinicio de Docker, sin `compose up` |
 | VPN autoconnect | En SoftEther Client Manager: conexión → opciones de autoconexión; o en Programador de tareas de Windows al iniciar sesión:<br>`"C:\Program Files\SoftEther VPN Client\vpncmd.exe" /CLIENT /CMD AccountConnect g2_david_hernandez` |
-| Script único | `arrancar-servidor.bat` en el escritorio: connect VPN + `compose up -d` + `curl` health |
 
 ## 7. Checklist final de encendido (copiar/pegar)
 
