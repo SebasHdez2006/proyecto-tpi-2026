@@ -1,0 +1,93 @@
+/* Base del sistema: tipografía, foco, impresión, contraste forzado y movimiento.
+   Plan: docs/plan-rediseno-ui-ux.md §4.6, §9, §10, §11 */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+::selection { background: rgb(var(--accent-rgb) / .22); }
+
+/* Jerarquía tipográfica: serif para títulos, sans para interfaz */
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.panel-title, .app-title, .login-title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+h1, .h1 { font-size: var(--fs-2xl); line-height: 1.25; }
+h2, .h2, .panel-title { font-size: var(--fs-xl); line-height: 1.3; }
+h3, .h3 { font-size: var(--fs-lg); line-height: 1.35; }
+p { max-width: 68ch; }
+a { color: var(--accent-text); }
+
+code, kbd, samp, pre, .font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Cifras tabulares para carné, fechas e importes */
+.tnum {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+/* Foco visible: anillo de 2 px con separación del color de fondo */
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) { outline: none; }
+
+/* ---------- Materiales ---------- */
+/* Relieve suave: solo elementos que se tocan (tarjetas neu, controles) */
+.neu-raised { box-shadow: var(--shadow-raised-sm); }
+.neu-raised-lg { box-shadow: var(--shadow-raised-lg); }
+.neu-inset { box-shadow: var(--shadow-inset); }
+
+/* Papel: superficies de lectura, planas */
+.paper {
+  background: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-surface);
+}
+
+/* ---------- Movimiento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- Alto contraste forzado ---------- */
+@media (forced-colors: active) {
+  .neu-raised, .neu-raised-lg, .neu-inset,
+  .summary-panel, .nav-pills .nav-link.active {
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+  :focus-visible { outline: 2px solid Highlight; }
+}
+
+/* ---------- Impresión (carta y carné) ---------- */
+@media print {
+  body { background: #fff; }
+  .no-print, .appbar, .app-footer, .bottom-nav { display: none !important; }
+  .carnet-print-root { box-shadow: none !important; }
+}

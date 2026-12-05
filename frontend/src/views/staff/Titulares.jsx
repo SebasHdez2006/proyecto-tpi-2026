@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../../api'
+import { LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
+import { PaginationControls } from '../../components/ui/Panel.jsx'
+
+export default function Titulares({ rol }) {
+  const [items, setItems] = useState(null)
+  const [cargando, setCargando] = useState(true)
+  const [q, setQ] = useState('')
+  const [msg, setMsg] = useState('')
+  const [editando, setEditando] = useState(null)
+  const [pagina, setPagina] = useState(0)
+  const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
+    facultad_codigo: 'FIA', tipo_carta: 'ORDINARIA', carta_referencia: '' })
+  const cargar = useCallback(() => {
+    setCargando(true)
+    api.titulares({ q, tamano: 50 })
+      .then((d) => setItems(d.items))
+      .catch((e) => setMsg(e.message))
+      .finally(() => setCargando(false))
+  }, [q])
+  useEffect(cargar, [cargar])
+  useEffect(() => setPagina(0), [q])
+  const crear = async () => {
+    try { await api.crearTitular(nuevo); setMsg('Titular creado'); cargar() }
+    catch (e) { setMsg(e.message) }
+  }
+  const inactivar = async (id) => {
+    try { await api.inactivarTitular(id); setMsg('Titular inactivado'); cargar() }
+    catch (e) { setMsg(e.message) }
+  }
+  const abrirEdicion = async (t) => {
+    try {
+      const e = await api.elegibilidad(t.id)
+      setEditando({
+        titular: e.titular,
+        form: {
+          nombre_completo: e.titular.nombre_completo, telefono: e.titular.telefono ?? '',
+          correo: e.titular.correo ?? '', direccion: e.titular.direccion ?? '',
+          facultad_codigo: e.titular.facultad_codigo, escuela_codigo: e.titular.escuela_codigo ?? '',
+          carrera_codigo: e.titular.carrera_codigo ?? '',
+        },
+        acad: e.datos_academicos ? {
+          calidad: e.datos_academicos.calidad,
+          cum: e.datos_academicos.cum ?? '',
+          carrera_finalizada: e.datos_academicos.carrera_finalizada ?? false,
+          cuota_mensual: e.datos_academicos.cuota_mensual ?? '',
+        } : null,
+      })
+    } catch (e) { setMsg(e.message) }
+  }
+  const guardar = async () => {
+    const { titular, form, acad } = editando
+    try {
+      await api.editarTitular(titular.id, Object.fromEntries(
+        Object.entries(form).filter(([, v]) => v !== '' && v != null)))
+      if (titular.tipo === 'ESTUDIANTE' && acad) {
+        const body = {}
+        if (acad.calidad) body.calidad = acad.calidad
+        if (acad.cum !== '') body.cum = parseFloat(acad.cum)
+        if (acad.carrera_finalizada != null) body.carrera_finalizada = acad.carrera_finalizada
+        if (acad.cuota_mensual !== '') body.cuota_mensual = parseFloat(acad.cuota_mensual)
+        if (Object.keys(body).length) await api.editarDatosAcademicos(titular.id, body)
+      }
+      setEditando(null); setMsg('Datos guardados'); cargar()
+    } catch (e) { setMsg(`${e.status} ${e.message}`) }
+  }
+  const lista = items || []
+  const porPagina = 15
+  const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
+  const paginaActual = Math.min(pagina, totalPaginas - 1)
+  const listaPagina = lista.slice(paginaActual * porPagina, (paginaActual + 1) * porPagina)
+  return (
+    <section className="panel-section">
+      <div className="panel-body">
+        <h2 className="panel-title">Gestionar datos personales</h2>
+        <div className="mb-3" style={{ maxWidth: 460 }}>
+          <label className="form-label small" htmlFor="buscar-titulares">Buscar titular</label>
+          <input id="buscar-titulares" className="form-control" placeholder="Identificador o nombre" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="form-text">La tabla se actualiza al escribir.</div>
+        </div>
+        {msg && <div className="alert alert-info small py-2">{msg}</div>}
+        {items === null ? <LoadingBlock label="Cargando titulares" lines={4} /> : (
+        <div className="table-responsive">
+          <table className="table table-sm align-middle table-mobile-stack">
+            <thead><tr><th className="d-none d-md-table-cell">ID</th><th>Identificador</th><th>Nombre</th><th className="d-none d-lg-table-cell">Tipo</th><th>Estado</th><th /></tr></thead>
+            <tbody>
+              {listaPagina.map((t) => (
+                <tr key={t.id}>
+                  <td className="d-none d-md-table-cell" data-label="ID">{t.id}</td><td data-label="Identificador"><code>{t.identificador}</code></td><td data-label="Nombre">{t.nombre_completo}</td>
+                  <td className="d-none d-lg-table-cell" data-label="Tipo">{t.tipo}</td>
+                  <td data-label="Estado"><StatusBadge value={t.estado} /></td>
+                  <td className="text-nowrap actions-cell">
+                    <button className="btn btn-outline-primary btn-sm me-1" onClick={() => abrirEdicion(t)}>Editar</button>
+                    {t.estado === 'ACTIVO' && rol !== 'USUARIO' &&
+                      <button className="btn btn-outline-danger btn-sm" onClick={() => inactivar(t.id)}>Inactivar</button>}
+                  </td>
+                </tr>
+              ))}
+              {!items.length && <tr><td colSpan="6" className="text-muted text-center py-3">Sin resultados</td></tr>}
+            </tbody>
+          </table>
+          <PaginationControls pagina={paginaActual} total={lista.length} porPagina={porPagina} onChange={setPagina} />
+        </div>
+        )}
+        {cargando && items !== null && <p className="small text-muted mt-2" role="status">Actualizando resultados...</p>}
+        {editando && (
+          <div className="border rounded p-3 mb-3" style={{ background: 'var(--md-surface-high)' }}>
+            <h3 className="h6">Editar: {editando.titular.nombre_completo} <code className="small">{editando.titular.identificador}</code></h3>
+            <div className="row g-2">
+              <div className="col-md-6"><label className="small">Nombre completo</label>
+                <input className="form-control form-control-sm" aria-label="Nombre completo" value={editando.form.nombre_completo}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, nombre_completo: e.target.value } })} /></div>
+              <div className="col-md-3"><label className="small">Teléfono</label>
+                <input className="form-control form-control-sm" aria-label="Teléfono" value={editando.form.telefono}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, telefono: e.target.value } })} /></div>
+              <div className="col-md-3"><label className="small">Correo</label>
+                <input className="form-control form-control-sm" aria-label="Correo" value={editando.form.correo}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, correo: e.target.value } })} /></div>
+              <div className="col-md-6"><label className="small">Dirección</label>
+                <input className="form-control form-control-sm" aria-label="Dirección" value={editando.form.direccion}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, direccion: e.target.value } })} /></div>
+              <div className="col-md-2"><label className="small">Facultad</label>
+                <select className="form-select form-select-sm" aria-label="Facultad" value={editando.form.facultad_codigo}
+                        onChange={(e) => setEditando({ ...editando, form: { ...editando.form, facultad_codigo: e.target.value } })}>
+                  {['FIA', 'FCA', 'FCAH'].map((f) => <option key={f}>{f}</option>)}</select></div>
+              <div className="col-md-2"><label className="small">Escuela</label>
+                <input className="form-control form-control-sm" aria-label="Escuela" value={editando.form.escuela_codigo}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, escuela_codigo: e.target.value } })} /></div>
+              <div className="col-md-2"><label className="small">Carrera</label>
+                <input className="form-control form-control-sm" aria-label="Carrera" value={editando.form.carrera_codigo}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, carrera_codigo: e.target.value } })} /></div>
+            </div>
+            {editando.titular.tipo === 'ESTUDIANTE' && editando.acad && (
+              <>
+                <h4 className="h6 mt-3">Datos académicos</h4>
+                <div className="row g-2">
+                  <div className="col-md-3"><label className="small">Calidad</label>
+                    <select className="form-select form-select-sm" aria-label="Calidad académica" value={editando.acad.calidad}
+                            onChange={(e) => setEditando({ ...editando, acad: { ...editando.acad, calidad: e.target.value } })}>
+                      {['ESTUDIANTE', 'EGRESADO', 'GRADUADO'].map((c) => <option key={c}>{c}</option>)}</select></div>
+                  <div className="col-md-2"><label className="small">CUM (0 a 10)</label>
+                    <input className="form-control form-control-sm" aria-label="CUM" type="number" step="0.1" min="0" max="10"
+                           value={editando.acad.cum}
+                           onChange={(e) => setEditando({ ...editando, acad: { ...editando.acad, cum: e.target.value } })} /></div>
+                  <div className="col-md-3 d-flex align-items-end">
+                    <div className="form-check">
+                      <input className="form-check-input" type="checkbox" id="fin-carrera"
+                             checked={!!editando.acad.carrera_finalizada}
+                             onChange={(e) => setEditando({ ...editando, acad: { ...editando.acad, carrera_finalizada: e.target.checked } })} />
+                      <label className="form-check-label small" htmlFor="fin-carrera">Carrera finalizada</label>
+                    </div></div>
+                  <div className="col-md-2"><label className="small">Cuota mensual $</label>
+                    <input className="form-control form-control-sm" aria-label="Cuota mensual" type="number" step="0.01" min="0"
+                           value={editando.acad.cuota_mensual}
+                           onChange={(e) => setEditando({ ...editando, acad: { ...editando.acad, cuota_mensual: e.target.value } })} /></div>
+                </div>
+              </>
+            )}
+            <div className="mt-3 d-flex gap-2">
+              <button className="btn btn-primary btn-sm" onClick={guardar}>Guardar</button>
+              <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditando(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+        {rol !== 'USUARIO' && (
+          <details className="mt-3"><summary className="small">Nuevo titular</summary>
+            <div className="row g-2 mt-1">
+              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Identificador del nuevo titular" placeholder="Identificador" value={nuevo.identificador} onChange={(e) => setNuevo({ ...nuevo, identificador: e.target.value })} /></div>
+              <div className="col-md-2"><select className="form-select form-select-sm" aria-label="Tipo de nuevo titular" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}>
+                {['ESTUDIANTE', 'DOCENTE', 'EMPLEADO'].map((t) => <option key={t}>{t}</option>)}</select></div>
+              <div className="col-md-4"><input className="form-control form-control-sm" aria-label="Nombre completo del nuevo titular" placeholder="Nombre completo" value={nuevo.nombre_completo} onChange={(e) => setNuevo({ ...nuevo, nombre_completo: e.target.value })} /></div>
+              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Facultad del nuevo titular" placeholder="Facultad (ej. FIA)" value={nuevo.facultad_codigo} onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value })} /></div>
+              <div className="col-md-4"><input className="form-control form-control-sm" aria-label="Carta de referencia" placeholder="Carta referencia" value={nuevo.carta_referencia} onChange={(e) => setNuevo({ ...nuevo, carta_referencia: e.target.value })} /></div>
+              <div className="col-md-2"><button className="btn btn-primary btn-sm" onClick={crear}>Crear</button></div>
+            </div>
+          </details>
+        )}
+      </div>
+    </section>
+  )
+}

@@ -1,6 +1,10 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import 'bootstrap/dist/css/bootstrap.min.css'
+import './styles/tokens.css'
+import './styles/fonts.css'
+import './styles/bootstrap-theme.css'
+import './styles/base.css'
 import './styles.css'
 import App from './App.jsx'
 

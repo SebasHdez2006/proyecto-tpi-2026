@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../../api'
+import FotoImg from '../../components/ui/FotoImg.jsx'
+import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
+import { PanelHeader, PaginationControls } from '../../components/ui/Panel.jsx'
+
+export default function GestionarFotos() {
+  const [items, setItems] = useState(undefined)
+  const [msg, setMsg] = useState(null)
+  const [seleccionadas, setSeleccionadas] = useState(new Set())
+  const [procesando, setProcesando] = useState(false)
+  const [pagina, setPagina] = useState(0)
+  const cargar = useCallback(() => {
+    setItems(undefined)
+    setSeleccionadas(new Set())
+    api.fotosPendientes().then((d) => setItems(d.items)).catch((e) => {
+      setItems([])
+      setMsg({ type: 'danger', text: e.message })
+    })
+  }, [])
+  useEffect(cargar, [cargar])
+
+  const confirmar = async (fid) => {
+    setProcesando(true)
+    try {
+      await api.confirmarFoto(fid, true)
+      setMsg({ type: 'success', text: 'Fotografía confirmada.' })
+      cargar()
+    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    finally { setProcesando(false) }
+  }
+  const quitar = async (fid) => {
+    setProcesando(true)
+    try {
+      await api.eliminarFoto(fid)
+      setMsg({ type: 'success', text: 'Fotografía eliminada.' })
+      cargar()
+    } catch (e) { setMsg({ type: 'danger', text: e.message }) }
+    finally { setProcesando(false) }
+  }
+
+  const alternar = (fid) => {
+    const next = new Set(seleccionadas)
+    if (next.has(fid)) next.delete(fid)
+    else next.add(fid)
+    setSeleccionadas(next)
+  }
+  const lista = items || []
+  const porPagina = 12
+  const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
+  const paginaActual = Math.min(pagina, totalPaginas - 1)
+  const listaPagina = lista.slice(paginaActual * porPagina, (paginaActual + 1) * porPagina)
+  const alternarTodas = () => {
+    const idsPagina = listaPagina.map((f) => f.id)
+    const todas = idsPagina.length && idsPagina.every((id) => seleccionadas.has(id))
+    const next = new Set(seleccionadas)
+    if (todas) idsPagina.forEach((id) => next.delete(id))
+    else idsPagina.forEach((id) => next.add(id))
+    setSeleccionadas(next)
+  }
+  const confirmarLote = async () => {
+    if (!seleccionadas.size) return
+    setProcesando(true)
+    setMsg(null)
+    let ok = 0
+    const errores = []
+    for (const fid of seleccionadas) {
+      try {
+        await api.confirmarFoto(fid, true)
+        ok += 1
+      } catch (e) { errores.push(`#${fid}: ${e.message}`) }
+    }
+    setProcesando(false)
+    if (errores.length) setMsg({ type: 'danger', text: `${ok} confirmada(s). Errores: ${errores.join(' | ')}` })
+    else setMsg({ type: 'success', text: `${ok} fotografía(s) confirmada(s).` })
+    cargar()
+  }
+
+  return (
+    <section className="panel-section">
+      <PanelHeader
+        title="Gestionar fotografías"
+        description="Cola de fotografías cargadas que requieren confirmación presencial."
+        actions={<button type="button" className="btn btn-outline-primary btn-sm" onClick={cargar} disabled={items === undefined || procesando}>Actualizar</button>}
+      />
+      <div className="panel-body">
+        <InlineNotice type={msg?.type}>{msg?.text}</InlineNotice>
+        {items === undefined ? <LoadingBlock label="Cargando cola de fotografías" lines={4} /> : (
+          <>
+            {!!lista.length && (
+              <div className="batch-bar">
+                <label className="d-flex align-items-center gap-2 mb-0">
+                  <input type="checkbox" className="form-check-input mt-0" checked={!!listaPagina.length && listaPagina.every((f) => seleccionadas.has(f.id))}
+                         onChange={alternarTodas} aria-label="Seleccionar todas las fotografías" />
+                  <span>{seleccionadas.size} seleccionada(s)</span>
+                </label>
+                <button type="button" className="btn btn-success btn-sm" disabled={!seleccionadas.size || procesando} onClick={confirmarLote}>
+                  {procesando ? 'Procesando...' : 'Confirmar seleccionadas'}
+                </button>
+              </div>
+            )}
+            {!!lista.length && (
+              <div className="table-responsive mt-3">
+                <table className="table table-sm align-middle table-mobile-stack">
+                  <thead><tr><th>Sel.</th><th>Foto</th><th>Titular</th><th className="d-none d-lg-table-cell">Detalles</th><th>Estado</th><th className="d-none d-md-table-cell">Recibida</th><th>Acciones</th></tr></thead>
+                  <tbody>
+                    {listaPagina.map((f) => (
+                      <tr key={f.id}>
+                        <td>
+                          <input type="checkbox" className="form-check-input" checked={seleccionadas.has(f.id)} onChange={() => alternar(f.id)}
+                                 aria-label={`Seleccionar fotografía ${f.id}`} />
+                        </td>
+                        <td data-label="Foto"><FotoImg fid={f.id} alt={`Fotografía ${f.id}`} /></td>
+                        <td data-label="Titular"><code>{f.identificador}</code><div className="small text-muted">{f.titular}</div></td>
+                        <td className="small d-none d-lg-table-cell">
+                          {f.formato}, {(f.tamano_bytes / 1024).toFixed(0)} KB, {f.origen}
+                          {f.vinculada_a_carne && <div className="mt-1"><StatusBadge value="Vinculada a carné" tone="warning" /></div>}
+                        </td>
+                        <td data-label="Estado"><StatusBadge value={f.estado} /></td>
+                        <td className="small text-muted d-none d-md-table-cell" data-label="Recibida">{f.creado_en?.slice(0, 16).replace('T', ' ')}</td>
+                        <td className="text-nowrap actions-cell">
+                          <button type="button" className="btn btn-success btn-sm me-1" disabled={procesando} onClick={() => confirmar(f.id)}>Confirmar</button>
+                          {!f.vinculada_a_carne &&
+                            <button type="button" className="btn btn-outline-danger btn-sm" disabled={procesando} onClick={() => quitar(f.id)}>Eliminar</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <PaginationControls pagina={paginaActual} total={lista.length} porPagina={porPagina} onChange={setPagina} />
+              </div>
+            )}
+            {!lista.length && (
+              <EmptyState title="No hay fotografías pendientes">
+                Cuando un titular cargue una fotografía aparecerá aquí para revisión presencial.
+              </EmptyState>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

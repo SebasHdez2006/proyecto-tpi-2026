@@ -1,0 +1,317 @@
+/* Carné digital — pieza central del rediseño (plan §6.1, §7).
+   Proporción CR80 (85.6 × 54 mm). Siempre en "papel" claro: es un documento,
+   fiel al formato impreso, independiente del tema de la app. */
+
+.carnet-scene {
+  width: min(100%, 24rem);
+  margin-inline: auto;
+}
+
+.carnet-card {
+  position: relative;
+  aspect-ratio: 85.6 / 54;
+  perspective: 1400px;
+  cursor: pointer;
+  border-radius: var(--r-card);
+}
+
+.carnet-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform var(--dur-flip) var(--ease);
+}
+
+.carnet-card.is-flipped .carnet-inner { transform: rotateY(180deg); }
+
+.carnet-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: #fff;
+  color: #17181A;
+  box-shadow: var(--shadow-raised-lg);
+  border: 1px solid #C4C6CA;
+  text-align: left;
+}
+
+.carnet-back { transform: rotateY(180deg); }
+
+/* ---------- Cara: contenido compartido (frente y modo mostrar) ---------- */
+.carnet-front-bg {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  color: #17181A;
+}
+
+/* Franja roja institucional */
+.carnet-stripe {
+  flex: 0 0 24%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #B01218;
+  color: #fff;
+}
+
+.carnet-university {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.carnet-doc-type {
+  font-size: 0.58rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: .85;
+  margin-top: 1px;
+}
+
+.carnet-body {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 12px 8px;
+  min-height: 0;
+}
+
+/* Marco de foto hundido, proporción 3:4 */
+.carnet-photo {
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 4;
+  height: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #E9EBEE;
+  box-shadow: var(--shadow-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #80838A;
+  font-size: 0.62rem;
+}
+
+.carnet-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.carnet-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.carnet-name {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.02rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: box-orient;
+  box-orient: vertical;
+}
+
+.carnet-sub {
+  font-size: 0.72rem;
+  color: #5F6269;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.carnet-codigo {
+  font-size: 1.28rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.1;
+}
+
+.carnet-meta {
+  font-size: 0.64rem;
+  color: #5F6269;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.carnet-qr {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  align-self: center;
+}
+
+.carnet-qr img {
+  width: 58px;
+  height: 58px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.carnet-qr-caption {
+  font-size: 0.52rem;
+  color: #5F6269;
+  text-align: center;
+  max-width: 64px;
+  line-height: 1.2;
+}
+
+/* ---------- Reverso ---------- */
+.carnet-back-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 16px;
+  text-align: center;
+}
+
+.carnet-back-title {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.carnet-back-rule {
+  width: 56px;
+  height: 3px;
+  background: #B01218;
+  border-radius: 2px;
+}
+
+.carnet-back-qr img {
+  width: 108px;
+  height: 108px;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.carnet-back-codigo {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.carnet-back-text {
+  font-size: 0.68rem;
+  color: #5F6269;
+  line-height: 1.45;
+  max-width: 30ch;
+}
+
+.carnet-back-vigencia {
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ---------- Acciones y modo mostrar ---------- */
+.carnet-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: center;
+  margin-top: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.carnet-hint {
+  margin-top: var(--sp-2);
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.carnet-mostrar {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+}
+
+.carnet-mostrar-scene {
+  width: min(92vw, 30rem);
+}
+
+.carnet-mostrar-close {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-4);
+}
+
+.carnet-mostrar-hint {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* Tarjeta estática (modo mostrar): mismo contenido, sin 3D */
+.carnet-card-static {
+  position: relative;
+  aspect-ratio: 85.6 / 54;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-raised-lg);
+  border: 1px solid #C4C6CA;
+}
+
+.carnet-card-static .carnet-front-bg { height: 100%; }
+
+/* ---------- Impresión: solo el frente, a tamaño real CR80 ---------- */
+.carnet-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page { margin: 6mm; }
+  body * { visibility: hidden; }
+  .carnet-print-sheet,
+  .carnet-print-sheet * { visibility: visible; }
+  .carnet-print-sheet {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 85.6mm;
+    height: 54mm;
+    background: #fff;
+    color: #17181A;
+    font-family: var(--font-sans);
+    overflow: hidden;
+    box-shadow: none !important;
+    border: 0.4mm solid #000;
+  }
+}

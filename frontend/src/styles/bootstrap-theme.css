@@ -1,0 +1,193 @@
+/* Re-tema de Bootstrap 5.3 por variables (plan §4.7).
+   Bootstrap compila los colores de .btn-*, .alert-* y demás variantes como
+   literales; hay que pisar sus --bs-* locales, no solo los globales. */
+
+:root {
+  /* Globales */
+  --bs-primary: var(--accent);
+  --bs-primary-rgb: var(--accent-rgb);
+  --bs-body-bg: var(--bg);
+  --bs-body-color: var(--text);
+  --bs-emphasis-color: var(--text);
+  --bs-emphasis-color-rgb: 23 24 26;
+  --bs-secondary-color: var(--text-2);
+  --bs-secondary-color-rgb: 95 98 105;
+  --bs-tertiary-color: var(--text-3);
+  --bs-tertiary-color-rgb: 100 103 109;
+  --bs-link-color: var(--accent-text);
+  --bs-link-color-rgb: var(--accent-rgb);
+  --bs-link-hover-color: var(--accent-press);
+  --bs-link-hover-color-rgb: var(--accent-rgb);
+  --bs-border-color: var(--border);
+  --bs-border-color-translucent: var(--border);
+  --bs-border-radius: var(--r-ctl);
+  --bs-border-radius-sm: 8px;
+  --bs-border-radius-lg: var(--r-surface);
+  --bs-border-radius-xl: var(--r-card);
+  --bs-border-radius-pill: var(--r-chip);
+  --bs-font-sans-serif: var(--font-sans);
+  --bs-body-font-family: var(--font-sans);
+  --bs-body-font-size: var(--fs-base);
+  --bs-body-line-height: 1.5;
+
+  /* Estados semánticos de Bootstrap */
+  --bs-success: var(--ok);
+  --bs-success-rgb: var(--ok-rgb);
+  --bs-warning: var(--warn);
+  --bs-warning-rgb: var(--warn-rgb);
+  --bs-danger: var(--danger);
+  --bs-danger-rgb: var(--danger-rgb);
+  --bs-info: var(--info);
+  --bs-info-rgb: var(--info-rgb);
+  --bs-secondary: var(--text-3);
+  --bs-secondary-rgb: var(--info-rgb);
+
+  /* Formularios */
+  --bs-input-bg: var(--field);
+  --bs-input-color: var(--text);
+  --bs-input-border-color: var(--border-ctl);
+  --bs-input-placeholder-color: var(--text-3);
+  --bs-input-focus-border-color: var(--accent);
+  --bs-input-focus-box-shadow: var(--focus-ring);
+  --bs-form-valid-border-color: var(--ok);
+  --bs-form-invalid-border-color: var(--danger);
+  --bs-form-check-input-bg: var(--field);
+  --bs-form-check-input-border: 1px solid var(--border-ctl);
+  --bs-form-check-input-checked-bg-color: var(--accent);
+  --bs-form-check-input-checked-border-color: var(--accent);
+
+  /* Tablas */
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--text-2);
+  --bs-table-border-color: var(--border);
+  --bs-table-striped-bg: var(--surface-2);
+  --bs-table-hover-bg: rgb(var(--accent-rgb) / .06);
+  --bs-table-active-bg: rgb(var(--accent-rgb) / .1);
+
+  /* Listas */
+  --bs-list-group-bg: var(--paper);
+  --bs-list-group-color: var(--text);
+  --bs-list-group-border-color: var(--border);
+  --bs-list-group-hover-bg: var(--surface-2);
+  --bs-list-group-action-hover-bg: var(--surface-2);
+  --bs-list-group-action-active-bg: var(--accent-soft);
+  --bs-list-group-action-active-color: var(--accent-text);
+
+  /* Tarjetas y alertas */
+  --bs-card-bg: var(--paper);
+  --bs-card-color: var(--text);
+  --bs-card-border-color: var(--border);
+  --bs-card-cap-bg: var(--surface-2);
+  --bs-card-cap-color: var(--text);
+  --bs-alert-bg: var(--info-bg);
+  --bs-alert-color: var(--text);
+  --bs-alert-border-color: var(--border);
+
+  /* Badges */
+  --bs-badge-color: var(--text);
+
+  /* ---------- Botones (colores compilados por variante) ---------- */
+  .btn-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--accent);
+    --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--accent-hover);
+    --bs-btn-hover-border-color: var(--accent-hover);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--accent-press);
+    --bs-btn-active-border-color: var(--accent-press);
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: var(--accent);
+    --bs-btn-disabled-border-color: var(--accent);
+    --bs-btn-disabled-opacity: .45;
+  }
+  .btn-success {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--ok-fill);
+    --bs-btn-border-color: var(--ok-fill);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--ok-fill);
+    --bs-btn-hover-border-color: var(--ok-fill);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--ok-fill);
+    --bs-btn-active-border-color: var(--ok-fill);
+    --bs-btn-disabled-opacity: .45;
+  }
+  .btn-danger {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--danger-fill);
+    --bs-btn-border-color: var(--danger-fill);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--danger-fill);
+    --bs-btn-hover-border-color: var(--danger-fill);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--danger-fill);
+    --bs-btn-active-border-color: var(--danger-fill);
+    --bs-btn-disabled-opacity: .45;
+  }
+  .btn-outline-primary {
+    --bs-btn-color: var(--accent-text);
+    --bs-btn-border-color: var(--border-ctl);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--accent);
+    --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--accent-press);
+    --bs-btn-active-border-color: var(--accent-press);
+  }
+  .btn-outline-secondary {
+    --bs-btn-color: var(--text-2);
+    --bs-btn-border-color: var(--border-ctl);
+    --bs-btn-hover-color: var(--text);
+    --bs-btn-hover-bg: var(--surface-2);
+    --bs-btn-hover-border-color: var(--text-3);
+    --bs-btn-active-color: var(--text);
+    --bs-btn-active-bg: var(--surface-2);
+    --bs-btn-active-border-color: var(--text-3);
+  }
+  .btn-outline-danger {
+    --bs-btn-color: var(--danger);
+    --bs-btn-border-color: var(--danger);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--danger-fill);
+    --bs-btn-hover-border-color: var(--danger-fill);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--danger-fill);
+    --bs-btn-active-border-color: var(--danger-fill);
+  }
+  .btn-secondary {
+    --bs-btn-color: var(--text);
+    --bs-btn-bg: var(--surface-2);
+    --bs-btn-border-color: var(--border-ctl);
+    --bs-btn-hover-color: var(--text);
+    --bs-btn-hover-bg: var(--g-200);
+    --bs-btn-hover-border-color: var(--border-ctl);
+    --bs-btn-active-color: var(--text);
+    --bs-btn-active-bg: var(--surface-2);
+    --bs-btn-active-border-color: var(--border-ctl);
+  }
+  .btn-link { --bs-btn-color: var(--accent-text); }
+
+  /* ---------- Alertas ---------- */
+  .alert-success {
+    --bs-alert-color: var(--ok);
+    --bs-alert-bg: var(--ok-bg);
+    --bs-alert-border-color: var(--ok);
+  }
+  .alert-warning {
+    --bs-alert-color: var(--warn);
+    --bs-alert-bg: var(--warn-bg);
+    --bs-alert-border-color: var(--warn);
+  }
+  .alert-danger {
+    --bs-alert-color: var(--danger);
+    --bs-alert-bg: var(--danger-bg);
+    --bs-alert-border-color: var(--danger);
+  }
+  .alert-info {
+    --bs-alert-color: var(--info);
+    --bs-alert-bg: var(--info-bg);
+    --bs-alert-border-color: var(--border-ctl);
+  }
+}

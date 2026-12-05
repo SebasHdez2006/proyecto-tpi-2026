@@ -32,6 +32,7 @@ const q = (params) => {
 
 export const api = {
   salud: () => request('/salud'),
+  info: () => request('/info'),
   // INT-09 sesión
   crearSesion: (code, codeVerifier) => request('/sesion', { method: 'POST', body: { code, code_verifier: codeVerifier } }),
   sesionActual: () => request('/sesion/actual'),
