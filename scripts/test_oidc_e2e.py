@@ -92,7 +92,6 @@ if not code:
 body = json.dumps({"code": code, "code_verifier": verifier, "redirect_uri": REDIRECT}).encode()
 req = urllib.request.Request(f"{APP}/api/v1/sesion", data=body, method="POST")
 req.add_header("Content-Type", "application/json")
-st, raw, _ = get(req.full_url) if False else (None, None, None)
 try:
     r = opener.open(req, timeout=15)
     data = json.loads(r.read())
