@@ -105,16 +105,23 @@ prueba los genera `database/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`).
 ## Estructura
 
 ```
-backend/    FastAPI — app/api/v1 (info, session, health), core/config, db, models, alembic
-frontend/   React+Vite PWA — manifest, Service Worker, IndexedDB sync queue
-deploy/     nginx.conf, Dockerfile multi-stage, docker-compose + overrides, envs, certs
-docs/       fase0/ (selección, herramientas, arquitectura) + etapas/ (plantillas 1-5)
-tests/load/ k6 — distribución del balanceo
+backend/    FastAPI — api/v1 (info, sesion, titulares, documentos, admin, ofrecidas, health), core/config+deps+errors, db, models, services
+frontend/   React+Vite PWA — App.jsx, api.js, manifest, Service Worker (Workbox)
+deploy/     nginx (plantilla envsubst), Dockerfile multi-stage, docker-compose + overrides, envs, certs
+database/   schema_v2.sql (DDL idempotente), seed_data_v2.py, stubs_map.json, secrets/ (gitignored)
+docs/       README.md (índice) + tecnologias, arquitectura, base-de-datos, api, integraciones, seguridad,
+            pruebas, manual-usuario, manual-despliegue + fase0/ + etapas/ + vpn/
+tests/      unit/ (pytest capa de datos ST-11..17), manual/ (smoke E2E), load/ (k6)
+legacy/     versión anterior del proyecto (referencia)
 ```
 
 ## Documentos
 
-- Guía: `2026_Guía del proyecto_ desarrollo de una aplicación web.md`
-- Convenciones: `docs/convenciones.md` — normas y simbología de toda la documentación
-- Fase 0: `docs/fase0/` — selección tecnológica, herramientas, arquitectura, reporte PoC
-- Etapas 1–5: `docs/etapas/` — plantillas listas para el problema asignado
+- **Índice de toda la documentación**: [`docs/README.md`](docs/README.md)
+- Guía del curso: `2026_Guía del proyecto_ desarrollo de una aplicación web.md`
+- Convenciones: [`docs/convenciones.md`](docs/convenciones.md) — normas y simbología
+- **Stack explicado**: [`docs/tecnologias.md`](docs/tecnologias.md)
+- Arquitectura real: [`docs/arquitectura.md`](docs/arquitectura.md)
+- Fase 0: [`docs/fase0/`](docs/fase0/) — selección tecnológica, herramientas, arquitectura, PoC
+- Etapas 1–5: [`docs/etapas/`](docs/etapas/) — informes del curso
+- VPN UES: [`docs/vpn/`](docs/vpn/) — requisitos, guía de prueba, ecosistema campus y despliegue realizado

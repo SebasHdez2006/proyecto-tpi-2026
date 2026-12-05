@@ -1,0 +1,179 @@
+# Manual de despliegue y operación
+
+> Estado: **Aprobado**. Guía para levantar, operar y actualizar el sistema.
+> El despliegue **realizado** en la VPN del grupo está en
+> [`vpn/DESPLIEGUE-VPN.md`](vpn/DESPLIEGUE-VPN.md); aquí está el procedimiento
+> general.
+
+## 1. Requisitos
+
+| Requisito | Detalle |
+|---|---|
+| Docker Desktop | En ejecución (engine + compose v2) |
+| VPN conectada | Para acceso del grupo: hub `HUB_GRUPO2` → IP `10.77.2.100` |
+| Puerto 443 del host | **Ocupado por `vpnserver_x64` local** → usar 9443 (ver §4) |
+| Puertos a publicar | `HTTP_PORT` (8080) y `HTTPS_PORT` (9443) |
+
+## 2. Estructura del despliegue
+
+```
+deploy/
+  docker-compose.yml        # stack base: nginx + app1/2/3 + redis + postgres
+  docker-compose.dev.yml    # override dev: expone app1 en :8001 para tests
+  docker-compose.intranet.yml / .internet.yml / .dev.yml
+  .env                      # puertos y DOMAIN para compose (gitignored)
+  env/.env                  # env_file de los contenedores (gitignored)
+  nginx/
+    nginx.conf              # plantilla con ${HTTPS_PORT} (envsubst)
+    Dockerfile              # nginx + envsubst + estáticos del frontend
+  certs/                    # cert TLS (autofirmado si faltan)
+```
+
+**Dos `.env` distintos** (no confundir):
+
+| Archivo | Quién lo lee | Para qué |
+|---|---|---|
+| `deploy/.env` | Docker Compose (interpolación) | `HTTP_PORT`, `HTTPS_PORT`, `DOMAIN` |
+| `deploy/env/.env` | Los contenedores (`env_file`) | `DATABASE_URL`, `REDIS_URL`, `AUTH_*`, `INTEGRACION_MODO`, etc. |
+
+## 3. Puesta en marcha
+
+```sh
+cd deploy
+cp env/.env.intranet env/.env      # o .env.internet — ajustar valores
+# deploy/.env ya debe tener HTTP_PORT=8080, HTTPS_PORT=9443, DOMAIN=<fqdn>
+docker compose up -d --build
+```
+
+Esto levanta 6 contenedores: `nginx`, `app1`, `app2`, `app3`, `redis`,
+`postgres`. Las imágenes se construyen en multi-stage (frontend se compila
+dentro de la imagen de nginx).
+
+### Esquema y datos
+
+El esquema **no** se aplica solo — hay que correrlo una vez:
+
+```sh
+# Esquema (idempotente) como usuario migrador
+psql "$DATABASE_URL_MIGRADOR" -f database/schema_v2.sql
+
+# Datos de prueba (destructivo: TRUNCATE)
+APP_ENTORNO=PRUEBAS python database/seed_data_v2.py
+```
+
+## 4. Puertos y el conflicto del 443
+
+El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
+**ocupa el 443**. Por eso:
+
+- `deploy/.env`: `HTTP_PORT=8080`, `HTTPS_PORT=9443`.
+- nginx publica `8080→80` (redirect) y `9443→443` (TLS).
+- `nginx.conf` es **plantilla**: `${HTTPS_PORT}` lo sustituye `envsubst` al
+  arrancar el contenedor (ver `deploy/nginx/Dockerfile`), así el redirect
+  `http://host:8080` apunta a `https://host:9443` y no al 443 ocupado.
+
+> Si el `vpnserver_x64` local no se usa, se puede detener y poner
+> `HTTPS_PORT=443` para una URL limpia sin `:9443` — pero no es necesario.
+
+## 5. Variables de entorno clave (`deploy/env/.env`)
+
+| Variable | Valor actual | Para qué |
+|---|---|---|
+| `APP_ENV_MODE` | `INTRANET` | `INTERNET` activa cookies `Secure` y verifica TLS saliente |
+| `APP_ENTORNO` | `PRUEBAS` | `PRODUCCION` desactiva el modo STUB |
+| `NODE_ID` | `app1/2/3` | Identificador del nodo (vía compose) |
+| `DATABASE_URL` | `postgresql+psycopg://app_user:***@postgres:5432/tpi115` | Conexión app→BD |
+| `REDIS_URL` | `redis://redis:6379/0` | Sesiones + rate limit |
+| `INTEGRACION_MODO` | `STUB` | `REAL` para llamar APIs verdaderas |
+| `IDENTIDAD_API_URL` / `AUTH_*` | vacío/dev | IdP OIDC (pendiente Keycloak) |
+| `COLECTURIA/BIBLIOTECA/CATALOGOS_API_*` | vacío | URLs/tokens de sistemas reales |
+| `CORS_ALLOWED_ORIGINS` | `https://localhost` | Orígenes permitidos |
+| `FOTO_MAX_MB`, `RATE_*`, `CARNE_*`, `ARANCEL_*` | defaults | Reglas de negocio |
+| `CARNE_QR_HMAC_SECRET` | `***REMOVED***` | Firma del QR — **cambiar en real** |
+| `SERVICE_API_KEY` | `***REMOVED***` | Fallback dev de credencial de servicio |
+
+## 6. Certificados TLS
+
+`deploy/certs/`:
+
+- Si no hay cert, el entrypoint de nginx **genera uno autofirmado** → el
+  navegador muestra advertencia (aceptable una vez por dispositivo).
+- Recomendado para desarrollo local: **mkcert** (CA local de confianza).
+- Para el dominio real del ecosistema (`registro-g2.campus.dpdns.org`):
+  colocar `server.crt` + `server.key` ahí → nginx los toma solo, sin tocar
+  código (los `*.crt/*.key` están gitignored).
+
+## 7. Operación diaria
+
+```sh
+# Estado
+docker compose -f deploy/docker-compose.yml ps
+
+# Logs
+docker compose logs -f app1        # o app2/app3/nginx/postgres/redis
+
+# Reiniciar un nodo (prueba de resiliencia)
+docker compose restart app2        # nginx sigue balanceando a app1/app3
+
+# Verificar
+docker compose exec nginx wget -qO- https://localhost/api/v1/info
+curl -k https://localhost:9443/api/v1/health
+```
+
+- **Datos persisten** en volúmenes `deploy_postgres-data` y
+  `deploy_redis-data` → `down`/`up` no los borra.
+- `stubs_map.json` se monta en vivo → regenerar con el seed **sin rebuild**.
+
+## 8. Actualizaciones
+
+```sh
+cd deploy
+git pull                            # o copiar los cambios
+docker compose up -d --build        # reconstruye y recrea en ~1-3 min
+```
+
+- **Frontend/backend**: rebuild de imagen; downtime de segundos. Los datos
+  persisten.
+- **`stubs_map.json`**: se actualiza sin rebuild (volumen montado).
+- **Esquema de BD**: aquí está la fricción — no hay migraciones Alembic
+  versionadas para v2. Cambios de esquema = SQL manual cuidadoso o re-seed
+  (destructivo). Para cambios menores, `schema_v2.sql` es idempotente.
+- **Recomendación**: durante la ventana de pruebas de la VPN, evitar
+  cambios — cada rebuild son minutos de indisponibilidad para los demás
+  grupos.
+
+## 9. Acceso desde la VPN
+
+Una vez arriba, cualquier equipo conectado a `HUB_GRUPO2` (o con ruta a
+`10.77.2.x`) entra por:
+
+- **App**: `https://10.77.2.100:9443` (aceptar cert autofirmado una vez)
+- **HTTP→HTTPS**: `http://10.77.2.100:8080` redirige a `:9443`
+- **Health**: `https://10.77.2.100:9443/api/v1/health`
+
+Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
+`ipconfig` (adaptador SoftEther) y compartir la nueva.
+
+## 10. Troubleshooting
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `up` falla por puerto | `vpnserver_x64` ocupa 443 | `HTTPS_PORT=9443` en `deploy/.env` |
+| Redirect va al 443 | `nginx.conf` sin envsubst | Verificar que el contenedor use la plantilla (Dockerfile) |
+| 502 Bad Gateway | Apps no arrancaron | `docker compose logs app1` — falta `.env` o BD no lista |
+| `/health` degraded | Redis/Postgres caídos | `docker compose ps` + `logs postgres`/`redis` |
+| Login siempre 403 | `cuentas.sub` no existe o inactiva | Verificar seed / `cuentas` en BD |
+| STUB no responde escenarios | `stubs_map.json` viejo | Reejecutar seed o revisar `STUBS_MAP_PATH` |
+| PWA no instala | SW no registrado | Verificar `sw.js` 200 en `/` y HTTPS válido |
+| Sesión no persiste entre nodos | Redis caído o URLs distintas | `redis-cli ping` dentro del contenedor; `REDIS_URL` compartida |
+| App lenta en balanceo | Un nodo saturado | `least_conn` en vez de round-robin en `nginx.conf` |
+
+## 11. Checklist post-despliegue
+
+- [ ] `docker compose ps` → 6 contenedores `healthy`/`running`
+- [ ] `curl -k https://localhost:9443/api/v1/info` → rota `app1/app2/app3`
+- [ ] `curl -k https://localhost:9443/api/v1/health` → `{"status":"ok"}`
+- [ ] `curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/` → `:9443`
+- [ ] Login STUB funciona (`estudiante_test` → expediente ST24001)
+- [ ] PWA instala y `sw.js`/`manifest` responden 200
+- [ ] Desde otro equipo VPN: `https://10.77.2.100:9443` accesible
