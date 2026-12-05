@@ -9,6 +9,10 @@
 > dominio `registro-g2.campus.dpdns.org`, client OIDC `registro-g2`, realm
 > `campus` de Keycloak.
 >
+> **Versión ejecutable**: la lista de tareas marca-una-a-una con comandos y
+> verificaciones está en
+> [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md).
+>
 > **✅ ESTADO (actualizado): la sección 4 (cambios de código) YA ESTÁ HECHA** —
 > PKCE + state en el frontend, `redirect_uri` dinámico en `/sesion`, ARGs
 > `VITE_IDP_*` en el build. Cuando llegue el `client_id`/`secret` del campus

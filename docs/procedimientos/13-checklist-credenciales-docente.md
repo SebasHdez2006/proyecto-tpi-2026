@@ -1,0 +1,358 @@
+# Procedimiento 13 — Checklist post-credenciales del docente
+
+> **Qué es**: la lista de tareas marca-una-a-una para activar los recursos
+> que entregue el docente (dominio DNS, certificado TLS, cliente OIDC,
+> usuarios de prueba). El **porqué** de cada paso está en
+> [`01-integracion-docente.md`](01-integracion-docente.md); aquí solo está
+> el **qué hacer, en orden, con su verificación**.
+>
+> **Dónde**: todo se ejecuta en el equipo del coordinador (`10.77.2.100`)
+> con la VPN conectada y Docker Desktop encendido. `cd deploy` salvo que
+> se indique otra ruta.
+>
+> **Tiempo estimado**: 1.5–2 h (la mayoría es configuración + verificaciones).
+
+## Piezas esperadas (resumen)
+
+| # | Pieza | Valor esperado |
+|---|-------|----------------|
+| 1 | Dominio | `registro-g2.campus.dpdns.org` |
+| 2 | DNS | Registro A creado **o** credenciales Technitium (`dns.campus.dpdns.org:5380`) |
+| 3 | TLS | `server.crt` + `server.key` para ese dominio (CA del ecosistema) |
+| 4 | OIDC | `client_id` (esperado `registro-g2`), `client_secret`, realm `campus` en `idp.campus.dpdns.org:8443` |
+| 5 | Usuarios | ≥2 cuentas de prueba + su `sub` |
+| 6 | IP VPN | Confirmación de que `10.77.2.100` es estable |
+
+Si falta una pieza → ver §11 (integración parcial). Si falta todo →
+[`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md).
+
+---
+
+## 0. Precondiciones y respaldo
+
+- [ ] VPN SoftEther conectada al hub `HUB_GRUPO2`
+- [ ] `ipconfig | findstr "10.77"` muestra `10.77.2.100`
+- [ ] `docker compose -f deploy/docker-compose.yml ps` → 6 contenedores `Up`
+- [ ] `curl -k https://10.77.2.100:9443/api/v1/health` → `{"status":"ok"}`
+- [ ] Respaldo de la config actual (por si hay que volver atrás):
+  ```sh
+  cp deploy/env/.env deploy/env/.env.pre-credenciales.bak
+  cp deploy/.env deploy/.env.pre-credenciales.bak
+  cp deploy/certs/server.crt deploy/certs/server.crt.autofirmado.bak 2>/dev/null
+  cp deploy/certs/server.key deploy/certs/server.key.autofirmado.bak 2>/dev/null
+  ```
+- [ ] `git status` limpio o cambios commiteados (el `.env` real nunca se commitea)
+
+## 1. DNS — registro A en Technitium
+
+Objetivo: `registro-g2.campus.dpdns.org` → `10.77.2.100`.
+
+- [ ] Abrir `http://dns.campus.dpdns.org:5380` con la VPN conectada
+- [ ] Login con el usuario/clave entregado (o usar el API token)
+- [ ] Ir a la zona `campus.dpdns.org` → **Add Record**:
+  - Type: `A` · Name: `registro-g2` · Value: `10.77.2.100` · TTL: default
+- [ ] Si la zona propia es otra (ej. `g2.campus.dpdns.org`), crear el registro dentro de ella
+- [ ] **Verificar** (repetir desde otro equipo del grupo si se puede):
+  ```sh
+  nslookup registro-g2.campus.dpdns.org
+  # → 10.77.2.100
+  ping registro-g2.campus.dpdns.org   # responde por la IP VPN
+  ```
+- [ ] Si el DNS no resuelve tras 5 min: `ipconfig /flushdns` y reintentar
+
+## 2. Certificado TLS — instalar en nginx
+
+Objetivo: nginx sirve el cert real de la CA del ecosistema en `:9443`.
+
+- [ ] Copiar los archivos entregados (renombrar si hace falta):
+  ```
+  deploy/certs/server.crt   ← certificado público (o fullchain .pem)
+  deploy/certs/server.key   ← llave privada
+  ```
+- [ ] Verificar que el cert cubre el dominio:
+  ```sh
+  openssl x509 -in deploy/certs/server.crt -noout -subject -ext subjectAltName
+  # Debe listar DNS:registro-g2.campus.dpdns.org (o *.campus.dpdns.org)
+  ```
+- [ ] Verificar que cert y llave son pareja:
+  ```sh
+  openssl x509 -in deploy/certs/server.crt -noout -modulus | openssl md5
+  openssl rsa  -in deploy/certs/server.key  -noout -modulus | openssl md5
+  # Los dos hashes deben ser IDÉNTICOS
+  ```
+- [ ] Permisos: la llave debe ser legible por el contenedor nginx
+  (`chmod 644 deploy/certs/server.key` en Linux; en Windows da igual)
+- [ ] Reiniciar solo nginx:
+  ```sh
+  cd deploy
+  docker compose restart nginx
+  docker compose ps nginx   # Up
+  ```
+- [ ] **Verificar** — ya no debe decir "self-signed":
+  ```sh
+  curl -v https://registro-g2.campus.dpdns.org:9443/api/v1/health
+  # "SSL certificate verify ok" y {"status":"ok"}
+  ```
+
+> Si el cert viene como `.pem` único con cert+cadena+llave, hay que separarlo
+> (`openssl x509`, `openssl rsa`) o pedir los dos archivos por separado.
+
+## 3. Cliente OIDC en el IdP del campus
+
+El realm es `campus` en `https://idp.campus.dpdns.org:8443`
+(admin console: `…/admin/master/console/` si te dieron acceso; si el docente
+ya lo creó, solo verificar).
+
+- [ ] **Clients → Create client** (o abrir el existente `registro-g2`):
+  - Client ID: `registro-g2` (o el entregado)
+  - Client authentication: **ON** (confidential — el canje lo hace el backend con secret)
+  - Standard flow: **ON** · Direct access grants: OFF
+- [ ] **Valid redirect URIs** — registrar TODAS las variantes que se vayan a usar
+  (deben coincidir **exactamente**: esquema + host + puerto + path):
+  ```
+  https://registro-g2.campus.dpdns.org/
+  https://registro-g2.campus.dpdns.org:9443/
+  https://10.77.2.100:9443/
+  https://registro-g2.campus.dpdns.org/*
+  ```
+  > Recomendado: `VITE_IDP_REDIRECT_URI`/`AUTH_REDIRECT_URI` **vacíos** → el
+  > frontend envía `location.origin` dinámicamente y cualquier origen listado
+  > funciona sin rebuild. Aun así, en Keycloak conviene registrar la variante
+  > con y sin `:9443` por si el puerto cambia.
+- [ ] Copiar el **client_secret** (pestaña Credentials)
+- [ ] Anotar el `aud` real de los access tokens: hacer login de prueba en la
+  app de referencia del docente (`registro.campus.dpdns.org:8443`) o pedir al
+  docente el audience mapper. El default de Keycloak suele ser `account`.
+- [ ] **Descubrir los endpoints reales** (no asumir — pueden diferir):
+  ```sh
+  curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-configuration
+  # Anotar: issuer, authorization_endpoint, token_endpoint, jwks_uri, end_session_endpoint
+  ```
+
+## 4. Variables de entorno
+
+### 4a. `deploy/env/.env` (lo que leen los contenedores app)
+
+Actualizar las líneas de identidad — valores concretos para el ecosistema campus:
+
+```ini
+APP_FQDN=registro-g2.campus.dpdns.org
+CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org:9443,https://10.77.2.100:9443,https://10.77.2.100.nip.io:9443
+
+# Identidad OIDC real (realm campus)
+AUTH_ISSUER=https://idp.campus.dpdns.org:8443/realms/campus
+AUTH_JWKS_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs
+AUTH_AUDIENCE=account                 # ← confirmar el aud real del paso 3
+AUTH_CLIENT_ID=registro-g2            # ← el client_id entregado
+AUTH_CLIENT_SECRET=<secreto entregado>
+AUTH_REDIRECT_URI=                    # VACÍO = el frontend envía location.origin (recomendado)
+IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect
+```
+
+- [ ] `APP_ENV_MODE=INTRANET` — **sin tocar** (la app vive en la VPN; las
+      cookies no necesitan `Secure` y el TLS saliente no verifica la CA
+      interna del ecosistema)
+- [ ] `APP_ENTORNO=PRUEBAS` — **sin tocar**. ⚠️ NO poner `PRODUCCION`: eso
+      desactiva STUB y las APIs de Colecturía/Biblioteca/Proceso de grado
+      darían 503 porque el docente no entrega esas integraciones.
+- [ ] `INTEGRACION_MODO=STUB` — se mantiene
+- [ ] `KC_*` no aplica (el Keycloak local queda como perfil `idp` apagado o
+      solo para dev; el `AUTH_*` apunta al campus)
+
+### 4b. `deploy/.env` (interpolación de compose + build args del frontend)
+
+```ini
+HTTP_PORT=8080
+HTTPS_PORT=9443                       # mantener 9443 mientras vpnserver_x64 ocupe 443
+DOMAIN=registro-g2.campus.dpdns.org   # cosmético (CN del autofirmado); actualizar igual
+
+VITE_IDP_AUTHORIZE_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/auth
+VITE_IDP_CLIENT_ID=registro-g2
+VITE_IDP_REDIRECT_URI=                # VACÍO = location.origin dinámico (recomendado)
+```
+
+- [ ] Decisión de puerto tomada y **consistente**: si se mantiene `9443`, las
+      redirect URIs del client deben llevar `:9443`. Si se libera el 443
+      (detener `vpnserver_x64`), cambiar `HTTPS_PORT=443`, las URIs sin
+      puerto, y el cert debe cubrir el dominio sin puerto (los puertos no
+      afectan al cert — solo al match de redirect).
+
+### 4c. Secretos
+
+- [ ] `AUTH_CLIENT_SECRET`, claves de usuarios de prueba y cualquier credencial
+      entregada → anotarla en `secrets/credenciales.md` (§4 IdP campus),
+      **nunca** en `docs/` commiteados ni en este checklist.
+
+## 5. Rebuild y despliegue
+
+```sh
+cd deploy
+docker compose up -d --build     # reconstruye nginx (frontend con VITE_IDP_*)
+docker compose ps                # nginx + app1/2/3 + redis + postgres: Up/healthy
+docker compose logs app1 --tail 20   # sin errores de arranque
+```
+
+- [ ] `docker compose ps` → todo `Up` (postgres/redis `healthy`)
+- [ ] El frontend nuevo quedó horneado: `curl -sk https://10.77.2.100:9443/ | grep -o 'assets/[^"]*\.js'` y verificar que el JS contiene el authorize del campus (o simplemente probar el login en §7)
+
+## 6. Verificación técnica (antes del login)
+
+```sh
+# 1. DNS + cert válidos
+curl -v https://registro-g2.campus.dpdns.org:9443/api/v1/health
+#    → SSL certificate verify ok · {"status":"ok"}
+
+# 2. Discovery del IdP del campus (desde el host, VPN conectada)
+curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-configuration | head -20
+#    → JSON con issuer/authorization_endpoint/token_endpoint/jwks_uri
+#    → el "issuer" debe ser EXACTAMENTE lo que pusiste en AUTH_ISSUER
+
+# 3. El backend (dentro de Docker) alcanza el IdP y su JWKS
+#    (los contenedores resuelven DNS por el host; INTRANET no verifica la CA)
+docker exec deploy-app1-1 python -c "import urllib.request;print(urllib.request.urlopen('https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs',timeout=10).status)"
+#    → 200. Si falla: revisar DNS/VPN o poner la IP interna en IDENTIDAD_API_URL/AUTH_JWKS_URL
+
+# 4. Balanceo sigue rotando
+for i in 1 2 3 4; do curl -sk https://10.77.2.100:9443/api/v1/info | grep -o 'app.'; done
+#    → mezcla de app1/app2/app3
+```
+
+- [ ] DNS resuelve · cert válido · discovery OK · JWKS accesible desde el contenedor · balanceo OK
+
+## 7. Cuentas de prueba en `cuentas` (subs del IdP campus)
+
+El login OIDC falla con `ERR_ACCESO_DENEGADO` si el `sub` del token no
+existe en `cuentas`. Los usuarios del docente son **del IdP del campus**,
+no del Keycloak local — hay que darles de alta.
+
+### Opción A — Monitor CRUD (recomendado)
+
+```sh
+cd ..   # raíz del proyecto
+pip install -r monitor/requirements.txt   # solo la primera vez
+MONITOR_DATABASE_URL=postgresql://tpi115:<clave-migrador>@localhost:5432/tpi115 \
+REDIS_URL=redis://localhost:6379/0 \
+python monitor/app.py
+# → http://localhost:8090
+```
+
+> Postgres/Redis no publican puerto al host: si `localhost:5432` no conecta,
+> publicar temporalmente `5432:5432`/`6379:6379` en compose, o correr el
+> monitor dentro de la red (`docker run --network deploy_backend ...`).
+
+- [ ] Abrir `http://localhost:8090` → tabla **Cuentas** → **+ Nueva fila**
+- [ ] Por cada usuario de prueba: `sub` = UUID del IdP (lo da el docente o
+      Keycloak admin → Users → ID), `rol`, `titular_id` según tabla de abajo,
+      `activa` = ✓
+- [ ] O usar **⚙ Utilidades → Alta manual de cuenta** (sub + rol +
+      identificador de titular)
+
+### Opción B — SQL directo (migrador `tpi115`)
+
+```sql
+INSERT INTO cuentas (sub, titular_id, rol, activa) VALUES
+  ('<SUB_USUARIO_1>', <id_titular>, 'ESTUDIANTE',   true),
+  ('<SUB_USUARIO_2>', <id_titular>, 'ENCARGADO',    true)
+ON CONFLICT (sub) DO UPDATE SET rol = EXCLUDED.rol, activa = true;
+```
+
+`titular_id` según el rol de la persona de prueba (los titulares ya existen
+en el seed):
+
+| Rol | `titular_id` |
+|-----|--------------|
+| ESTUDIANTE | id de `ST24001` (o cualquier estudiante del seed) |
+| DOCENTE | id de `DO24001` |
+| EMPLEADO | id de `EM24001` |
+| ENCARGADO / ADMINISTRADOR | puede ser NULL (`ck_cuenta_titular`) o un titular |
+
+```sql
+-- ids de referencia
+SELECT id, identificador FROM titulares WHERE identificador IN
+  ('ST24001','DO24001','EM24001','EN24001','AD24001','OIDCEST01');
+```
+
+- [ ] Verificar en el monitor: Cuentas → buscar por `sub` → fila activa
+- [ ] Verificar en BD: `SELECT sub, rol, activa FROM cuentas WHERE sub LIKE '<uuid>%'`
+
+## 8. Prueba de login de punta a punta
+
+- [ ] Abrir `https://registro-g2.campus.dpdns.org:9443` en el navegador
+      (VPN conectada) → **sin advertencia de certificado**
+- [ ] Click en **"Iniciar sesión con tu cuenta institucional"** → redirige al
+      Keycloak del campus (login del docente)
+- [ ] Ingresar con el usuario de prueba → vuelve a la app con `?code=` →
+      el backend canjea en `IDENTIDAD_API_URL` → sesión creada
+- [ ] La app muestra el expediente del titular asociado (según el rol:
+      estudiante ve su carné/citas; encargado ve panel staff)
+- [ ] **Logout**: menú → cerrar sesión → debe ir al logout del IdP y volver;
+      al reintentar login debe pedir credenciales de nuevo (no re-login
+      silencioso del SSO — eso es lo correcto con `id_token_hint`)
+- [ ] Login STUB sigue funcionando por `https://10.77.2.100:9443` si se usa
+      `estudiante_test` (fallback de desarrollo — el botón OIDC aparece
+      siempre que `VITE_IDP_AUTHORIZE_URL` esté definido; el login manual
+      solo sale sin IdP. Si ambos deben coexistir, evaluar con el docente)
+
+> Si el login rebota con `ERR_NO_AUTENTICADO`/`ERR_ACCESO_DENEGADO`:
+> - canje rechazado → `AUTH_CLIENT_SECRET` mal, `client_id` incorrecto, o
+>   `redirect_uri` no registrado exactamente igual
+> - `ERR_TOKEN_INVALIDO` → `AUTH_ISSUER` no coincide con el `iss` real, o
+>   `AUTH_JWKS_URL`/`AUTH_AUDIENCE` mal
+> - `La cuenta no existe o está inactiva` → falta el INSERT de §7
+
+## 9. Verificación con el resto del grupo + PWA
+
+- [ ] Cada integrante del grupo (con su usuario VPN) abre
+      `https://registro-g2.campus.dpdns.org:9443` → cert válido, login OIDC
+- [ ] Desde `https://10.77.2.100:9443` también funciona (fallback por IP)
+- [ ] **PWA instalable**: en Chrome/Android "Instalar app" — con cert válido
+      el Service Worker registra sin excepciones (con autofirmado había que
+      aceptar la advertencia antes)
+- [ ] Lighthouse/DevTools → Application → Service Worker: `activated`,
+      sin errores de certificado
+- [ ] Prueba de carga PNF-01 (si toca en esta ventana):
+      `python monitor/app.py` → Utilidades → "Generar tokens.json" →
+      `k6 run -e BASE_URL=https://registro-g2.campus.dpdns.org:9443 tests/load/pnf01_concurrencia.js`
+
+## 10. Actualizar documentación y commitear
+
+- [ ] `docs/vpn/DESPLIEGUE-VPN.md`:
+  - §1 tabla: URL → `https://registro-g2.campus.dpdns.org:9443`, cert → CA del ecosistema
+  - §4 "Pendiente del docente" → marcar como entregado/ejecutado
+  - §6 acceso del grupo → nueva URL
+- [ ] `docs/procedimientos/01-integracion-docente.md` → nota de estado
+- [ ] `docs/manuales/riesgos.md` → actualizar riesgos cubiertos (§ IdP/cert)
+- [ ] `secrets/credenciales.md` → registrar client_secret y subs del campus (§4)
+- [ ] Commit de los `.md` actualizados (los `.env`/certs NO se commitean)
+
+## 11. Si el docente entrega solo parte
+
+| Pieza que llega | Se activa | Resultado |
+|---|---|---|
+| Solo DNS | §1 | Dominio resuelve; cert sigue autofirmado (advertencia) |
+| DNS + cert | §1–2 | URL bonita + candado válido; login sigue STUB |
+| DNS + cert + OIDC | §1–8 | Sistema completo con identidad real |
+| Solo OIDC (sin DNS/cert) | §3–8 con `10.77.2.100:9443` | Login real pero URL fea + advertencia |
+| Solo usuarios de prueba | §7 | Solo sirve junto con el client OIDC |
+
+Prioridad: **cert + DNS primero** (visible en la defensa), luego OIDC.
+
+## 12. Rollback (si algo falla tras el cambio)
+
+```sh
+# 1. Restaurar config y certs previos
+cp deploy/env/.env.pre-credenciales.bak deploy/env/.env
+cp deploy/.env.pre-credenciales.bak deploy/.env
+cp deploy/certs/server.crt.autofirmado.bak deploy/certs/server.crt
+cp deploy/certs/server.key.autofirmado.bak deploy/certs/server.key
+
+# 2. Rebuild con los VITE_IDP_* anteriores (o vacíos para volver a STUB)
+cd deploy && docker compose up -d --build
+
+# 3. Verificar que volvió el estado anterior
+curl -k https://10.77.2.100:9443/api/v1/health
+```
+
+> La BD y Redis no se tocan en este procedimiento — el rollback es solo de
+> configuración. Las cuentas OIDC insertadas en §7 pueden quedarse (no
+> afectan el modo STUB) o borrarse desde el monitor si se quiere limpio.

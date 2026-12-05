@@ -12,7 +12,7 @@
 
 | Situación | Manual |
 |---|---|
-| **El docente respondió** con dominio/cert/cliente OIDC | [`01-integracion-docente.md`](01-integracion-docente.md) |
+| **El docente respondió** con dominio/cert/cliente OIDC | [`01-integracion-docente.md`](01-integracion-docente.md) · checklist ejecutable: [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md) |
 | **El docente no respondió** y hay que defender igual | [`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md) |
 | Quiero **cambiar la app** (texto, pantalla, endpoint, regla) | [`03-modificar-la-app.md`](03-modificar-la-app.md) |
 | Quiero **cambiar la red** (usuarios VPN, DNS, puertos, firewall) | [`04-modificar-la-red.md`](04-modificar-la-red.md) |
@@ -24,6 +24,9 @@
 | Quiero **actualizar** el sistema desplegado (git pull + rebuild) | [`10-actualizacion.md`](10-actualizacion.md) |
 | Quiero **reconstruir imágenes Docker**, desplegar solo una parte o limpiar/volver atrás a nivel imagen | [`11-imagenes-docker.md`](11-imagenes-docker.md) |
 | Necesito **entrar a la app**: VPN, localhost, dev server, PWA o acceso internet futuro | [`12-acceso-app.md`](12-acceso-app.md) |
+| Tengo las **credenciales del docente** y quiero la lista de tareas marca-por-marca | [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md) |
+| Quiero hacer **commits, push, pull** o deshacer cambios en git | [`14-devops-git.md`](14-devops-git.md) |
+| Acabo de **clonar el repo** y quiero montar mi entorno de desarrollo | [`15-devops-entorno-desarrollo.md`](15-devops-entorno-desarrollo.md) |
 
 > Los manuales `05` a `10` están en `docs/procedimientos/` con sus nombres
 > reales de archivo (ver la tabla).
