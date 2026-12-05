@@ -16,12 +16,12 @@ El comportamiento lo definen **tres variables independientes** en
 | `APP_ENTORNO` | `PRODUCCION` \| `PRUEBAS` \| `DESARROLLO` | Madurez: **`PRODUCCION` desactiva el modo STUB** (obliga IdP y APIs reales) |
 | `INTEGRACION_MODO` | `STUB` \| `REAL` | Si las APIs externas (Colecturía/Biblioteca/Catálogos) se simulan o se llaman de verdad |
 
-> ⚠️ **Las plantillas `deploy/env/.env.intranet` y `.env.internet` están
-> DESACTUALIZADAS** — usan nombres de variables de Fase 0 (`OIDC_ISSUER`,
-> `SESSION_COOKIE_SECURE`, `POSTGRES_USER`…) que `config.py` ya no lee. El
-> `.env` real es `deploy/env/.env` con las variables `APP_*`, `AUTH_*`,
-> `INTEGRACION_*`. **No copies las plantillas tal cual** — úsalas solo como
-> referencia de intención y mapea a los nombres actuales (ver §4).
+> Las plantillas `deploy/env/.env.intranet` y `.env.internet` ya usan los
+> nombres actuales (`APP_*`, `AUTH_*`, `INTEGRACION_*`). **Ojo**: los secretos
+> van como placeholder — se completan desde `secrets/credenciales.md`
+> (gitignored), nunca se versionan. Las variables de interpolación de compose
+> (puertos, `DOMAIN`, `VITE_IDP_*`) tienen su propia plantilla:
+> `deploy/.env.example`.
 
 ## 1. Modo INTRANET (el que usamos hoy)
 
