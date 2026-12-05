@@ -20,3 +20,6 @@
 - Commits: autor y committer siempre el dueño del repo (el `git config` local
   ya lo define). Prohibido añadir trailers `Co-Authored-By`, `Generated with`
   ni cualquier referencia a bots en los mensajes de commit.
+- Credenciales locales (VPN, BD, cuentas stub, secretos de la app) están
+  consolidadas en `secrets/credenciales.md` — carpeta **gitignored**, nunca
+  commitear ni copiar su contenido a `docs/`.
