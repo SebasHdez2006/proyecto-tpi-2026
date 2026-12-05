@@ -25,7 +25,7 @@
 > [`procedimientos/`](procedimientos/README.md) — manuales independientes por
 > caso: qué hacer cuando el docente entregue los datos, plan B sin docente,
 > cómo modificar la app o la red, entornos intranet/internet, emergencias,
-> defensa, nuevo integrante, respaldo y actualización.
+> defensa, nuevo integrante, respaldo, actualización e imágenes Docker.
 
 | Procedimiento | Caso |
 |---|---|
@@ -39,6 +39,7 @@
 | [`08-nuevo-integrante.md`](procedimientos/08-nuevo-integrante.md) | Alta de un compañero |
 | [`09-respaldo-y-restauracion.md`](procedimientos/09-respaldo-y-restauracion.md) | Backup/restore de datos |
 | [`10-actualizacion.md`](procedimientos/10-actualizacion.md) | Llevar cambios al servidor |
+| [`11-imagenes-docker.md`](procedimientos/11-imagenes-docker.md) | Imágenes Docker: rebuild selectivo, tags de rollback, limpieza |
 
 ## Por etapa del curso
 

@@ -52,6 +52,10 @@ cd deploy
 docker compose up -d --build
 ```
 
+> Para rebuild **selectivo** (solo frontend o solo backend), tags de
+> rollback a nivel imagen y limpieza de `<none>` ver
+> [`11-imagenes-docker.md`](11-imagenes-docker.md).
+
 Esto:
 - Reconstruye las imágenes que cambiaron (nginx si tocó frontend,
   app1/2/3 si tocó backend, postgres/redis solo si cambió su imagen).
