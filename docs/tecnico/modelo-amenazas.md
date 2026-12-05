@@ -1,0 +1,98 @@
+# Modelo de amenazas (Threat Model — STRIDE ligero)
+
+> Estado: **En revisión**. Análisis STRIDE sobre la arquitectura **real**
+> (`arquitectura.md`, `seguridad.md`). No pretende exhaustividad
+> corporativa: cubre los activos críticos del proyecto y mapea cada
+> amenaza a su control implementado o riesgo residual aceptado.
+
+## 1. Activos críticos
+
+| Activo | Sensibilidad | Dónde vive |
+|---|---|---|
+| Datos personales del titular (nombre, DUI, dirección, teléfono, correo) | 🔴 Personal | `titulares`, `datos_academicos` |
+| Fotografías de personas | 🔴 Personal/biométrico-adjacente | `fotografia_archivos` (binario) |
+| Sesiones y credenciales | 🔴 | Redis (`sesion:*`, `rl:*`), cookies |
+| Secretos de integración (`*_API_TOKEN`, `AUTH_CLIENT_SECRET`, `CARNE_QR_HMAC_SECRET`) | 🔴 | `deploy/env/.env`, `secrets/` |
+| Integridad de trámites (carnés, cartas, bitácora) | 🟠 | PostgreSQL |
+| Disponibilidad del servicio | 🟠 | Todo el stack |
+
+## 2. Amenazas STRIDE por componente
+
+### 2.1 Navegador / PWA
+
+| Amenaza | STRIDE | Control implementado | Residual |
+|---|---|---|---|
+| Robo de sesión por XSS | S / I | Cookie `HttpOnly` + `SameSite=Strict` + CSP `default-src 'self'` | ⚠️ CSP no estricta de scripts (aceptado, `seguridad.md` §9) |
+| CSRF | T | `SameSite=Strict` en cookies | Bajo |
+| Caché de datos sensibles offline | I | Solo lecturas `/api/*` con NetworkFirst 5 min; shell sin datos personales | Bajo |
+| Suplantación de carné físico | S | QR firmado HMAC-SHA256 (`CARNE_QR_HMAC_SECRET`) + `/verificacion` | Bajo |
+
+### 2.2 Nginx (borde)
+
+| Amenaza | STRIDE | Control | Residual |
+|---|---|---|---|
+| Tráfico en claro | I | TLS 1.2/1.3 obligatorio, redirect 80→443, HSTS | Cert autofirmado en PoC ⚠️ |
+| Clickjacking / MIME sniffing | T | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` | Bajo |
+| DoS por fuerza bruta | D | Rate limit en app (no en nginx) | ⚠️ nginx no limita; la app sí (login 5/min, API 30/s) |
+| Exposición de nodos internos | E | Apps solo en red Docker `backend`, no publicados | Bajo |
+
+### 2.3 Apps FastAPI
+
+| Amenaza | STRIDE | Control | Residual |
+|---|---|---|---|
+| Acceso no autorizado | E | RBAC por rol + `titular_del_actor` (titular_id nunca del body, RN-25) + `activa` en cada request | Bajo |
+| Enumeración de usuarios | I | Errores genéricos + formato único con `request_id` | Bajo |
+| IDOR (ver datos ajenos) | I | Aislamiento por `titular_id` resuelto server-side; staff explícito | Bajo |
+| Inyección SQL | T | SQLAlchemy parametrizado + restricciones DDL | Bajo |
+| Ataques a integraciones | S/E | Tokens por servicio, timeouts, reintentos solo GET, `verify` TLS en INTERNET | ⚠️ `verify=False` en INTRANET (deliberado para CA interna) |
+| Suplantación de servicio | S | `Bearer svc_...` con hash Argon2id en `clientes_servicio` | Bajo |
+| Manipulación de trámites | T | Idempotency keys, CHECKs DDL, bitácora append-only (trigger), `creado_por`/`ip_origen` | Bajo |
+| Abuso de subida de archivos | D | `FOTO_MAX_MB`, formatos JPG/PNG, checksum SHA-256 | Bajo |
+
+### 2.4 Redis y PostgreSQL
+
+| Amenaza | STRIDE | Control | Residual |
+|---|---|---|---|
+| Sesiones robadas | S/I | Solo red Docker interna, sin auth | ⚠️ sin autenticación Redis (aceptado: no publicado al host) |
+| Pérdida de datos | D | Volúmenes Docker + respaldo proc. 09; AOF en Redis | Postgres es SPOF ⚠️ (aceptado en alcance) |
+| Manipulación de bitácora | T | Trigger append-only (UPDATE/DELETE prohibidos) | Bajo |
+| Exposición de credenciales DB | S | `app_user` mínimo privilegio; `DATABASE_URL` solo en `.env` gitignored | Bajo |
+
+### 2.5 IdP / identidad
+
+| Amenaza | STRIDE | Control | Residual |
+|---|---|---|---|
+| Robo de `client_secret` | S | Solo en backend (BFF), nunca en frontend ni git | Bajo |
+| Tokens sin firma válida | S | Validación JWKS RS256 + `iss`/`aud`/`exp`/`jti` | Bajo (HS256 solo en STUB/DESARROLLO ⚠️) |
+| Sesión SSO persistente tras logout | S | RP-Initiated Logout con `id_token_hint` | Bajo |
+| IdP caído | D | Login imposible → plan B documentado (riesgos.md §4, proc. 02) | ⚠️ dependencia externa |
+
+### 2.6 VPN / red del grupo
+
+| Amenaza | STRIDE | Control | Residual |
+|---|---|---|---|
+| Acceso no autorizado a la red | E | VPN SoftEther con credenciales del hub `HUB_GRUPO2` | Credenciales en gestor del equipo (no en docs) |
+| Escucha en la VPN | I | SoftEther cifra el túnel; HTTPS extremo a extremo encima | Bajo |
+| Servidor del grupo expuesto a internet | E | No hay NAT/publish hacia internet en INTRANET; modo INTERNET pendiente de dominio real | ⚠️ revisar al pasar a internet |
+
+## 3. Riesgos residuales aceptados (consciente)
+
+| # | Riesgo | Justificación / mitigación futura |
+|---|---|---|
+| R-A1 | Cert TLS autofirmado | PoC/VPN; el cert real del ecosistema docente lo resuelve (proc. 01) |
+| R-A2 | Redis sin autenticación | Solo red Docker interna; no publicado al host ni a la VPN |
+| R-A3 | `verify=False` TLS saliente en INTRANET | Necesario para CA interna/step-ca; en INTERNET se verifica |
+| R-A4 | JWT HS256 en modo STUB | Solo DESARROLLO/PRUEBAS; inalcanzable con IdP real |
+| R-A5 | Rate-limit fail-open | Disponibilidad > rate-limit si Redis cae (decisión documentada) |
+| R-A6 | Cookies `Secure` off en INTRANET | El canal ya es VPN+TLS; el flag se activa en INTERNET |
+| R-A7 | Postgres/Redis/nginx = SPOF | Alcance académico; mejora opcional: Sentinel/réplica (fase0/arquitectura.md) |
+| R-A8 | Datos personales en PoC | Minimización: solo lo necesario para el dominio; política en `docs/politicas/privacidad-datos.md` |
+
+## 4. Trazabilidad
+
+| Este modelo | Documento de controles |
+|---|---|
+| Autenticación, autorización, sesiones, cookies, rate-limit, secretos | [`seguridad.md`](seguridad.md) |
+| Integridad de trámites y bitácora | `seguridad.md` §8 + `base-de-datos.md` |
+| Riesgos operativos (caídas, VPN, DNS, pérdida de datos) | [`../manuales/riesgos.md`](../manuales/riesgos.md) |
+| Recuperación y respaldo | [09-respaldo-y-restauracion.md](../procedimientos/09-respaldo-y-restauracion.md) |

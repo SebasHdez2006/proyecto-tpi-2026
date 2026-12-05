@@ -9,13 +9,14 @@
 | Carpeta | Contenido |
 |---|---|
 | [`tecnico/`](tecnico/) | Documentación técnica de referencia del sistema construido |
-| [`manuales/`](manuales/) | Manuales de uso y operación (usuario, conexiones, despliegue, riesgos, demo) |
+| [`manuales/`](manuales/) | Manuales de uso y operación (usuario, conexiones, despliegue, riesgos, demo, FAQ) |
 | [`procedimientos/`](procedimientos/README.md) | Runbooks paso a paso por caso operativo |
 | [`pruebas/`](pruebas/README.md) | Manuales de pruebas por rol (devs, QA, testers) |
 | [`vpn/`](vpn/) | Entorno VPN SoftEther UES y ecosistema `campus.dpdns.org` |
 | [`curso/`](curso/) | Entregables del curso: `fase0/` (diseño de referencia) y `etapas/` (informes) |
+| [`diagrams/`](diagrams/README.md) | Diagramas del sistema tal como está construido (Mermaid/UML) |
+| [`politicas/`](politicas/README.md) | Políticas ligeras: privacidad de datos, credenciales, respaldos |
 | [`img/`](img/) | Capturas de pantalla usadas por los manuales |
-| [`diagrams/`](diagrams/) | Diagramas (reservado) |
 
 ## tecnico/ — referencia del sistema
 
@@ -30,6 +31,13 @@
 | [`pruebas.md`](tecnico/pruebas.md) | Documentación de pruebas: suites unitarias de capa de datos, humo E2E, carga k6, UI (contraste/axe) y prueba entre grupos por VPN. |
 | [`diseno-ui.md`](tecnico/diseno-ui.md) | Sistema de diseño implementado: tokens, temas, componentes, estructura de vistas, errores/offline y verificación. |
 | [`plan-rediseno-ui-ux.md`](tecnico/plan-rediseno-ui-ux.md) | Plan de rediseño UI/UX por fases (documento de trabajo del que salió `diseno-ui.md`). |
+| [`variables-entorno.md`](tecnico/variables-entorno.md) | Catálogo completo de variables de entorno y secretos por archivo/componente (sin valores). |
+| [`inventario.md`](tecnico/inventario.md) | Inventario de activos (CMDB-lite): componentes, versiones, puertos, volúmenes, URLs y dependencias externas. |
+| [`modelo-amenazas.md`](tecnico/modelo-amenazas.md) | Threat model STRIDE ligero: activos críticos, amenazas por componente y riesgos residuales aceptados. |
+| [`infraestructura-red.md`](tecnico/infraestructura-red.md) | Infraestructura y red: VPN SoftEther, subredes, matriz de puertos/firewall, DNS y escenarios de cambio. |
+| [`observabilidad.md`](tecnico/observabilidad.md) | Señales disponibles (health, logs, bitácora, k6), qué vigilar y qué no hay (sin APM). |
+| [`licencias.md`](tecnico/licencias.md) | SBOM de dependencias directas (backend, frontend, imágenes Docker) con sus licencias. |
+| [`adr/`](tecnico/adr/README.md) | Registros de decisiones de arquitectura (ADR-0001 a 0008): contexto, decisión, alternativas y consecuencias. |
 
 ## manuales/ — uso y operación
 
@@ -39,6 +47,7 @@
 | [`conexiones.md`](manuales/conexiones.md) | Conexiones paso a paso: VPN SoftEther → app (PC y teléfono), localhost del servidor, APIs de servicio y el camino a internet. |
 | [`despliegue.md`](manuales/despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
 | [`riesgos.md`](manuales/riesgos.md) | Manual de riesgos: qué puede fallar (servidor apagado, VPN caída, dominio/DNS, IdP, TLS…) y cómo prevenirlo y mitigarlo. |
+| [`faq.md`](manuales/faq.md) | Preguntas frecuentes consolidadas: acceso, uso de la app, trámites y operación. |
 | [`demo/`](manuales/demo/) | Secuencias de demostración: guion de defensa, recorridos por rol con cuentas OIDC y plan B. |
 
 ## procedimientos/ — runbooks por caso
@@ -67,6 +76,17 @@
 | [`15-devops-entorno-desarrollo.md`](procedimientos/15-devops-entorno-desarrollo.md) | Montar el entorno desde un clone limpio |
 | [`16-monitor-crud.md`](procedimientos/16-monitor-crud.md) | Monitor CRUD: crear/editar/borrar cuentas y objetos |
 | [`17-arranque-y-apagado.md`](procedimientos/17-arranque-y-apagado.md) | Encendido del PC, apagado y cambio de IP (+ launcher) |
+| [`18-postmortem.md`](procedimientos/18-postmortem.md) | Post-mortem blameless: plantilla para analizar incidentes |
+| [`19-liberacion.md`](procedimientos/19-liberacion.md) | Liberación de versión: checklist go/no-go + notas de versión + rollback |
+
+## politicas/ — reglas internas ligeras
+
+| Documento | Contenido |
+|---|---|
+| [`politicas/README.md`](politicas/README.md) | Marco y clasificación de la información (Restringida → Pública) |
+| [`politicas/privacidad-datos.md`](politicas/privacidad-datos.md) | Tratamiento de datos personales: qué se guarda, quién accede, retención |
+| [`politicas/credenciales-secretos.md`](politicas/credenciales-secretos.md) | Manejo de contraseñas, tokens y secretos (rotación, filtrados) |
+| [`politicas/respaldos.md`](politicas/respaldos.md) | Qué se respalda, frecuencia, retención, RTO/RPO orientativos |
 
 ## Por etapa del curso
 

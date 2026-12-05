@@ -1,0 +1,75 @@
+# Diagramas de contenedores — C4 nivel 2
+
+> Estado: **En revisión**. Cada caja es un **contenedor desplegable** (proceso
+> u almacén de datos) con su tecnología. El mapa de puertos y la topología
+> física están en [`04-despliegue.md`](04-despliegue.md).
+
+## Diagrama 1 — Contenedores del sistema
+
+```mermaid
+flowchart TB
+    subgraph Cliente["Cliente"]
+        PWA["PWA React+Vite<br/>(navegador / smartphone)"]
+    end
+
+    subgraph Host["Equipo servidor — Docker Desktop"]
+        subgraph Edge["Borde (red docker: frontend)"]
+            NG["nginx:alpine<br/>TLS + estáticos PWA + proxy /api"]
+        end
+        subgraph Apps["Aplicación (red docker: backend)"]
+            A1["app1 — FastAPI :8000<br/>NODE_ID=app1"]
+            A2["app2 — FastAPI :8000<br/>NODE_ID=app2"]
+            A3["app3 — FastAPI :8000<br/>NODE_ID=app3"]
+        end
+        subgraph Datos["Datos (red docker: backend)"]
+            RD[("Redis 7<br/>sesiones · rate-limit · AOF")]
+            PG[("PostgreSQL 16<br/>11 tablas · volumen")]
+        end
+        subgraph IdP["Identidad (perfil idp, opcional)"]
+            KC["Keycloak 26<br/>realm tpi115 :8080→8081"]
+        end
+    end
+
+    subgraph HostTools["Herramientas del host (fuera de compose)"]
+        MON["monitor/ — FastAPI :8090<br/>panel CRUD local"]
+        LCH["launcher/ — GUI tkinter<br/>arranque del servidor"]
+    end
+
+    PWA -->|"HTTPS :443 (publicado :9443)"| NG
+    NG -->|"/api → round-robin"| A1
+    NG --> A2
+    NG --> A3
+    A1 & A2 & A3 --> RD
+    A1 & A2 & A3 --> PG
+    A1 & A2 & A3 -.->|"canje OIDC / JWKS"| KC
+    MON --> PG
+    MON --> RD
+    MON -.->|"Admin API"| KC
+    LCH -.->|"docker compose up"| NG
+```
+
+## Cómo leer el diagrama
+
+| Elemento | Significado |
+|---|---|
+| `[Texto]` | Contenedor/proceso con su tecnología y puerto interno |
+| `[(Texto)]` | Almacén de datos |
+| `subgraph` | Frontera: cliente / host Docker / herramientas locales |
+| `-->` | Tráfico dentro del despliegue |
+| `-.->` | Integración opcional o herramienta de operación |
+
+## Notas
+
+- **Stateless**: `app1/2/3` no guardan estado propio; todo el estado
+  compartido vive en `PG` (datos) y `RD` (sesiones). Por eso el balanceo es
+  round-robin sin sticky sessions.
+- **Redes Docker**: `frontend` (nginx ↔ apps) y `backend` (apps ↔ datos).
+  Postgres y Redis **no publican puertos** al host en despliegue; solo el
+  override `docker-compose.dev.yml` los expone (`55432`, `56379`) para seed
+  y tests.
+- **Keycloak** solo existe con `--profile idp` (modo INTRANET). En modo
+  INTERNET el IdP es el institucional del campus (pendiente del docente) o
+  se opera en STUB solo fuera de producción.
+- `monitor/` y `launcher/` corren en el host (no en compose): el monitor es
+  un panel local de operación y el launcher automatiza el arranque
+  (procedimientos 16 y 17).

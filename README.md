@@ -159,8 +159,11 @@ monitor/    Panel CRUD standalone (:8090) — cuentas/objetos, sync OIDC, tokens
 launcher/   GUI de arranque del servidor — modos intranet/internet, botón "Iniciar todo" (proc.17)
 database/   schema/schema_v2.sql (DDL idempotente), seed/ (seed_data_v2.py + requirements),
             stubs/stubs_map.json (montado en contenedores), secrets/ (gitignored)
-docs/       README.md (índice) + tecnico/ (referencia) + manuales/ (usuario, despliegue,
-            riesgos, demo/) + procedimientos/ (runbooks 01-17) + pruebas/ (por rol) + vpn/ + curso/
+docs/       README.md (índice) + tecnico/ (referencia: arquitectura, api, seguridad,
+            variables-entorno, inventario, modelo-amenazas, infraestructura-red,
+            observabilidad, licencias, adr/) + manuales/ (usuario, conexiones,
+            despliegue, riesgos, faq, demo/) + procedimientos/ (runbooks 01-19)
+            + pruebas/ (por rol) + politicas/ + diagrams/ + vpn/ + curso/
 tests/      unit/ (pytest datos ST-11..17), api/ (pytest routers FastAPI), e2e/ (smoke E2E),
             load/ (k6), ui/ (Playwright+axe)
 scripts/oidc/  Aprovisionamiento y pruebas del IdP Keycloak local
@@ -174,6 +177,9 @@ legacy/     versión anterior del proyecto (referencia)
 - Convenciones: [`docs/convenciones.md`](docs/convenciones.md) — normas y simbología
 - **Stack explicado**: [`docs/tecnico/tecnologias.md`](docs/tecnico/tecnologias.md)
 - Arquitectura real: [`docs/tecnico/arquitectura.md`](docs/tecnico/arquitectura.md)
+- **Diagramas del sistema**: [`docs/diagrams/`](docs/diagrams/README.md) (C4, UML, DER en Mermaid)
+- **ADRs**: [`docs/tecnico/adr/`](docs/tecnico/adr/README.md) — decisiones de arquitectura
+- **Changelog**: [`CHANGELOG.md`](CHANGELOG.md) · **Contribuir**: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Fase 0: [`docs/curso/fase0/`](docs/curso/fase0/) — selección tecnológica, herramientas, arquitectura, PoC
 - Etapas 1–5: [`docs/curso/etapas/`](docs/curso/etapas/) — informes del curso
 - VPN UES: [`docs/vpn/`](docs/vpn/) — requisitos, guía de prueba, ecosistema campus y despliegue realizado
