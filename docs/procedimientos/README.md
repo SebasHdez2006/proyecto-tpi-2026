@@ -28,6 +28,7 @@
 | Quiero hacer **commits, push, pull** o deshacer cambios en git | [`14-devops-git.md`](14-devops-git.md) |
 | Acabo de **clonar el repo** y quiero montar mi entorno de desarrollo | [`15-devops-entorno-desarrollo.md`](15-devops-entorno-desarrollo.md) |
 | Quiero **crear/editar/borrar cuentas u objetos** en la BD sin la app | [`16-monitor-crud.md`](16-monitor-crud.md) |
+| **Apagué/prendí el PC** — orden de arranque, escenarios de apagado, la IP VPN cambió | [`17-arranque-y-apagado.md`](17-arranque-y-apagado.md) |
 
 > Los manuales `05` a `10` están en `docs/procedimientos/` con sus nombres
 > reales de archivo (ver la tabla).

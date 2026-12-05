@@ -1,0 +1,262 @@
+# Procedimiento 17 — Encendido del sistema, apagado y cambio de IP
+
+> Caso: **se apagó el PC** (o se va a apagar). Este equipo hospeda TODO el
+> sistema del grupo dentro de la VPN — es un solo punto de fallo. Este
+> manual cubre: (a) el orden exacto de encendido desde que prendes el PC,
+> (b) qué hacer si la IP VPN `10.77.2.100` cambió, y (c) los escenarios
+> típicos de apagado.
+>
+> Complementa: proc. 04 (red/VPN), proc. 06 (emergencias), proc. 09
+> (respaldos). Si algo no responde en el camino, salta al árbol del proc. 06.
+
+## 0. TL;DR — encendido en 5 pasos
+
+```text
+docker info                                    # 1. ¿Docker Desktop arriba?
+# conectar VPN en SoftEther Client Manager      # 2. hasta tener 10.77.2.x
+cd deploy
+docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
+  --profile idp up -d                           # 3. levantar TODO
+curl -k https://localhost:9443/api/v1/health    # 4. verificar
+# abrir https://10.77.2.100:9443 y login        # 5. probar + avisar al grupo
+```
+
+Si la IP ya no es `.100`, **no sigas** — ve a §5 antes de verificar nada.
+
+## 1. Qué vive en este PC (mapa de arranque)
+
+```mermaid
+flowchart TB
+    subgraph PC["PC SERVIDOR-G2 (este equipo)"]
+        WIN[Windows + sesión]
+        DD[Docker Desktop]
+        subgraph STACK["docker compose (proyecto deploy)"]
+            NGX[nginx :8080/:9443]
+            APP[app1 · app2 · app3]
+            PG[(postgres — datos)]
+            RD[(redis — sesiones)]
+            KC[keycloak :8081<br/>profile idp]
+        end
+        SE[SoftEther VPN Client<br/>→ vpn-ues.vpnazure.net]
+        SV[SoftEther VPN Server local<br/>vpnserver_x64 → :443]
+    end
+    REM["Servidor VPN UES + DNS campus<br/>(remotos — NO dependen del PC)"]
+    WIN --> DD --> STACK
+    WIN --> SE --> REM
+    WIN --> SV
+    EQUIPO["Equipos del grupo<br/>10.77.2.x"] --> SE
+    EQUIPO -->|"https://10.77.2.100:9443"| NGX
+```
+
+**Consecuencia**: si este PC se apaga, la app, el IdP local, la BD y las
+sesiones quedan **inaccesibles para todo el grupo**. El servidor VPN de la
+UES sigue vivo — solo se cae "nuestro pedazo".
+
+## 2. Arranque paso a paso
+
+### Paso 0 — Docker Desktop
+
+- Debe iniciar solo al entrar a Windows: Docker Desktop →
+  **Settings → General → "Start Docker Desktop when you sign in"** ✅
+- Verificar que el engine responde:
+  ```sh
+  docker info        # si falla, abrir Docker Desktop y esperar "Engine running"
+  ```
+
+### Paso 1 — VPN cliente
+
+1. Abrir **SoftEther VPN Client Manager** → doble clic en la conexión del
+   grupo (`g2_david_hernandez`) → **Connect**.
+2. Verificar la IP asignada:
+   ```sh
+   ipconfig | findstr "10.77"
+   ```
+   - Debe mostrar `10.77.2.x` en el adaptador de la VPN.
+   - **¿Sigue siendo `.100`?** → continuar al paso 2.
+   - **¿Cambió?** → ir a **§5** (la URL, el cert y Keycloak hay que
+     actualizarlos antes de dar el sistema por bueno).
+
+### Paso 2 — Levantar el stack
+
+```sh
+cd "D:\Backup_Sebas\UES\Ciclo 6\TPI115\Proyecto_TPI115_2026\deploy"
+docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
+  --profile idp up -d
+```
+
+> **`--profile idp` es obligatorio**: sin él Keycloak no arranca y el login
+> OIDC falla para todos. Es idempotente — crea lo que falte, no reinicia
+> lo que ya corre.
+>
+> Si vas a usar el **monitor** o las **pruebas unitarias desde el host**,
+> añade el override dev (publica 55432/56379):
+> `-f docker-compose.dev.yml`
+
+### Paso 3 — Verificación
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.intranet.yml ps   # 7 contenedores Up
+curl -k https://localhost:9443/api/v1/health        # local, sin VPN
+curl -k https://10.77.2.100:9443/api/v1/health      # por la IP VPN
+```
+
+- [ ] Todos los contenedores `Up`/`healthy` (nginx, app×3, postgres, redis, keycloak)
+- [ ] Health responde `ok` por ambas vías
+- [ ] Login E2E en `https://10.77.2.100:9443` (usuario de prueba)
+- [ ] Keycloak responde: `http://localhost:8081/realms/tpi115/.well-known/openid-configuration`
+
+### Paso 4 — Avisar al grupo
+
+Mensaje corto: *"Sistema arriba — https://10.77.2.100:9443"* (o la nueva IP
+si cambió, §5).
+
+### Qué se auto-arranca y qué no
+
+| Componente | `restart` policy | ¿Solo? |
+|---|---|---|
+| app1 / app2 / app3 | `unless-stopped` | ✅ si Docker Desktop arrancó |
+| keycloak | `unless-stopped` (profile `idp`) | ✅ si Docker Desktop arrancó |
+| **nginx** | **ninguna** | ❌ lo crea el `up -d` del paso 2 |
+| **postgres** | **ninguna** | ❌ ídem |
+| **redis** | **ninguna** | ❌ ídem |
+| SoftEther VPN client | — | ❌ conexión manual (o autoconnect §6) |
+| vpnserver_x64 (:443) | servicio Windows | según `services.msc` — no afecta a la app |
+
+> Aunque las apps y Keycloak tengan auto-restart, **sin nginx/postgres/redis
+> el sistema no sirve** — por eso el `compose up -d` del paso 2 no es
+> opcional. Ver §6 para hacerlo 100% automático.
+
+## 3. Apagado
+
+### Apagado normal (planificado)
+
+1. **Avisar al grupo** con anticipación (la app queda caída para todos).
+2. Si hubo trámites/fotos nuevos que importen → **backup primero**
+   (proc. 09 — no hay backup automático).
+3. Opcional pero más limpio:
+   ```sh
+   docker compose -f docker-compose.yml -f docker-compose.intranet.yml stop
+   ```
+4. Apagar Windows normalmente.
+
+### Apagado de emergencia
+
+No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
+
+### Qué sobrevive al apagado
+
+| Dato | ¿Sobrevive? | Nota |
+|---|---|---|
+| PostgreSQL (todo el estado) | ✅ | volumen `postgres-data` |
+| Código y `.env` | ✅ | disco + git |
+| Certificados mkcert | ✅ | disco; la **CA raíz sigue instalada** en los clientes — solo cambia el leaf si se regenera |
+| Sesiones Redis | ⚠️ | AOF persiste en volumen; las sesiones de 8h pueden seguir válidas, pero si Redis no cerró limpio algunos usuarios tendrán que re-loguear |
+| **IP VPN** | ⚠️ | puede cambiar al reconectar → §5 |
+| Stack corriendo | ❌ | hay que volver a levantar (§2) |
+
+### Lo que NUNCA hacer al apagar
+
+- ❌ `docker compose down -v` — borra los volúmenes (BD + sesiones).
+- ❌ Apagar el PC en medio de una prueba de carga k6 o de la defensa —
+  resultados corruptos.
+- ❌ Mover/renombrar `deploy/certs/` o `deploy/env/.env` "para ordenar".
+
+## 4. Escenarios típicos de "apagué el PC"
+
+| # | Escenario | Qué pasa | Qué hacer al volver |
+|---|---|---|---|
+| 1 | Reinicio rápido (Windows Update) | Todo cae 2–5 min | Checklist §2 completo |
+| 2 | Apagado prolongado (días) | Nadie del grupo puede entrar — la app es su único acceso | Avisar antes/después; al volver §2; si la defensa es ese día, hacer dry-run la víspera |
+| 3 | Olvidé conectar la VPN | `ipconfig` sin `10.77.x`; el stack puede estar up pero nadie entra por IP | Conectar SoftEther → verificar IP → si cambió, §5 |
+| 4 | Docker Desktop no arrancó solo | `docker info` falla / ícono pausado | Abrir Docker Desktop, esperar engine; habilitar inicio auto (§6) |
+| 5 | La IP VPN ya no es .100 | App responde pero cert marca error y/o login OIDC falla | **§5 completo** antes de avisar al grupo |
+| 6 | Keycloak no levantó | Login da error de IdP (los STUB locales sí entrarían) | `compose --profile idp up -d keycloak` + `logs keycloak`; revisar `:8081` |
+| 7 | Quiero apagar "bien" la próxima vez | — | §3 (avisar + backup si aplica + `stop`) |
+
+## 5. Si cambia la IP VPN — mapa de impacto y procedimiento
+
+### Por qué pasa
+
+La IP la asigna el **SecureNAT del hub** por DHCP en el rango
+`10.77.2.100–200`. Al desconectar/reconectar la VPN el hub puede asignar
+otra IP del rango — no es un error, es DHCP.
+
+### Mapa de impacto — qué se rompe con `10.77.2.100 → 10.77.2.X`
+
+| Elemento | Dónde vive | ¿Rompe? | Acción |
+|---|---|---|---|
+| URL de acceso | bookmarks / mensaje al grupo | ✅ | nueva URL `https://10.77.2.X:9443` |
+| **Cert TLS (mkcert)** | `deploy/certs/server.crt` | ✅ SAN incluye IP vieja | Regenerar con la IP nueva (abajo) |
+| `AUTH_ISSUER` | `deploy/env/.env` | ✅ el `iss` del token cambia con `KC_HOSTNAME` | actualizar a `http://10.77.2.X:8081/realms/tpi115` |
+| `KC_HOSTNAME` | `docker-compose.intranet.yml` (default) | ✅ Keycloak emite `iss` con esta URL | exportar `KC_HOSTNAME=http://10.77.2.X:8081` o cambiar el default |
+| `VITE_IDP_AUTHORIZE_URL` | `deploy/.env` | ✅ | actualizar IP → **rebuild del frontend** |
+| `DOMAIN` (nip.io) | `deploy/.env` | ⚠️ cosmético | `10.77.2.X.nip.io` resuelve solo → actualizar `DOMAIN` |
+| Redirect URIs del client | Keycloak admin / `keycloak_setup.py` | ✅ login redirect falla | agregar `https://10.77.2.X:9443/*` (§5 paso 5) |
+| Cookies / sesiones | usuarios finales | ⚠️ leve | cookies son host-only → re-login normal, nada que hacer |
+| Datos (Postgres) | volumen | ❌ | intactos |
+| k6 / monitor | — | ❌ | `BASE_URL` es parámetro; monitor usa `localhost`/`55432` |
+| CORS | `env/.env` | ❌ | la app es same-origin vía nginx |
+| Docs (proc. 12, guiones) | repo | referencias viejas | actualizar cuando la IP se estabilice |
+| DNS Technitium | solo modo internet | futuro | registro A → nueva IP (proc. 01 §1) |
+| PWA instalada en teléfonos | clientes | ⚠️ | `start_url` es relativo; si falla, reinstalar |
+| Cert de clientes | CA mkcert | ❌ | la **CA raíz no cambia** — solo se regenera el leaf, los clientes siguen confiando |
+
+### Procedimiento de cambio de IP (paso a paso)
+
+```text
+1. Detectar  → ipconfig | findstr "10.77"     → anotar 10.77.2.X
+2. Cert      → mkcert 10.77.2.X 10.77.2.X.nip.io localhost 127.0.0.1
+               copiar el .crt/.key generados a deploy/certs/
+               (server.crt y server.key)
+3. deploy/.env       → VITE_IDP_AUTHORIZE_URL=http://10.77.2.X:8081/.../auth
+                       DOMAIN=10.77.2.X.nip.io
+4. deploy/env/.env   → AUTH_ISSUER=http://10.77.2.X:8081/realms/tpi115
+   + exportar        → KC_HOSTNAME=http://10.77.2.X:8081
+5. Keycloak admin (http://localhost:8081/admin, realm tpi115)
+                     → Clients → carne-pwa → Redirect URIs:
+                       agregar https://10.77.2.X:9443/*
+                     (o editar REDIRECT_URIS en scripts/oidc/keycloak_setup.py
+                      y re-correrlo — es idempotente)
+6. Levantar         → docker compose -f docker-compose.yml \
+                       -f docker-compose.intranet.yml --profile idp up -d --build
+                       (el --build es por las VITE_* horneadas en el frontend)
+7. Verificar        → checklist §2.3 + login E2E con la nueva IP
+8. Avisar           → "sistema arriba en https://10.77.2.X:9443"
+```
+
+> **atajo si no usas OIDC**: si el sistema está en modo STUB
+> (`AUTH_ISSUER` vacío), los pasos 2, 4, 5 y el rebuild no aplican —
+> basta compartir la nueva URL.
+
+### Cómo evitar que vuelva a pasar
+
+- **IP fija/reserva DHCP** para tu usuario VPN — pedirla al admin del hub
+  `HUB_GRUPO2` (proc. 04 §2b). Es la solución real.
+- **Dominio en vez de IP**: `10.77.2.X.nip.io` ya resuelve solo; si se
+  estabiliza una IP, migrar todo a `registro-g2.duckdns.org` (ya está en
+  los redirect URIs y SAN del cert) y solo cambiaría el DNS, no la config.
+
+## 6. Automatización opcional — arranque de 1 clic
+
+Para no depender de la memoria ni del checklist manual:
+
+| Qué | Cómo |
+|---|---|
+| Docker Desktop al login | Settings → General → ✅ "Start Docker Desktop when you sign in" |
+| **Restart policies faltantes** (recomendado) | Agregar `restart: unless-stopped` a `nginx`, `postgres`, `redis` (y `frontend`) en `docker-compose.yml` → todo el stack se auto-sana tras reinicio de Docker, sin `compose up` |
+| VPN autoconnect | En SoftEther Client Manager: conexión → opciones de autoconexión; o en Programador de tareas de Windows al iniciar sesión:<br>`"C:\Program Files\SoftEther VPN Client\vpncmd.exe" /CLIENT /CMD AccountConnect g2_david_hernandez` |
+| Script único | `arrancar-servidor.bat` en el escritorio: connect VPN + `compose up -d` + `curl` health |
+
+## 7. Checklist final de encendido (copiar/pegar)
+
+```text
+[ ] Docker Desktop "Engine running" (docker info responde)
+[ ] VPN conectada — ipconfig muestra 10.77.2.x (¿sigue siendo .100?)
+[ ] compose up -d con --profile idp ejecutado
+[ ] docker compose ps → nginx + app×3 + postgres + redis + keycloak Up
+[ ] curl -k https://localhost:9443/api/v1/health → ok
+[ ] curl -k https://10.77.2.100:9443/api/v1/health → ok
+[ ] Login E2E en la app
+[ ] Avisado al grupo con la URL correcta
+[ ] Si la IP cambió → §5 completo (cert, envs, Keycloak, rebuild, docs)
+```
