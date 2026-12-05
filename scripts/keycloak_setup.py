@@ -78,9 +78,21 @@ def main():
         "standardFlowEnabled": True, "implicitFlowEnabled": False,
         "directAccessGrantsEnabled": False, "serviceAccountsEnabled": False,
         "redirectUris": REDIRECT_URIS, "webOrigins": [],
-        "attributes": {"pkce.code.challenge.method": "S256"},
+        "attributes": {"pkce.code.challenge.method": "S256",
+                       # Keycloak separa valores multivalor de atributos con "##"
+                       "post.logout.redirect.uris": "##".join(REDIRECT_URIS)},
     })
     print(f"cliente: {st} {res if st not in (200, 201, 409) else ''}")
+
+    # 3b) Si ya existía (409), asegurar redirect/post-logout URIs sin tocar el secret
+    st, clients = req("GET", f"{BASE}/admin/realms/{REALM}/clients?clientId={CLIENT_ID}", token=tok)
+    if isinstance(clients, list) and clients:
+        c = clients[0]
+        c["redirectUris"] = REDIRECT_URIS
+        c.setdefault("attributes", {})["post.logout.redirect.uris"] = "##".join(REDIRECT_URIS)
+        c["attributes"]["pkce.code.challenge.method"] = "S256"
+        st, res = req("PUT", f"{BASE}/admin/realms/{REALM}/clients/{c['id']}", token=tok, body=c)
+        print(f"cliente update: {st}")
 
     # 4) Usuarios de prueba
     subs = {}

@@ -131,7 +131,13 @@ export default function App() {
   }
 
   const logout = async () => {
-    await api.cerrarSesion().catch(() => {})
+    // Con IdP real, el backend devuelve la URL de logout OIDC: el navegador
+    // navega ahí, el IdP destruye su sesión SSO y vuelve a la app (login limpio).
+    const res = await api.cerrarSesion(REDIRECT_URI()).catch(() => null)
+    if (res?.idp_logout_url) {
+      window.location.href = res.idp_logout_url
+      return
+    }
     setSesion(null); setVista('inicio'); setPila([])
   }
 

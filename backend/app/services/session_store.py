@@ -12,9 +12,12 @@ def _r():
     return get_redis()
 
 
-def crear_sesion(sid: str, sub: str, rol: str, jti: str, ttl: int | None = None) -> None:
-    _r().set(f"{PREFIJO_SESION}{sid}",
-             json.dumps({"sub": sub, "rol": rol, "jti": jti}),
+def crear_sesion(sid: str, sub: str, rol: str, jti: str, ttl: int | None = None,
+                 id_token: str = "") -> None:
+    data = {"sub": sub, "rol": rol, "jti": jti}
+    if id_token:
+        data["id_token"] = id_token  # para id_token_hint del logout OIDC (BFF: nunca sale al navegador)
+    _r().set(f"{PREFIJO_SESION}{sid}", json.dumps(data),
              ex=ttl or settings.session_ttl_seconds)
 
 

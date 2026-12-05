@@ -44,7 +44,11 @@ export const api = {
     request('/sesion', { method: 'POST', body: { code, code_verifier: codeVerifier, redirect_uri: redirectUri } }),
   sesionActual: () => request('/sesion/actual'),
   renovarSesion: () => request('/sesion/renovar', { method: 'POST' }),
-  cerrarSesion: () => request('/sesion/cierre', { method: 'POST' }),
+  cerrarSesion: (postLogoutRedirectUri) =>
+    request('/sesion/cierre', {
+      method: 'POST',
+      body: postLogoutRedirectUri ? { post_logout_redirect_uri: postLogoutRedirectUri } : undefined,
+    }),
   // INT-10 titulares
   titulares: (params) => request(`/titulares${q(params)}`),
   titular: (id) => request(`/titulares/${id}`),

@@ -97,6 +97,25 @@ bash tests/manual/smoke_e2e.sh    # BASE=http://localhost:8001/api/v1 por defect
 
 Imprime `ok`/`XX` por chequeo y un resumen `PASS/FAIL`.
 
+### Pruebas OIDC contra el Keycloak local (`scripts/`)
+
+Contra el stack intranet (`--profile idp`, Keycloak en `:8081`, app en `:9443`).
+Simulan el navegador completo (authorize → login → canje → sesión):
+
+```sh
+# Login E2E de un usuario OIDC (rol según la cuenta en `cuentas`)
+OIDC_TEST_USER=oidc.estudiante OIDC_TEST_PASS=<clave> \
+    python scripts/test_oidc_e2e.py
+
+# Logout E2E: cierra sesión app + sesión SSO del IdP y verifica que se puede
+# entrar con OTRO usuario en la misma sesión de navegador
+OIDC_TEST_USER=oidc.estudiante OIDC_TEST_PASS=<c1> \
+OIDC_TEST_USER2=oidc.encargado OIDC_TEST_PASS2=<c2> \
+    python scripts/test_oidc_logout.py
+```
+
+Las claves están en `secrets/credenciales.md` §4 (gitignored — nunca en el repo).
+
 ## 4. Pruebas de carga (`tests/load/`)
 
 ### `nodes.js` — distribución del balanceo

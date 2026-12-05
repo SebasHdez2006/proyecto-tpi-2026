@@ -18,7 +18,9 @@
 4. Arriba a la derecha hay un botón **"Claro/Oscuro"** para cambiar el tema
    visual; la preferencia queda guardada en el dispositivo.
 5. La sesión dura **8 horas**; se renueva sola mientras la app esté abierta.
-   Para salir: botón **"Salir"** en la barra superior.
+   Para salir: botón **"Salir"** en la barra superior — cierra también la
+   sesión del IdP, así el siguiente login pide credenciales de nuevo
+   (puedes entrar con otra cuenta de prueba).
 
 ![Pantalla de login](img/01-login.png)
 

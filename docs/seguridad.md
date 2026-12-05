@@ -75,7 +75,10 @@ Roles: `ESTUDIANTE`, `DOCENTE`, `EMPLEADO` (solo lo suyo) · `ENCARGADO`
 - `jti` revocados se guardan aparte → un access token concreto muere aunque
   la sesión siga viva.
 - `POST /sesion/cierre` borra la sesión y revoca el jti → **efecto inmediato
-  en cualquier nodo** (no hay réplica que esperar).
+  en cualquier nodo** (no hay réplica que esperar). Devuelve
+  `idp_logout_url` (RP-Initiated Logout del IdP con `id_token_hint`, guardado
+  en la sesión Redis — nunca llega al navegador); el frontend navega ahí y el
+  IdP destruye su sesión SSO → el próximo login muestra el formulario.
 - `POST /sesion/renovar` rota el jti → el access token anterior queda
   inválido.
 

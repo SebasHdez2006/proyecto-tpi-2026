@@ -1,10 +1,11 @@
 """Sesión (INT-09, CU-06): canje OIDC, consulta, renovación y cierre."""
 import time
 import uuid
+from urllib.parse import urlencode
 
 import httpx
 import jwt as pyjwt
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Body, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,10 @@ class CanjeIn(BaseModel):
     code: str
     code_verifier: str
     redirect_uri: str = ""          # el mismo enviado al IdP en /authorize (Keycloak lo exige)
+
+
+class CierreIn(BaseModel):
+    post_logout_redirect_uri: str = ""   # a dónde vuelve el navegador tras el logout del IdP
 
 
 def _cookie_flags() -> dict:
@@ -84,7 +89,8 @@ async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: 
     if not cuenta:
         raise_err("ERR_ACCESO_DENEGADO", "La cuenta no existe o está inactiva", 403)
     sid = str(uuid.uuid4())
-    session_store.crear_sesion(sid, sub, cuenta.rol, claims.get("jti") or str(uuid.uuid4()))
+    session_store.crear_sesion(sid, sub, cuenta.rol, claims.get("jti") or str(uuid.uuid4()),
+                               id_token=tokens.get("id_token", ""))
     cuenta.ultimo_acceso_en = func_now()
     db.commit()
     max_age = settings.auth_refresh_ttl_hours * 3600
@@ -129,18 +135,37 @@ async def renovar_sesion(request: Request, response: Response, db: Session = Dep
     return {"access_token": nuevo_access, "expira_en": exp}
 
 
-@router.post("/sesion/cierre", status_code=204)
-async def cerrar_sesion(request: Request, response: Response, db: Session = Depends(get_db)):
+@router.post("/sesion/cierre")
+async def cerrar_sesion(request: Request, response: Response,
+                        body: CierreIn | None = Body(default=None),
+                        db: Session = Depends(get_db)):
+    """Cierra la sesión de la app y devuelve la URL de logout del IdP (si hay).
+
+    El navegador debe navegar a `idp_logout_url`: el IdP destruye su sesión
+    SSO (RP-Initiated Logout) y redirige de vuelta a la app, donde el
+    siguiente intento de login mostrará el formulario (no re-login silencioso).
+    """
     sid = request.cookies.get(settings.session_cookie_name, "").split(".")[0]
+    id_token = ""
     if sid:
         raw = session_store._r().get(f"{session_store.PREFIJO_SESION}{sid}")
         if raw:
             import json as _j
-            jti = _j.loads(raw).get("jti", "")
-            session_store.revocar_sesion(sid, jti, settings.auth_access_ttl_min * 60)
+            data = _j.loads(raw)
+            id_token = data.get("id_token", "")
+            session_store.revocar_sesion(sid, data.get("jti", ""),
+                                         settings.auth_access_ttl_min * 60)
     response.delete_cookie(settings.session_cookie_name, path="/")
     response.delete_cookie("carne_rt", path="/")
-    return Response(status_code=204)
+    idp_logout_url = None
+    if settings.auth_issuer:
+        params = {"client_id": settings.auth_client_id}
+        if id_token:
+            params["id_token_hint"] = id_token
+        if body and body.post_logout_redirect_uri:
+            params["post_logout_redirect_uri"] = body.post_logout_redirect_uri
+        idp_logout_url = f"{settings.auth_issuer}/protocol/openid-connect/logout?{urlencode(params)}"
+    return {"idp_logout_url": idp_logout_url}
 
 
 @router.get("/salud")
