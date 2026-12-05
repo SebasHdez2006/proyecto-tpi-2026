@@ -232,5 +232,8 @@ APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
   → se puede re-ejecutar sin romper nada.
 - El seed hace TRUNCATE de las tablas de datos → **destructivo**, solo para
   PRUEBAS/DESARROLLO.
-- No hay migraciones Alembic versionadas para v2 (`alembic/versions/`
-  vacío): el esquema evoluciona editando el SQL — deuda técnica documentada.
+- Las migraciones Alembic versionadas viven en `backend/alembic/versions/`:
+  `0001_esquema_v2` ejecuta el DDL canónico `schema_v2.sql` (incrustado
+  porque la imagen Docker solo copia `backend/`). Para cambios de esquema
+  se agrega una nueva revisión; `schema_v2.sql` sigue siendo la referencia
+  del modelo.

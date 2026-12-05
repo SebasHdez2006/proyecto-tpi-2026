@@ -215,4 +215,4 @@ flowchart TB
 | BFF (backend canjea el code) | `client_secret` jamás en el navegador (OIDC confidential) |
 | STUB/REAL por `.env` | Un solo código para internet/intranet/pruebas |
 | Nginx como único | TLS en un punto, estáticos + proxy + fallback SPA |
-| `schema_v2.sql` + seed (no Alembic aún) | Esquema v2 con triggers/CHECKs que Alembic no expresa bien; migraciones versionadas = deuda técnica conocida |
+| `schema_v2.sql` + Alembic `0001_esquema_v2` | El DDL es la fuente de verdad (triggers/CHECKs que Alembic no expresa); la migración baseline lo ejecuta literal y las siguientes versiones evolucionan el esquema |

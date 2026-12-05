@@ -49,9 +49,9 @@ psql "$DATABASE_URL" -f database/schema/schema_v2.sql
 APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 ```
 
-> No hay cadena Alembic versionada para v2 (`alembic/versions/` vacío) — el
-> esquema es el SQL idempotente + el seed. Migraciones versionadas = mejora
-> pendiente.
+> La cadena Alembic versionada existe desde `0001_esquema_v2`
+> (`backend/alembic/versions/`): `alembic upgrade head` aplica el DDL
+> canónico. El seed sigue siendo el que genera los datos de prueba.
 
 Topología resultante del despliegue INTRANET:
 

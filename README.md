@@ -100,9 +100,17 @@ curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/   # -> :9443
 
 ## Migraciones
 
-No hay cadena de Alembic versionada para el esquema v2: el DDL idempotente
-es `database/schema/schema_v2.sql` (aplicar como usuario migrador) y los datos de
-prueba los genera `database/seed/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`).
+La cadena Alembic versionada está en `backend/alembic/` — la revisión
+`0001_esquema_v2` ejecuta el DDL canónico `database/schema/schema_v2.sql`
+incrustado (autocontenida para la imagen Docker). El DDL sigue siendo la
+fuente de verdad para cambios manuales; el seed genera los datos de prueba
+(`APP_ENTORNO=PRUEBAS`).
+
+```sh
+docker compose -f deploy/docker-compose.yml exec app1 alembic upgrade head
+# SQL sin conectar (revisión del DDL generado):
+cd backend && alembic upgrade head --sql
+```
 
 ## Estructura
 

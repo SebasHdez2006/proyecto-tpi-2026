@@ -92,9 +92,123 @@ STUBS = {
 
 N_CUENTAS_CARGA = 40   # cuentas estudiante_load_XX para PNF-01 (una por VU)
 
+# ----------------------------------------------------------------------------
+# Cuentas del IdP real (OIDC `sub` = UUID de Keycloak) — ya NO hace falta el
+# INSERT manual post-seed (ver docs/manuales/riesgos.md §9.2). Fuentes, en orden:
+#   1. OIDC_CUENTAS_JSON='[{"sub":"...","rol":"ESTUDIANTE","titular":"ST24001"}]'
+#   2. Sync en vivo contra Keycloak si KC_ADMIN_URL/USER/PASSWORD están definidos
+#   3. OIDC_SUBS_DEFAULT: subs del realm `tpi115` vigente al 2026-12-05
+# ----------------------------------------------------------------------------
+_OIDC_TITULAR_POR_ROL = {"ESTUDIANTE": "OIDCEST01", "DOCENTE": "DO24001",
+                         "EMPLEADO": "EM24001"}
+_OIDC_SUBS_DEFAULT = [
+    # realm tpi115 (Keycloak local) — ver secrets/credenciales.md §4
+    ("094be4d4-329b-44e1-9351-09479fabf491", "ESTUDIANTE", "OIDCEST01"),  # oidc.estudiante
+    ("ce522814-daf5-4bef-92e7-88045318f96f", "ENCARGADO", None),        # oidc.encargado
+    ("f8092842-512d-4f6b-9355-d5455cb7d940", "ADMINISTRADOR", None),    # oidc.admin
+]
+_ROLES_CUENTA = {"ESTUDIANTE", "DOCENTE", "EMPLEADO", "ENCARGADO", "ADMINISTRADOR"}
+
+
+def _rol_titular_oidc(username: str) -> tuple[str, str | None] | None:
+    """Mapea un username `oidc.<rol>` del IdP a (rol, identificador de titular).
+
+    ENCARGADO/ADMINISTRADOR no llevan titular (ck_cuenta_titular); el resto
+    apunta al titular del IdP de pruebas del mismo rol.
+    """
+    if not username.startswith("oidc."):
+        return None
+    rol = username[5:].upper()
+    if rol not in _ROLES_CUENTA:
+        return None
+    return rol, None if rol in ("ENCARGADO", "ADMINISTRADOR") else _OIDC_TITULAR_POR_ROL.get(rol)
+
+
+def _oidc_desde_keycloak() -> list[tuple[str, str, str | None]] | None:
+    """Lista usuarios `oidc.*` del realm vía Admin API (solo stdlib)."""
+    import urllib.parse
+    import urllib.request
+
+    base = os.environ.get("KC_ADMIN_URL", "http://localhost:8081").rstrip("/")
+    user = os.environ.get("KC_ADMIN_USER")
+    pwd = os.environ.get("KC_ADMIN_PASSWORD")
+    realm = os.environ.get("KC_REALM", "tpi115")
+    if not (user and pwd):
+        return None
+    try:
+        data = urllib.parse.urlencode({
+            "grant_type": "password", "client_id": "admin-cli",
+            "username": user, "password": pwd}).encode()
+        req = urllib.request.Request(
+            f"{base}/realms/master/protocol/openid-connect/token", data=data)
+        with urllib.request.urlopen(req, timeout=10) as r:
+            token = json.loads(r.read())["access_token"]
+        req = urllib.request.Request(
+            f"{base}/admin/realms/{realm}/users?max=200",
+            headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            usuarios = json.loads(r.read())
+    except Exception as e:
+        print(f"  OIDC: no se pudo consultar Keycloak ({e}); se usan defaults.")
+        return None
+    out = []
+    for u in usuarios:
+        m = _rol_titular_oidc(u.get("username", ""))
+        if m and u.get("enabled", True):
+            out.append((u["id"], m[0], m[1]))
+    return out
+
+
+def _oidc_desde_json() -> list[tuple[str, str, str | None]] | None:
+    crudo = os.environ.get("OIDC_CUENTAS_JSON")
+    if not crudo:
+        return None
+    try:
+        filas = json.loads(crudo)
+    except json.JSONDecodeError as e:
+        sys.exit(f"ABORTADO: OIDC_CUENTAS_JSON no es JSON válido: {e}")
+    out = []
+    for f in filas:
+        rol = str(f.get("rol", "")).upper()
+        if rol not in _ROLES_CUENTA:
+            sys.exit(f"ABORTADO: rol OIDC inválido '{f.get('rol')}' en OIDC_CUENTAS_JSON")
+        out.append((str(f["sub"]), rol, f.get("titular")))
+    return out
+
+
+def cuentas_oidc(cur, id_por_ident: dict) -> list[tuple]:
+    """Resuelve las cuentas del IdP y devuelve filas (sub, titular_id, rol).
+
+    Orden de fuentes: OIDC_CUENTAS_JSON > sync Keycloak > subs por defecto.
+    """
+    fuente = "OIDC_CUENTAS_JSON"
+    filas = _oidc_desde_json()
+    if filas is None:
+        filas = _oidc_desde_keycloak()
+        fuente = "Keycloak admin API"
+    if filas is None:
+        filas = _OIDC_SUBS_DEFAULT
+        fuente = "defaults (realm tpi115)"
+
+    out, omitidas = [], []
+    for sub, rol, ident in filas:
+        tid = id_por_ident.get(ident) if ident else None
+        if ident and tid is None:
+            omitidas.append(f"{sub} ({rol}→{ident} no existe)")
+            continue
+        if tid is None and rol not in ("ENCARGADO", "ADMINISTRADOR"):
+            omitidas.append(f"{sub} ({rol} sin titular: ck_cuenta_titular)")
+            continue
+        out.append((sub, tid, rol))
+    for o in omitidas:
+        print(f"  OIDC omitida: {o}")
+    print(f"  OIDC ({fuente}): {len(out)} cuenta(s) del IdP")
+    return out
+
 # Titulares de las cuentas del IdP de pruebas: NO reciben citas aleatorias
 # para que sus escenarios (CU-05, emisión, etc.) partan de un estado limpio.
-CUENTAS_PRUEBA = {"ST24001", "DO24001", "EM24001", "EN24001", "AD24001"}
+CUENTAS_PRUEBA = {"ST24001", "DO24001", "EM24001", "EN24001", "AD24001",
+                  "OIDCEST01"}
 # Igual para las cuentas de carga: si ya tuvieran una cita CONFIRMADA, la
 # carrera por cupo de PNF-01 quedaría sesgada (uq_cita_confirmada_titular).
 CUENTAS_CARGA = {f"LOAD{i:04d}" for i in range(1, N_CUENTAS_CARGA + 1)}
@@ -210,6 +324,10 @@ def titulares_deterministas() -> list[dict]:
     # --- cuentas del IdP de pruebas: una por rol (ST/DO/EM/EN/AD) ---
     add("ST24001", "ESTUDIANTE", "Estudiante Prueba", "FING", None, "ISC",
         "CNI-2026-00001", "NUEVO_INGRESO")
+    # Titular del login OIDC real (oidc.estudiante -> sub del realm tpi115);
+    # antes se insertaba a mano tras cada seed (ver riesgos.md §9.2).
+    add("OIDCEST01", "ESTUDIANTE", "Estudiante OIDC", "FING", None, "ISC",
+        "CNI-2026-OIDC1", "NUEVO_INGRESO")
     add("DO24001", "DOCENTE",     "Docente Prueba",    "FING", "EISI", None,
         "CC-2026-00001", "CONTRATACION")
     add("EM24001", "EMPLEADO",    "Empleado Prueba",   "FING", "EI", None,
@@ -275,6 +393,7 @@ def titulares_carga() -> list[dict]:
 # (calidad, cum, carrera_finalizada) fijos por estudiante; el resto sale de la regla
 ACADEMICOS_DET = {
     "ST24001": ("ESTUDIANTE", 8.5, False),
+    "OIDCEST01": ("ESTUDIANTE", 8.5, False),
     "EG24069": ("EGRESADO", 6.9, True),
     "EG24070": ("EGRESADO", 7.0, True),
     "EG24071": ("EGRESADO", 7.1, True),
@@ -291,6 +410,7 @@ CUOTA_DET = {"ST24001": 25.00, "ST00003": 0.00}
 # ST24079 queda con foto CARGADA a propósito (CU-06/FA-2a).
 FOTO_FORZADA = {
     "ST24001": ("CONFIRMADA", "TOMA_PRESENCIAL"),
+    "OIDCEST01": ("CONFIRMADA", "TOMA_PRESENCIAL"),
     "DO24001": ("CONFIRMADA", "TOMA_PRESENCIAL"),
     "EM24001": ("CONFIRMADA", "TOMA_PRESENCIAL"),
     "ST24079": ("CARGADA", "CARGA_PREVIA"),
@@ -521,6 +641,11 @@ def main() -> None:
              for t in titulares])
         # AJ-09: cuenta de personal sin expediente (CU-04/FA-2a)
         cur.execute("INSERT INTO cuentas (sub, titular_id, rol) VALUES ('staff_test', NULL, 'ENCARGADO')")
+        # Cuentas del IdP real (sub UUID de Keycloak) — ver cuentas_oidc()
+        cur.executemany(
+            "INSERT INTO cuentas (sub, titular_id, rol) VALUES (%s,%s,%s) "
+            "ON CONFLICT (sub) DO NOTHING",
+            cuentas_oidc(cur, id_por_ident))
         cur.execute("SELECT c.id, c.titular_id, c.rol FROM cuentas c WHERE c.titular_id IS NOT NULL")
         cuenta_id_por_tid = {r[1]: r[0] for r in cur.fetchall()}
         cur.execute("SELECT id FROM cuentas WHERE rol IN ('ENCARGADO','ADMINISTRADOR')")
@@ -782,6 +907,9 @@ def main() -> None:
                 "staff_test": "ENCARGADO sin expediente (titular_id NULL, CU-04/FA-2a)",
                 "estudiante_load_XX": "LOAD0001..LOAD0040 — 40 estudiantes ACTIVO "
                                       "sin citas previas, una cuenta por VU de PNF-01",
+                "oidc.*": "cuentas del IdP real (sub UUID de Keycloak): las "
+                          "siembra cuentas_oidc() desde OIDC_CUENTAS_JSON, "
+                          "sync KC_ADMIN_* o los subs por defecto del realm",
             },
         }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

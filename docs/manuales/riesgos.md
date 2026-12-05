@@ -410,32 +410,44 @@ APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 
 ### 9.2 Re-ejecutar el seed borra las cuentas OIDC
 
-**Importante**: `seed_data_v2.py` hace `TRUNCATE … cuentas … CASCADE` —
-**borra las 3 cuentas OIDC** (`oidc.estudiante/encargado/admin`) y el
-titular `OIDCEST01` (insertados a mano, no vienen del seed). Tras
-re-sembrar, el login OIDC falla con `ERR_ACCESO_DENEGADO`.
+**Resuelto en el seed**: `seed_data_v2.py` ahora crea el titular
+`OIDCEST01` y las cuentas del IdP (`oidc.estudiante/encargado/admin` →
+subs del realm `tpi115`) en la misma pasada — ver `cuentas_oidc()`.
+Ya no hace falta el INSERT manual.
 
-**Reparación**: re-insertar titular + cuentas:
+**Si el realm se recreó** (los `sub` UUID cambian): re-correr el seed con
+sync en vivo contra Keycloak, o fijar los subs a mano:
+
+```sh
+# Opción A — sync automático (el seed consulta la Admin API de Keycloak)
+APP_ENTORNO=PRUEBAS SEED_DATABASE_URL=... \
+  KC_ADMIN_URL=http://localhost:8081 KC_ADMIN_USER=admin KC_ADMIN_PASSWORD=*** \
+  python database/seed/seed_data_v2.py
+
+# Opción B — JSON explícito (tiene prioridad sobre todo)
+OIDC_CUENTAS_JSON='[{"sub":"<uuid>","rol":"ESTUDIANTE","titular":"OIDCEST01"},
+                   {"sub":"<uuid>","rol":"ENCARGADO"},
+                   {"sub":"<uuid>","rol":"ADMINISTRADOR"}]' \
+  python database/seed/seed_data_v2.py
+```
+
+Sin variables extra, el seed usa los subs por defecto del realm vigente
+(ver `secrets/credenciales.md` §4). Si solo se perdió una cuenta sin
+re-sembrar, el INSERT manual de abajo sigue funcionando:
+
 ```sql
 -- como migrador tpi115
-INSERT INTO titulares (identificador, tipo, estado, nombre_completo,
-  fecha_nacimiento, facultad_codigo, carrera_codigo, tipo_carta,
-  carta_referencia)
-VALUES ('OIDCEST01','ESTUDIANTE','ACTIVO','Estudiante OIDC',
-  '2000-01-01','FING','ISC','NUEVO_INGRESO','CNI-2026-OIDC1');
 INSERT INTO cuentas (sub, titular_id, rol) VALUES
-  ('094be4d4-329b-44e1-9351-09479fabf491',
-   (SELECT id FROM titulares WHERE identificador='OIDCEST01'),'ESTUDIANTE'),
-  ('ce522814-daf5-4bef-92e7-88045318f96f',NULL,'ENCARGADO'),
-  ('f8092842-512d-4f6b-9355-d5455cb7d940',NULL,'ADMINISTRADOR');
+  ('<SUB_KEYCLOAK_USER1>', (SELECT id FROM titulares WHERE identificador='OIDCEST01'), 'ESTUDIANTE'),
+  ('<SUB_KEYCLOAK_USER2>', NULL, 'ENCARGADO'),
+  ('<SUB_KEYCLOAK_USER3>', NULL, 'ADMINISTRADOR')
+ON CONFLICT (sub) DO NOTHING;
 ```
-(los `sub` son los del realm `tpi115` — ver `secrets/credenciales.md` §4;
-si el realm se recreó, los `sub` cambian y hay que consultarlos en Keycloak
-admin → Users → ID).
+(los `sub` son los del realm — ver `secrets/credenciales.md` §4 o
+Keycloak admin → Users → ID).
 
 **Prevención**: no re-sembrar con datos que quieras conservar; si hace
-falta, hacer el INSERT de cuentas OIDC justo después (o pedir que el seed
-los incluya — mejora pendiente).
+falta, re-ejecutar el seed (ya incluye las cuentas OIDC).
 
 ### 9.3 `stubs_map.json` o `service_credentials.local.txt` se pierden
 
