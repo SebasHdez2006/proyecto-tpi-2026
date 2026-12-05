@@ -21,26 +21,26 @@ const dfFechaHora = new Intl.DateTimeFormat('es-SV', {
 export function fmtFecha(v) {
   if (!v) return '—'
   const d = v instanceof Date ? v : new Date(v.length === 10 ? `${v}T12:00:00` : v)
-  return Number.isNaN(d) ? String(v) : dfFechaLarga.format(d)
+  return Number.isNaN(d.getTime()) ? String(v) : dfFechaLarga.format(d)
 }
 
 export function fmtFechaCorta(v) {
   if (!v) return '—'
   const d = v instanceof Date ? v : new Date(v.length === 10 ? `${v}T12:00:00` : v)
-  return Number.isNaN(d) ? String(v) : dfFechaCorta.format(d)
+  return Number.isNaN(d.getTime()) ? String(v) : dfFechaCorta.format(d)
 }
 
 export function fmtHora(v) {
   if (!v) return '—'
   const s = String(v)
   const d = new Date(`2000-01-01T${s.length === 5 ? s + ':00' : s}`)
-  return Number.isNaN(d) ? s.slice(0, 5) : dfHora.format(d)
+  return Number.isNaN(d.getTime()) ? s.slice(0, 5) : dfHora.format(d)
 }
 
 export function fmtFechaHora(v) {
   if (!v) return '—'
   const d = v instanceof Date ? v : new Date(v)
-  return Number.isNaN(d) ? String(v) : dfFechaHora.format(d)
+  return Number.isNaN(d.getTime()) ? String(v) : dfFechaHora.format(d)
 }
 
 export function fmtImporte(v) {
