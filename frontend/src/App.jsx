@@ -50,6 +50,9 @@ const INFERIORES = {
   ADMINISTRADOR: ['titulares', 'entorno', 'bitacora'],
 }
 
+// Mismo redirect_uri que usó Login.jsx al salir al IdP (o el origin actual).
+const REDIRECT_URI = () => import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
+
 export default function App() {
   const [sesion, setSesion] = useState(null)
   const [vista, setVista] = useState(() => {
@@ -75,11 +78,22 @@ export default function App() {
     cargada.current = true
     const params = new URLSearchParams(location.search)
     const code = params.get('code')
+    const state = params.get('state')
     if (code) {
       history.replaceState({}, '', location.pathname)
-      try {
-        await api.crearSesion(code, sessionStorage.getItem('pkce_verifier') || 'dev-verifier')
-      } catch (e) { setErr(mensajeError(e)) }
+      // Retorno del IdP: el state debe coincidir con el guardado al salir
+      // (anti-CSRF). Sin state esperado era login STUB/manual.
+      const esperado = sessionStorage.getItem('oauth_state')
+      const verifier = sessionStorage.getItem('pkce_verifier') || 'dev-verifier'
+      sessionStorage.removeItem('oauth_state')
+      sessionStorage.removeItem('pkce_verifier')
+      if (esperado && state !== esperado) {
+        setErr('Respuesta de identidad inválida (state no coincide)')
+      } else {
+        try {
+          await api.crearSesion(code, verifier, REDIRECT_URI())
+        } catch (e) { setErr(mensajeError(e)) }
+      }
     }
     try {
       setSesion(await api.sesionActual())
@@ -110,7 +124,7 @@ export default function App() {
   }, [tema])
 
   const login = async (code, verifier) => {
-    const res = await api.crearSesion(code, verifier)
+    const res = await api.crearSesion(code, verifier, REDIRECT_URI())
     const actual = await api.sesionActual()
     setSesion({ ...actual, rol: res.rol })
     setVista('inicio'); setPila([]); setErr('')

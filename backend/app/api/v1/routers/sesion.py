@@ -21,6 +21,7 @@ router = APIRouter(tags=["sesion"])
 class CanjeIn(BaseModel):
     code: str
     code_verifier: str
+    redirect_uri: str = ""          # el mismo enviado al IdP en /authorize (Keycloak lo exige)
 
 
 def _cookie_flags() -> dict:
@@ -28,7 +29,7 @@ def _cookie_flags() -> dict:
             "samesite": "strict", "path": "/"}
 
 
-async def _canjear_en_idp(code: str, verifier: str) -> dict:
+async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "") -> dict:
     """Intercambia el código en el IdP con client_secret (AJ-20, BFF).
 
     En STUB (nunca en PRODUCCION) emite un token de desarrollo HS256 para que el
@@ -43,10 +44,14 @@ async def _canjear_en_idp(code: str, verifier: str) -> dict:
                     "refresh_token": f"dev-rt-{uuid.uuid4()}"}
         raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "IdP no configurado", 503)
     async with httpx.AsyncClient(timeout=settings.integracion_timeout_ms / 1000) as cli:
-        r = await cli.post(f"{settings.identidad_api_url}/token",
-                           data={"grant_type": "authorization_code", "code": code,
-                                 "code_verifier": verifier, "client_id": settings.auth_client_id,
-                                 "client_secret": settings.auth_client_secret})
+        data = {"grant_type": "authorization_code", "code": code,
+                "code_verifier": verifier, "client_id": settings.auth_client_id,
+                "client_secret": settings.auth_client_secret}
+        # Keycloak exige que coincida con el redirect_uri del /authorize; el
+        # frontend lo envía (el IdP valida contra sus redirect URIs registradas).
+        if redirect_uri or settings.auth_redirect_uri:
+            data["redirect_uri"] = redirect_uri or settings.auth_redirect_uri
+        r = await cli.post(f"{settings.identidad_api_url}/token", data=data)
     if r.status_code != 200:
         raise_err("ERR_NO_AUTENTICADO", "El IdP rechazó el canje del código", 401)
     return r.json()
@@ -61,7 +66,7 @@ def _dev_token(sub: str, rol: str, jti: str, exp: int) -> str:
 
 @router.post("/sesion", status_code=201)
 async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    tokens = await _canjear_en_idp(body.code, body.code_verifier)
+    tokens = await _canjear_en_idp(body.code, body.code_verifier, body.redirect_uri)
     access = tokens.get("access_token", "")
     refresh = tokens.get("refresh_token", "")
     claims = pyjwt.decode(access, options={"verify_signature": False})

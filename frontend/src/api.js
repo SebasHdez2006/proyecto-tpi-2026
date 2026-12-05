@@ -40,7 +40,8 @@ export const api = {
   salud: () => request('/salud'),
   info: () => request('/info'),
   // INT-09 sesión
-  crearSesion: (code, codeVerifier) => request('/sesion', { method: 'POST', body: { code, code_verifier: codeVerifier } }),
+  crearSesion: (code, codeVerifier, redirectUri) =>
+    request('/sesion', { method: 'POST', body: { code, code_verifier: codeVerifier, redirect_uri: redirectUri } }),
   sesionActual: () => request('/sesion/actual'),
   renovarSesion: () => request('/sesion/renovar', { method: 'POST' }),
   cerrarSesion: () => request('/sesion/cierre', { method: 'POST' }),

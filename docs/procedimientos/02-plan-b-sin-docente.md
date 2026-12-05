@@ -16,6 +16,14 @@ El sistema **ya está desplegado y funcional** en `https://10.77.2.100:9443`:
 **Lo único que falta sin el docente**: certificado válido (sin advertencia
 del navegador), dominio `campus.dpdns.org`, y login con el IdP institucional.
 
+> **✅ ESTADO (ejecutado):** las 3 opciones ya están aplicadas —
+> **Opción 1** mkcert (cert en `deploy/certs/`, CA pública en
+> `mkcert-rootCA.pem` para instalar en otros equipos), **Opción 2** dominios
+> `10.77.2.100.nip.io` y `registro-g2.duckdns.org` (ambos → `10.77.2.100`),
+> **Opción 3** Keycloak local con login OIDC real probado (3 roles). Los
+> pasos de abajo quedan como referencia de cómo se hizo y cómo repetirlo.
+> Detalle en `docs/integraciones.md` §5.
+
 ## 1. Escalera de opciones (menor → mayor esfuerzo)
 
 ```mermaid

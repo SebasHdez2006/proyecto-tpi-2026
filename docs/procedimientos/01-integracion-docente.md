@@ -8,6 +8,13 @@
 > Lo que pedimos está en el mensaje enviado — los nombres esperados:
 > dominio `registro-g2.campus.dpdns.org`, client OIDC `registro-g2`, realm
 > `campus` de Keycloak.
+>
+> **✅ ESTADO (actualizado): la sección 4 (cambios de código) YA ESTÁ HECHA** —
+> PKCE + state en el frontend, `redirect_uri` dinámico en `/sesion`, ARGs
+> `VITE_IDP_*` en el build. Cuando llegue el `client_id`/`secret` del campus
+> **solo hay que cambiar valores en `deploy/env/.env` y `deploy/.env` + rebuild**;
+> el código no se toca. Mientras tanto el IdP local Keycloak ya da login OIDC
+> real (ver procedimiento 02, ya ejecutado).
 
 ## 0. Qué vas a recibir (checklist de entrada)
 

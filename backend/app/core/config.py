@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     auth_audience: str = "carne-api"
     auth_client_id: str = "carne-pwa"
     auth_client_secret: str = ""            # BFF: canje del código (AJ-20)
+    auth_redirect_uri: str = ""             # redirect_uri OIDC (Keycloak lo exige en /token)
     auth_access_ttl_min: int = 15
     auth_refresh_ttl_hours: int = 8
     session_ttl_seconds: int = 28800

@@ -6,6 +6,18 @@ const IDP_AUTH = import.meta.env.VITE_IDP_AUTHORIZE_URL || ''
 const IDP_CLIENT = import.meta.env.VITE_IDP_CLIENT_ID || 'carne-pwa'
 const IDP_REDIRECT = import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
 
+// PKCE (S256): el code_verifier nunca sale del navegador; el IdP solo ve el
+// challenge. state anti-CSRF se valida al volver del IdP.
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+
+async function generarPkce() {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)))
+  return { verifier, challenge: b64url(digest), state }
+}
+
 export default function Login({ onLogin, tema, onTema, errorExterno }) {
   const [code, setCode] = useState('')
   const [verifier, setVerifier] = useState('')
@@ -26,6 +38,24 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
     } catch (e2) {
       setErr(mensajeError(e2) || 'No se pudo iniciar sesión')
     } finally { setBusy(false) }
+  }
+
+  const entrarIdP = async (e) => {
+    e.preventDefault()
+    setBusy(true); setErr('')
+    try {
+      const { verifier: v, challenge, state } = await generarPkce()
+      sessionStorage.setItem('pkce_verifier', v)
+      sessionStorage.setItem('oauth_state', state)
+      const url = `${IDP_AUTH}?client_id=${IDP_CLIENT}` +
+        `&redirect_uri=${encodeURIComponent(IDP_REDIRECT)}` +
+        `&response_type=code&scope=openid profile` +
+        `&code_challenge=${challenge}&code_challenge_method=S256&state=${state}`
+      window.location.href = url
+    } catch {
+      setErr('No se pudo iniciar el flujo de identidad')
+      setBusy(false)
+    }
   }
 
   return (
@@ -49,9 +79,9 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
 
         {IDP_AUTH ? (
           <>
-            <a className="btn btn-primary w-100" href={
-              `${IDP_AUTH}?client_id=${IDP_CLIENT}&redirect_uri=${encodeURIComponent(IDP_REDIRECT)}&response_type=code&scope=openid profile&code_challenge_method=S256`
-            }>Iniciar sesión con tu cuenta institucional</a>
+            <button type="button" className="btn btn-primary w-100" onClick={entrarIdP} disabled={busy}>
+              {busy ? 'Redirigiendo…' : 'Iniciar sesión con tu cuenta institucional'}
+            </button>
             <p className="login-note">Sesión de 8 h; el backend canjea el código en el IdP.</p>
           </>
         ) : (

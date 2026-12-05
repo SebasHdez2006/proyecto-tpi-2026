@@ -116,21 +116,38 @@ Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
 - `SERVICE_API_KEY` en `.env` es un fallback de desarrollo si la tabla está
   vacía.
 
-## 5. Identidad OIDC — estado y pendiente
+## 5. Identidad OIDC — estado
 
 | Pieza | Estado |
 |---|---|
-| Flujo BFF (code + PKCE + client_secret en backend) | Implementado en `sesion.py` |
-| Validación JWT por JWKS / issuer / audience | Implementado en `deps.py` |
+| Flujo BFF (code + PKCE + client_secret en backend) | **Implementado y probado** |
+| PKCE en el frontend (`code_challenge` S256 + `state` anti-CSRF) | **Implementado** — `Login.jsx` genera verifier/challenge/state; `App.jsx` valida `state` al volver |
+| `redirect_uri` en el canje del token | **Implementado** — viaja en el body de `/sesion` (el IdP lo valida contra sus URIs registradas) |
+| Validación JWT por JWKS / issuer / audience | Implementado en `deps.py` (camino Bearer; la app usa cookies) |
 | Sesión centralizada en Redis + revocación | Implementado |
 | Mapeo `sub` → `cuentas` → titular/rol | Implementado |
-| IdP real Keycloak `idp.campus.dpdns.org:8443` realm `campus` | **Identificado, falta `client_id`/`secret`** |
-| PKCE en el frontend (`code_challenge`/`state`) | **Pendiente** — el `Login` actual arma la URL sin challenge |
-| `redirect_uri` en el canje del token | **Pendiente** — Keycloak lo exige; falta `AUTH_REDIRECT_URI` en config |
+| **IdP local Keycloak 26** (`perfil idp`, `http://10.77.2.100:8081`) | **Funcionando** — realm `tpi115`, cliente `carne-pwa`, usuarios `oidc.estudiante/encargado/admin` |
+| IdP institucional `idp.campus.dpdns.org:8443` realm `campus` | **Pendiente del docente** — falta `client_id`/`secret`; los cambios de código ya están hechos, solo cambia `.env` |
 
-Cuando el docente entregue el cliente OIDC, los cambios son solo de
-configuración + esos dos ajustes de código (detallados en la solicitud al
-docente, `docs/vpn/`).
+### 5.1 IdP local (Keycloak en Docker)
+
+Se levanta con el perfil `idp` del override intranet:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
+```
+
+- `KC_HOSTNAME=http://10.77.2.100:8081` → el `iss` de los tokens es estable.
+- Puerto **8081** (8080 es nginx). Admin: ***REMOVED*** en
+  `http://10.77.2.100:8081/admin`.
+- Realm `tpi115`, cliente confidencial `carne-pwa` (secret en `env/.env`).
+- Aprovisionamiento repetible: `python scripts/keycloak_setup.py`.
+- Prueba E2E del flujo: `python scripts/test_oidc_e2e.py [usuario] [clave]`.
+- `sub` de cada usuario insertado en `cuentas.sub` (estudiante→titular
+  `OIDCEST01`; encargado/admin sin titular, permitido por `ck_cuenta_titular`).
+- **Nota**: Keycloak corre en HTTP (start-dev). El redirect authorize es una
+  navegación top-level HTTPS→HTTP, permitida por los navegadores; no es
+  mixed-content porque no es un fetch.
 
 ## 6. Variables de entorno relevantes
 
