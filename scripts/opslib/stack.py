@@ -36,6 +36,7 @@ def init(plantilla="intranet", log=print):
     if not ENV_FILE.exists():
         shutil.copy2(DEPLOY / ".env.example", ENV_FILE)
         core.env_set(ENV_FILE, {"KC_ADMIN_PASSWORD": secrets.token_urlsafe(16)})
+        os.chmod(ENV_FILE, 0o600)
         log(f"+ {ENV_FILE.relative_to(ROOT)} (desde .env.example)")
         creado = True
     else:
@@ -57,6 +58,7 @@ def init(plantilla="intranet", log=print):
             nuevos["DATABASE_URL"] = (f"postgresql+psycopg://app_user:"
                                       f"{secrets.token_urlsafe(18)}@postgres:5432/{db}")
         core.env_set(APP_ENV, nuevos)
+        os.chmod(APP_ENV, 0o600)
         (APP_ENV.with_suffix(".env.bak")).unlink(missing_ok=True)
         log(f"+ {APP_ENV.relative_to(ROOT)} (desde {origen.name}; "
             f"secretos generados: {', '.join(nuevos) or 'ninguno'})")
@@ -82,13 +84,16 @@ def up(modo=None, idp=None, dev=None, mock=None, build=False, log=print, timeout
     if core.run(args, cwd=DEPLOY, timeout=timeout, log=log) != 0:
         log("✗ docker compose up falló — ver salida arriba")
         return False
-    core.save_state(**sel)
+    core.save_state(**sel, detenido=False)
     return True
 
 
 def down(log=print):
     """Detiene el stack. Nunca usa -v: los volúmenes (la BD) se conservan."""
-    return core.run(core.compose() + ["down", "--remove-orphans"], cwd=DEPLOY, log=log) == 0
+    ok = core.run(core.compose() + ["down", "--remove-orphans"], cwd=DEPLOY, log=log) == 0
+    if ok:
+        core.save_state(detenido=True)    # el watchdog no revierte un apagado planificado
+    return ok
 
 
 def restart(servicios=None, log=print):
@@ -252,7 +257,13 @@ def watchdog(log=print, intervalo=60, una_vez=False, fallos_max=2, parar=None):
     while True:
         ok = core.docker_ok() and core.http_ok(url(), timeout=8)
         hora = time.strftime("%Y-%m-%d %H:%M:%S")
-        if ok:
+        if not ok and core.load_state().get("detenido"):
+            if fallos == 0:
+                log(f"{hora} = stack detenido con `down` — el watchdog espera a `up`")
+            fallos = 1 if not una_vez else fallos
+            if una_vez:
+                return False
+        elif ok:
             if fallos or una_vez:
                 log(f"{hora} ✓ stack sano")
             fallos = 0

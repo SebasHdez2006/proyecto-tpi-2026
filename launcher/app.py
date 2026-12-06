@@ -468,7 +468,7 @@ def flow_intranet(cfg, log):
         return False
     # ops.py / watchdog / respaldo reutilizan estos mismos overrides
     ops_core.save_state(modo="intranet", idp=bool(cfg.get("oidc_local", True)),
-                        dev=bool(cfg.get("dev_ports")), mock=False)
+                        dev=bool(cfg.get("dev_ports")), mock=False, detenido=False)
     run_cmd(COMPOSE_BASE + ["restart", "nginx"], cwd=DEPLOY)
 
     # verificación (los contenedores tardan en bootear tras recreate)
@@ -579,7 +579,7 @@ def flow_internet(cfg, log):
     if run_cmd(args, cwd=DEPLOY, timeout=900) != 0:
         log("✗ docker compose falló")
         return False
-    ops_core.save_state(modo="internet", idp=False, dev=False, mock=False)
+    ops_core.save_state(modo="internet", idp=False, dev=False, mock=False, detenido=False)
     run_cmd(COMPOSE_BASE + ["restart", "nginx"], cwd=DEPLOY)
 
     log("== Verificación ==")
