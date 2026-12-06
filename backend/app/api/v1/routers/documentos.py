@@ -1,6 +1,7 @@
 """Fotos (INT-11), carnés (INT-12) y cartas de egresado (INT-13)."""
 import hashlib
 import io
+import secrets
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -48,7 +49,7 @@ def _carne_json(c: Carne, db: Session) -> dict:
 # ---------- INT-11: fotografías ----------
 
 async def _guardar_foto(db: Session, actor: Actor, titular_id: int, data: bytes,
-                        formato: str, origen: str, cita_id: int | None, request: Request) -> Fotografia:
+                        origen: str, cita_id: int | None, request: Request) -> Fotografia:
     """Valida formato/tamaño y persiste foto + archivo con checksum."""
     try:
         img = Image.open(io.BytesIO(data))
@@ -74,10 +75,14 @@ async def _guardar_foto(db: Session, actor: Actor, titular_id: int, data: bytes,
 
 
 def _titular_de(actor: Actor, db: Session, tid: int | None) -> Titular:
-    if tid is not None and actor.es_staff:
-        t = db.query(Titular).filter(Titular.id == tid).first()
+    if actor.es_staff:
+        t = db.query(Titular).filter(Titular.id == tid).first() if tid is not None \
+            else titular_del_actor(actor, db)
     else:
-        t = titular_del_actor(actor, db)
+        propio = titular_del_actor(actor, db)
+        if tid is not None and propio.id != tid:
+            raise_err("ERR_ACCESO_DENEGADO", "Solo tu propio expediente", 403)
+        t = propio
     if not t:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Titular no encontrado", 404)
     if t.estado != "ACTIVO":
@@ -120,7 +125,7 @@ async def subir_foto(tid: int, request: Request, file: UploadFile = File(...),
     origen = "TOMA_PRESENCIAL" if actor.es_staff else "CARGA_PREVIA"
     cita = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id,
                                      CitaFoto.estado == "CONFIRMADA").first()
-    f = await _guardar_foto(db, actor, t.id, data, file.content_type or "", origen,
+    f = await _guardar_foto(db, actor, t.id, data, origen,
                             cita.id if cita else None, request)
     util.bitacora(db, actor, "FOTO_CARGADA", entidad="fotografias", entidad_id=f.id,
                   detalle={"origen": origen, "tamano": len(data)}, ip=_ip(request))
@@ -154,8 +159,11 @@ async def reemplazar_foto(fid: int, request: Request, file: UploadFile = File(..
         raise_err("ERR_SOLICITUD_INVALIDA", "No se puede reemplazar una foto confirmada", 409)
     if not actor.es_staff and f.titular_id != titular_del_actor(actor, db).id:
         raise_err("ERR_ACCESO_DENEGADO", "Solo tus propias fotos", 403)
+    vinculado = db.query(Carne).filter(Carne.fotografia_id == f.id).first()
+    if vinculado:
+        raise_err("ERR_FOTO_VINCULADA", "La foto está vinculada a un carné", 409)
     data = await file.read()
-    nuevo = await _guardar_foto(db, actor, f.titular_id, data, file.content_type or "",
+    nuevo = await _guardar_foto(db, actor, f.titular_id, data,
                                 f.origen, f.cita_id, request)
     db.delete(f)  # la relación cascade elimina el archivo
     db.flush()
@@ -192,6 +200,14 @@ async def confirmar_foto(fid: int, body: ConfirmacionIn, request: Request,
     f.modificado_en = f.confirmada_en
     f.modificado_por = actor.cuenta_id
     f.ip_origen = _ip(request)
+    # la foto queda ligada a la cita que la originó: la cita pasa a ATENDIDA
+    # (AJ-17: solo CONFIRMADA cuenta como vigente para una nueva reserva).
+    if f.cita_id:
+        cita = db.query(CitaFoto).filter(CitaFoto.id == f.cita_id,
+                                       CitaFoto.estado == "CONFIRMADA").first()
+        if cita:
+            cita.estado = "ATENDIDA"
+            cita.atendida_en = f.confirmada_en
     util.bitacora(db, actor, "FOTO_CONFIRMADA", entidad="fotografias", entidad_id=f.id, ip=f.ip_origen)
     db.commit()
     return _foto_json(f)
@@ -205,11 +221,11 @@ async def eliminar_foto(fid: int, request: Request, actor: Actor = Depends(usuar
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Foto no encontrada", 404)
     if not actor.es_staff and f.titular_id != titular_del_actor(actor, db).id:
         raise_err("ERR_ACCESO_DENEGADO", "Solo tus propias fotos", 403)
-    # una foto vinculada a un carné emitido no se borra (RNF/RN)
-    vinculado = db.query(Carne).filter(Carne.fotografia_id == f.id,
-                                       Carne.estado == "EMITIDO").first()
+    # carnes.fotografia_id es ON DELETE RESTRICT: cualquier carné (incluso
+    # SUSTITUIDO/ANULADO) bloquea el borrado físico de la foto.
+    vinculado = db.query(Carne).filter(Carne.fotografia_id == f.id).first()
     if vinculado:
-        raise_err("ERR_FOTO_VINCULADA", "La foto está vinculada a un carné emitido", 409)
+        raise_err("ERR_FOTO_VINCULADA", "La foto está vinculada a un carné", 409)
     util.bitacora(db, actor, "FOTO_ELIMINADA", entidad="fotografias", entidad_id=f.id,
                   ip=_ip(request))
     db.delete(f)
@@ -222,8 +238,8 @@ async def eliminar_foto(fid: int, request: Request, actor: Actor = Depends(usuar
 def _generar_codigo(db: Session) -> str:
     """Código ^[A-Z]{2}[0-9]{5}$ único (ck_carne_codigo)."""
     for _ in range(50):
-        pref = "".join(__import__("secrets").choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for _ in range(2))
-        cod = f"{pref}{__import__('secrets').randbelow(100000):05d}"
+        pref = "".join(secrets.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for _ in range(2))
+        cod = f"{pref}{secrets.randbelow(100000):05d}"
         if not db.query(Carne).filter(Carne.codigo == cod).first():
             return cod
     raise_err("ERR_SOLICITUD_INVALIDA", "No se pudo generar el código", 500)
@@ -244,16 +260,17 @@ def _derecho(tipo_tramite: str, tipo_titular: str) -> Decimal:
     return settings.arancel_renovacion_docente_empleado
 
 
-async def _verificar_requisitos(db: Session, t: Titular, actor: Actor) -> Fotografia:
+async def _verificar_requisitos(db: Session, t: Titular, actor: Actor,
+                                tipo_tramite: str) -> Fotografia:
     """Solvencia Colecturía + Biblioteca + foto confirmada (RN-08, EF-10/11)."""
-    solv = await externals.solvencia_colecturia(t.identificador, t.tipo, "EMISION")
+    solv = await externals.solvencia_colecturia(t.identificador, t.tipo, tipo_tramite)
     if not solv.get("solvente"):
         raise_err("ERR_INSOLVENCIA_COLECTURIA", "Deuda pendiente en Colecturía", 422)
     mult = await externals.multas_biblioteca(t.identificador)
     if not mult.get("solvente"):
         raise_err("ERR_MULTAS_BIBLIOTECA", "Multas pendientes en Biblioteca", 422)
-    f = db.query(Fotografia).filter(Fotografia.id == _foto_actual_id(db, t.id)).first() \
-        if _foto_actual_id(db, t.id) else None
+    fid = _foto_actual_id(db, t.id)
+    f = db.query(Fotografia).filter(Fotografia.id == fid).first() if fid else None
     if not f or f.estado != "CONFIRMADA" or not f.es_activa:
         raise_err("ERR_FOTO_SIN_CONFIRMAR", "Se requiere una foto confirmada activa", 422)
     return f
@@ -281,7 +298,7 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
         raise_err("ERR_TITULAR_INACTIVO", "El titular está inactivo", 409)
     if body.tipo_tramite not in ("EMISION", "RENOVACION"):
         raise_err("ERR_SOLICITUD_INVALIDA", "tipo_tramite debe ser EMISION o RENOVACION", 400)
-    foto = await _verificar_requisitos(db, t, actor)
+    foto = await _verificar_requisitos(db, t, actor, body.tipo_tramite)
     if foto.id != body.fotografia_id:
         raise_err("ERR_SOLICITUD_INVALIDA", "La fotografía indicada no es la activa confirmada", 400)
     emitido = db.query(Carne).filter(Carne.titular_id == t.id, Carne.estado == "EMITIDO").first()
@@ -294,7 +311,7 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
         db.flush()
     codigo = _generar_codigo(db)
     venc = date.today() + timedelta(days=settings.carne_vigencia_dias)
-    qr = util.qr_payload(codigo, t.nombre_completo, body.tipo_tramite, venc)
+    qr = util.qr_payload(codigo, t.nombre_completo, t.tipo, venc)
     c = Carne(codigo=codigo, titular_id=t.id, fotografia_id=foto.id,
               tipo_tramite=body.tipo_tramite, estado="EMITIDO", idempotency_key=body.idempotency_key,
               fecha_vencimiento=venc, monto_derecho=_derecho(body.tipo_tramite, t.tipo),
@@ -400,7 +417,7 @@ async def emitir_carta(body: CartaIn, request: Request, actor: Actor = Depends(e
         raise_err("ERR_MULTAS_BIBLIOTECA", "Multas pendientes en Biblioteca", 422)
     if db.query(CartaEgresado).filter(CartaEgresado.titular_id == t.id).first():
         raise_err("ERR_SOLICITUD_INVALIDA", "El titular ya tiene una carta de egresado", 409)
-    numero = "CE-" + __import__("secrets").token_hex(4).upper()
+    numero = "CE-" + secrets.token_hex(4).upper()
     c = CartaEgresado(numero=numero, titular_id=t.id, calidad_al_emitir="EGRESADO",
                       cum_al_emitir=d.cum, idempotency_key=body.idempotency_key,
                       emitida_por=actor.cuenta_id, ip_origen=_ip(request))

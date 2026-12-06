@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     session_ttl_seconds: int = 28800
     identidad_api_url: str = ""
     catalogos_api_url: str = ""
+    catalogos_api_token: str = ""          # INT-07: credencial de servicio hacia Catálogos
+    identidad_cuentas_api_url: str = ""    # INT-06: base REST de cuentas del sistema de identidad
+    identidad_api_token: str = ""          # INT-06: credencial de servicio hacia Identidad
 
     # --- Sistemas externos (INT-01, INT-02) ---
     colecturia_api_url: str = ""

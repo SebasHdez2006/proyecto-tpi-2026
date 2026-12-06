@@ -1,5 +1,5 @@
 """Endpoints ofrecidas a clientes de servicio (INT-03, INT-05, INT-08)."""
-from decimal import Decimal
+from datetime import date
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -64,4 +64,5 @@ async def vigencia_carne(codigo: str, actor: Actor = Depends(servicio_actual),
     return {"codigo": c.codigo, "estado": c.estado,
             "fecha_emision": c.fecha_emision.date().isoformat() if c.fecha_emision else None,
             "fecha_vencimiento": c.fecha_vencimiento.isoformat() if c.fecha_vencimiento else None,
-            "vigente": c.estado == "EMITIDO" and bool(c.fecha_vencimiento)}
+            "vigente": c.estado == "EMITIDO" and c.fecha_vencimiento is not None
+                       and c.fecha_vencimiento >= date.today()}

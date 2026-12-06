@@ -60,7 +60,7 @@ export const api = {
   elegibilidad: (id) => request(`/titulares/${id}/elegibilidad`),
   editarDatosAcademicos: (id, body) => request(`/titulares/${id}/datos-academicos`, { method: 'PUT', body }),
   inactivarTitular: (id) => request(`/titulares/${id}/inactivacion`, { method: 'POST' }),
-  adscripciones: () => request('/catalogos/adscripciones'),
+  adscripciones: (params) => request(`/catalogos/adscripciones${q(params)}`),
   // INT-11 fotos
   fotos: (tid) => request(`/titulares/${tid}/fotografias`),
   subirFoto: (tid, file) => {
@@ -99,7 +99,6 @@ export const api = {
   cancelarCita: (cid) => request(`/citas/${cid}`, { method: 'DELETE' }),
   // INT-15/17 admin
   entorno: () => request('/entorno'),
-  salud: () => request('/salud'),
   health: () => request('/health'),
   bitacora: (params) => request(`/bitacora${q(params)}`),
 }

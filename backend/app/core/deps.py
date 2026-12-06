@@ -60,7 +60,7 @@ def _validar_jwt(token: str) -> dict:
         if not settings.auth_jwks_url:
             if settings.integracion_modo != "STUB" or settings.app_entorno == "PRODUCCION":
                 raise_err("ERR_CONFIGURACION_INVALIDA", "JWKS no configurado", 503)
-            return pyjwt.decode(token, settings.auth_client_secret or "dev-secret",
+            return jwt.decode(token, settings.auth_client_secret or "dev-secret",
                                 algorithms=["HS256"], audience=settings.auth_audience,
                                 options={"verify_aud": bool(settings.auth_audience)})
         key = _jwks().get_signing_key_from_jwt(token).key
@@ -80,12 +80,23 @@ def _claims_a_actor(claims: dict) -> tuple[str, str]:
     return sub, rol
 
 
-def _actor_desde_cuenta(db: Session, sub: str, rol: str) -> Actor:
+def rid_de(request: Request) -> uuid.UUID | None:
+    """X-Request-Id de la petición como UUID (bitácora.request_id es UUID);
+    None si el cliente mandó un formato no-UUID o no hay request."""
+    rid = getattr(request.state, "request_id", None)
+    try:
+        return uuid.UUID(str(rid)) if rid else None
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def _actor_desde_cuenta(db: Session, sub: str, rol: str,
+                        rid: uuid.UUID | None = None) -> Actor:
     cuenta = db.query(Cuenta).filter(Cuenta.sub == sub, Cuenta.activa.is_(True)).first()
     if not cuenta:
         raise_err("ERR_ACCESO_DENEGADO", "La cuenta no está activa")
     return Actor(kind="usuario", sub=sub, rol=rol or cuenta.rol, cuenta_id=cuenta.id,
-                 request_id=uuid.uuid4())
+                 request_id=rid or uuid.uuid4())
 
 
 async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Actor:
@@ -104,7 +115,7 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
             raise_err("ERR_TOKEN_REVOCADO", "El token fue revocado")
         if not sid or not session_store.sesion_activa(sid, jti, sub):
             raise_err("ERR_TOKEN_REVOCADO", "La sesión no existe o fue revocada")
-        return _actor_desde_cuenta(db, sub, rol)
+        return _actor_desde_cuenta(db, sub, rol, rid_de(request))
 
     sid = (request.cookies.get(settings.session_cookie_name) or "").split(".")[0]
     if not sid:
@@ -114,7 +125,7 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
         raise_err("ERR_TOKEN_REVOCADO", "La sesión expiró o fue revocada", 401)
     import json as _json
     data = _json.loads(raw)
-    return _actor_desde_cuenta(db, data["sub"], data.get("rol", ""))
+    return _actor_desde_cuenta(db, data["sub"], data.get("rol", ""), rid_de(request))
 
 
 async def servicio_actual(request: Request, db: Session = Depends(get_db)) -> Actor:
@@ -127,7 +138,7 @@ async def servicio_actual(request: Request, db: Session = Depends(get_db)) -> Ac
         try:
             _ph.verify(c.credencial_hash, token)
             return Actor(kind="servicio", servicio_id=c.id, servicio_nombre=c.nombre,
-                         request_id=uuid.uuid4())
+                         request_id=rid_de(request) or uuid.uuid4())
         except VerifyMismatchError:
             continue
         except Exception:

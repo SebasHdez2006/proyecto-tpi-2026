@@ -11,13 +11,15 @@ from app.core.config import settings
 from app.core.deps import Actor, usuario_actual, exigir_staff, titular_del_actor
 from app.core.errors import ApiError, raise_err
 from app.db.session import get_db
-from app.models.domain import (CartaEgresado, Carne, CitaFoto, DatosAcademicos,
-                               Fotografia, FranjaAtencion, Titular)
+from app.models.domain import (CartaEgresado, Carne, CitaFoto, Cuenta,
+                               DatosAcademicos, Fotografia, FranjaAtencion,
+                               Titular)
 from app.services import externals, util
 
 router = APIRouter(tags=["titulares"])
 
 TIPOS = {"ESTUDIANTE", "DOCENTE", "EMPLEADO"}
+TIPOS_CARTA = {"NUEVO_INGRESO", "CONTRATACION"}
 CAMPOS_BLOQUEADOS_USUARIO = {"identificador", "tipo", "estado", "facultad_codigo",
                              "escuela_codigo", "carrera_codigo", "tipo_carta", "carta_referencia"}
 
@@ -31,8 +33,8 @@ class TitularIn(BaseModel):
     correo: str | None = Field(None, max_length=150)
     direccion: str | None = Field(None, max_length=200)
     facultad_codigo: str = Field(min_length=1, max_length=20)
-    escuela_codigo: str | None = Field(None, max_length=20)
-    carrera_codigo: str | None = Field(None, max_length=20)
+    escuela_codigo: str | None = Field(None, min_length=1, max_length=20)
+    carrera_codigo: str | None = Field(None, min_length=1, max_length=20)
     tipo_carta: str
     carta_referencia: str = Field(min_length=1, max_length=50)
 
@@ -43,9 +45,9 @@ class TitularPatch(BaseModel):
     telefono: str | None = Field(None, max_length=30)
     correo: str | None = Field(None, max_length=150)
     direccion: str | None = Field(None, max_length=200)
-    facultad_codigo: str | None = Field(None, max_length=20)
-    escuela_codigo: str | None = Field(None, max_length=20)
-    carrera_codigo: str | None = Field(None, max_length=20)
+    facultad_codigo: str | None = Field(None, min_length=1, max_length=20)
+    escuela_codigo: str | None = Field(None, min_length=1, max_length=20)
+    carrera_codigo: str | None = Field(None, min_length=1, max_length=20)
     tipo_carta: str | None = None
     carta_referencia: str | None = Field(None, max_length=50)
 
@@ -73,25 +75,75 @@ def _get_titular(db: Session, tid: int) -> Titular:
     return t
 
 
-def _validar_adscripcion(fac: str, esc: str | None, car: str | None) -> None:
-    if not externals.validar_adscripcion(fac, esc, car):
+async def _validar_adscripcion(fac: str, esc: str | None, car: str | None) -> None:
+    if not await externals.validar_adscripcion(fac, esc, car):
         raise_err("ERR_ADSCRIPCION_INVALIDA", "La adscripción no existe en el catálogo", 422)
+
+
+def _validar_reglas_titular(tipo: str, tipo_carta: str | None, facultad: str | None,
+                            escuela: str | None, carrera: str | None) -> None:
+    """Espejo de ck_titular_adscripcion + ck_titular_tipo_carta (RN-03/RN-04):
+    responder 422 controlado en vez de un IntegrityError 500 de Postgres."""
+    if not facultad:
+        raise_err("ERR_SOLICITUD_INVALIDA", "facultad_codigo es obligatorio", 400)
+    esperado = "NUEVO_INGRESO" if tipo == "ESTUDIANTE" else "CONTRATACION"
+    if tipo_carta is not None:
+        if tipo_carta not in TIPOS_CARTA:
+            raise_err("ERR_SOLICITUD_INVALIDA",
+                      f"tipo_carta debe ser una de {sorted(TIPOS_CARTA)}", 400)
+        if tipo_carta != esperado:
+            raise_err("ERR_SOLICITUD_INVALIDA",
+                      f"tipo_carta para {tipo} debe ser {esperado}", 400)
+    if tipo == "ESTUDIANTE" and not (escuela or carrera):
+        raise_err("ERR_SOLICITUD_INVALIDA",
+                  "Un ESTUDIANTE requiere escuela_codigo o carrera_codigo", 400)
+    if tipo in ("DOCENTE", "EMPLEADO") and not escuela:
+        raise_err("ERR_SOLICITUD_INVALIDA",
+                  f"Un {tipo} requiere escuela_codigo", 400)
 
 
 @router.post("/titulares", status_code=201)
 async def crear_titular(body: TitularIn, request: Request, actor: Actor = Depends(exigir_staff),
                         db: Session = Depends(get_db)):
+    """Alta de titular (CU-07): valida adscripción en INT-07, inserta titular +
+    datos académicos (RN-02) y da de alta la cuenta en el sistema de identidad
+    (INT-06). Si el IdP falla no queda titular huérfano: la sesión se revierte
+    al no hacer commit (C-06, EF-05)."""
     if body.tipo not in TIPOS:
         raise_err("ERR_SOLICITUD_INVALIDA", "tipo debe ser ESTUDIANTE, DOCENTE o EMPLEADO", 400)
+    if body.tipo_carta not in TIPOS_CARTA:
+        raise_err("ERR_SOLICITUD_INVALIDA",
+                  f"tipo_carta debe ser una de {sorted(TIPOS_CARTA)}", 400)
+    _validar_reglas_titular(body.tipo, body.tipo_carta, body.facultad_codigo,
+                            body.escuela_codigo, body.carrera_codigo)
     if db.query(Titular).filter(Titular.identificador == body.identificador).first():
         raise_err("ERR_IDENTIFICADOR_DUPLICADO", "El identificador ya está registrado", 409)
-    _validar_adscripcion(body.facultad_codigo, body.escuela_codigo, body.carrera_codigo)
+    await _validar_adscripcion(body.facultad_codigo, body.escuela_codigo, body.carrera_codigo)
     t = Titular(**body.model_dump(), creado_por=actor.cuenta_id,
                 ip_origen=request.client.host if request.client else None)
     db.add(t)
     db.flush()
+    if body.tipo == "ESTUDIANTE":
+        db.add(DatosAcademicos(titular_id=t.id, calidad="ESTUDIANTE", cuota_mensual=0))
+    # INT-06: el IdP asigna el `sub`; es idempotente por identificador, así un
+    # reintento tras un fallo de commit reconcilia sin duplicar la cuenta.
+    sub = await externals.crear_cuenta_identidad(
+        identificador=t.identificador, nombre=t.nombre_completo,
+        correo=t.correo, rol=body.tipo)
+    cuenta = db.query(Cuenta).filter(Cuenta.sub == sub).first()
+    if cuenta is not None:
+        if cuenta.titular_id not in (None, t.id):
+            raise_err("ERR_IDENTIDAD_NO_DISPONIBLE",
+                      "El sub devuelto por el sistema de identidad ya está asignado", 503)
+        cuenta.titular_id = t.id
+        cuenta.rol = body.tipo
+        cuenta.activa = True
+    else:
+        cuenta = Cuenta(sub=sub, titular_id=t.id, rol=body.tipo, activa=True,
+                        ip_origen=t.ip_origen)
+        db.add(cuenta)
     util.bitacora(db, actor, "TITULAR_CREADO", entidad="titulares", entidad_id=t.id,
-                  detalle={"identificador": t.identificador},
+                  detalle={"identificador": t.identificador, "cuenta_sub": sub},
                   ip=request.client.host if request.client else None)
     db.commit()
     return _titular_json(t)
@@ -136,10 +188,18 @@ async def editar_titular(tid: int, body: TitularPatch, request: Request,
         bloqueados = set(cambios) & CAMPOS_BLOQUEADOS_USUARIO
         if bloqueados:
             raise_err("ERR_CAMPO_BLOQUEADO", f"Campos no editables: {sorted(bloqueados)}", 403)
-    if cambios.get("facultad_codigo") or cambios.get("escuela_codigo") or cambios.get("carrera_codigo"):
-        _validar_adscripcion(cambios.get("facultad_codigo", t.facultad_codigo),
-                             cambios.get("escuela_codigo", t.escuela_codigo),
-                             cambios.get("carrera_codigo", t.carrera_codigo))
+    toca_reglas = bool({"facultad_codigo", "escuela_codigo", "carrera_codigo",
+                        "tipo_carta"} & set(cambios))
+    if toca_reglas:
+        _validar_reglas_titular(
+            t.tipo,
+            cambios.get("tipo_carta", t.tipo_carta),
+            cambios.get("facultad_codigo", t.facultad_codigo),
+            cambios.get("escuela_codigo", t.escuela_codigo),
+            cambios.get("carrera_codigo", t.carrera_codigo))
+        await _validar_adscripcion(cambios.get("facultad_codigo", t.facultad_codigo),
+                                   cambios.get("escuela_codigo", t.escuela_codigo),
+                                   cambios.get("carrera_codigo", t.carrera_codigo))
     for k, v in cambios.items():
         setattr(t, k, v)
     t.modificado_en = datetime.now(timezone.utc)
@@ -161,17 +221,39 @@ async def inactivar_titular(tid: int, request: Request, actor: Actor = Depends(e
     t.modificado_en = datetime.now(timezone.utc)
     t.modificado_por = actor.cuenta_id
     t.ip_origen = request.client.host if request.client else None
+    # INT-06: baja de la cuenta en el sistema de identidad. La inactivación
+    # local es la fuente de verdad: si el IdP falla se conserva el cambio y la
+    # desincronización queda en bitácora ERROR para reconciliación (EF-05).
+    identidad = "sin_cuenta"
+    cuenta = db.query(Cuenta).filter(Cuenta.titular_id == t.id).first()
+    if cuenta is not None:
+        cuenta.activa = False
+        cuenta.modificado_en = t.modificado_en
+        try:
+            await externals.inactivar_cuenta_identidad(cuenta.sub)
+            identidad = "ok"
+        except ApiError:
+            identidad = "error"
+            util.bitacora(db, actor, "CUENTA_INACTIVACION_FALLIDA", resultado="ERROR",
+                          entidad="cuentas", entidad_id=cuenta.id,
+                          detalle={"sub": cuenta.sub}, ip=t.ip_origen)
     util.bitacora(db, actor, "TITULAR_INACTIVADO", entidad="titulares", entidad_id=t.id,
-                  detalle={"estado_previo": "ACTIVO"}, ip=t.ip_origen)
+                  detalle={"estado_previo": "ACTIVO", "identidad": identidad}, ip=t.ip_origen)
     db.commit()
     return _titular_json(t)
 
 
 @router.get("/catalogos/adscripciones")
-async def catalogos_adscripciones(actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
-    """INT-07 expuesta: facultades/escuelas/carreras para formularios."""
-    data = await externals.catalogos()
-    return data
+async def catalogos_adscripciones(actor: Actor = Depends(usuario_actual),
+                                  facultad: str | None = Query(None),
+                                  escuela: str | None = Query(None),
+                                  carreras: bool = Query(False),
+                                  db: Session = Depends(get_db)):
+    """INT-07 expuesta para formularios: sin filtros → facultades;
+    ?facultad= → sus escuelas; ?escuela= o ?carreras=true → sus carreras
+    (en el catálogo oficial de 2 niveles usar ?facultad=X&carreras=true)."""
+    return await externals.catalogos(facultad=facultad, escuela=escuela,
+                                     carreras=carreras)
 
 
 # ---------- INT-14: mi expediente ----------
@@ -210,14 +292,14 @@ async def elegibilidad(tid: int, actor: Actor = Depends(exigir_staff),
     carne = db.query(Carne).filter(Carne.titular_id == tid) \
         .order_by(Carne.id.desc()).first()
     carta = db.query(CartaEgresado).filter(CartaEgresado.titular_id == tid).first()
-    solv = await _externo(externals.solvencia_colecturia, t.identificador, t.tipo, "EMISION")
-    mult = await _externo(externals.multas_biblioteca, t.identificador)
     emitido = db.query(Carne.id).filter(Carne.titular_id == tid,
                                         Carne.estado == "EMITIDO").first()
     tramite = "RENOVACION" if emitido else "EMISION"
     monto = settings.arancel_primera_emision if tramite == "EMISION" else (
         settings.arancel_renovacion_estudiante if t.tipo == "ESTUDIANTE"
         else settings.arancel_renovacion_docente_empleado)
+    solv = await _externo(externals.solvencia_colecturia, t.identificador, t.tipo, tramite)
+    mult = await _externo(externals.multas_biblioteca, t.identificador)
     return {
         "titular": _titular_json(t),
         "datos_academicos": ({"calidad": d.calidad,
@@ -251,6 +333,8 @@ async def editar_datos_academicos(tid: int, body: DatosAcademicosIn, request: Re
     cambios = body.model_dump(exclude_unset=True)
     if "calidad" in cambios and cambios["calidad"] not in CALIDADES:
         raise_err("ERR_SOLICITUD_INVALIDA", f"calidad debe ser una de {sorted(CALIDADES)}", 400)
+    if "cuota_mensual" in cambios and cambios["cuota_mensual"] is None:
+        raise_err("ERR_SOLICITUD_INVALIDA", "cuota_mensual no puede ser nula", 400)
     d = db.query(DatosAcademicos).filter(DatosAcademicos.titular_id == tid).first()
     if d is None:
         d = DatosAcademicos(titular_id=tid, cuota_mensual=cambios.get("cuota_mensual", 0))
@@ -305,7 +389,10 @@ async def mi_solvencia(actor: Actor = Depends(usuario_actual), db: Session = Dep
     Mismo criterio que elegibilidad: si un sistema externo no responde se
     devuelve disponible=false en vez de tumbar la vista (RN-08)."""
     t = titular_del_actor(actor, db)
-    solv = await _externo(externals.solvencia_colecturia, t.identificador, t.tipo, "EMISION")
+    emitido = db.query(Carne.id).filter(Carne.titular_id == t.id,
+                                        Carne.estado == "EMITIDO").first()
+    tramite = "RENOVACION" if emitido else "EMISION"
+    solv = await _externo(externals.solvencia_colecturia, t.identificador, t.tipo, tramite)
     mult = await _externo(externals.multas_biblioteca, t.identificador)
     return {"solvencia": solv, "multas": mult}
 
@@ -344,12 +431,15 @@ async def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usua
     t = titular_del_actor(actor, db)
     if t.estado != "ACTIVO":
         raise_err("ERR_TITULAR_INACTIVO", "El titular está inactivo", 409)
-    vigente = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id,
-                                        CitaFoto.estado.in_(["CONFIRMADA", "ATENDIDA"])).first()
+    # vigente = CONFIRMADA y la franja aún no pasa (AJ-17 + uq_cita_confirmada_titular)
+    vigente = (db.query(CitaFoto)
+               .join(FranjaAtencion, FranjaAtencion.id == CitaFoto.franja_id)
+               .filter(CitaFoto.titular_id == t.id, CitaFoto.estado == "CONFIRMADA",
+                       FranjaAtencion.fecha >= date.today()).first())
     if vigente:
         raise_err("ERR_CITA_DUPLICADA", "Ya tienes una cita vigente", 409)
     f = db.query(FranjaAtencion).filter(FranjaAtencion.id == body.franja_id).first()
-    if not f or not f.activo:
+    if not f or not f.activo or f.fecha < date.today():
         raise_err("ERR_FRANJA_NO_DISPONIBLE", "La franja no está disponible", 422)
     if f.cupos_ocupados >= f.cupo_max:
         raise_err("ERR_SIN_CUPO", "La franja no tiene cupos disponibles", 409)

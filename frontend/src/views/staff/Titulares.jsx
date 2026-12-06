@@ -4,6 +4,48 @@ import { LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
 import { PaginationControls } from '../../components/ui/Panel.jsx'
 import { mensajeError } from '../../i18n/errores'
 
+const ES_STAFF = (rol) => ['ENCARGADO', 'ADMINISTRADOR'].includes(rol)
+
+// Catálogo INT-07 en cascada: ?facultad= devuelve escuelas (catálogo de 3
+// niveles) o vacío si es el oficial UES de 2 niveles — ahí ?carreras=true
+// devuelve las carreras directo bajo la facultad. Con ?escuela= devuelve
+// las carreras de esa escuela.
+function useNiveles(facultad, escuela) {
+  const [data, setData] = useState({ nivel2: [], carreras: [] })
+  useEffect(() => {
+    let vivo = true
+    const vacio = { nivel2: [], carreras: [] }
+    if (!facultad && !escuela) { setData(vacio); return undefined }
+    ;(async () => {
+      try {
+        if (escuela) {
+          const d = await api.adscripciones({ escuela })
+          if (vivo) setData({ nivel2: [], carreras: d.items || [] })
+          return
+        }
+        const d = await api.adscripciones({ facultad })
+        const items = d.items || []
+        if (items.length) {
+          if (vivo) setData({ nivel2: items, carreras: [] })
+        } else {
+          const dc = await api.adscripciones({ facultad, carreras: true })
+          if (vivo) setData({ nivel2: [], carreras: dc.items || [] })
+        }
+      } catch { if (vivo) setData(vacio) }
+    })()
+    return () => { vivo = false }
+  }, [facultad, escuela])
+  return data
+}
+
+// Opciones de facultad: el catálogo oficial + el valor actual si aún no
+// está cargado (o es un código legado como los del seed).
+function opcionesConActual(actual, items) {
+  return actual && !items.some((i) => i.codigo === actual)
+    ? [{ codigo: actual, nombre: 'actual' }, ...items]
+    : items
+}
+
 export default function Titulares({ rol }) {
   const [items, setItems] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -13,19 +55,30 @@ export default function Titulares({ rol }) {
   const [pagina, setPagina] = useState(0)
   const [filtroTipo, setFiltroTipo] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('')
+  const [facs, setFacs] = useState([])
   const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
-    facultad_codigo: 'FIA', tipo_carta: 'ORDINARIA', carta_referencia: '' })
+    facultad_codigo: '', escuela_codigo: '', carrera_codigo: '', carta_referencia: '' })
+  const catNuevo = useNiveles(nuevo.facultad_codigo, nuevo.escuela_codigo)
+  const catEdicion = useNiveles(editando?.form?.facultad_codigo, editando?.form?.escuela_codigo)
   const cargar = useCallback(() => {
     setCargando(true)
-    api.titulares({ q, tamano: 50 })
+    api.titulares({ q, tamano: 50, estado: filtroEstado || undefined })
       .then((d) => setItems(d.items))
       .catch((e) => setMsg(mensajeError(e)))
       .finally(() => setCargando(false))
-  }, [q])
+  }, [q, filtroEstado])
   useEffect(cargar, [cargar])
+  useEffect(() => {
+    api.adscripciones().then((d) => setFacs(d.items || [])).catch(() => {})
+  }, [])
   useEffect(() => setPagina(0), [q, filtroTipo, filtroEstado])
   const crear = async () => {
-    try { await api.crearTitular(nuevo); setMsg('Titular creado'); cargar() }
+    // tipo_carta va amarrado al tipo por ck_titular_tipo_carta (RN-04):
+    // ESTUDIANTE → NUEVO_INGRESO; DOCENTE/EMPLEADO → CONTRATACION.
+    const tipo_carta = nuevo.tipo === 'ESTUDIANTE' ? 'NUEVO_INGRESO' : 'CONTRATACION'
+    const body = Object.fromEntries(
+      Object.entries({ ...nuevo, tipo_carta }).filter(([, v]) => v !== '' && v != null))
+    try { await api.crearTitular(body); setMsg('Titular creado'); cargar() }
     catch (e) { setMsg(mensajeError(e)) }
   }
   const inactivar = async (id) => {
@@ -68,8 +121,8 @@ export default function Titulares({ rol }) {
       setEditando(null); setMsg('Datos guardados'); cargar()
     } catch (e) { setMsg(mensajeError(e)) }
   }
-  const filtrados = (items || []).filter((t) =>
-    (!filtroTipo || t.tipo === filtroTipo) && (!filtroEstado || t.estado === filtroEstado))
+  const filtrados = (items || []).filter((t) => !filtroTipo || t.tipo === filtroTipo)
+  const staff = ES_STAFF(rol)
   const lista = filtrados
   const porPagina = 15
   const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
@@ -113,7 +166,7 @@ export default function Titulares({ rol }) {
                   <td data-label="Estado"><StatusBadge value={t.estado} /></td>
                   <td className="text-nowrap actions-cell">
                     <button className="btn btn-outline-primary btn-sm me-1" onClick={() => abrirEdicion(t)}>Editar</button>
-                    {t.estado === 'ACTIVO' && rol !== 'USUARIO' &&
+                    {staff && t.estado === 'ACTIVO' &&
                       <button className="btn btn-outline-danger btn-sm" onClick={() => inactivar(t.id)}>Inactivar</button>}
                   </td>
                 </tr>
@@ -142,15 +195,33 @@ export default function Titulares({ rol }) {
                 <input className="form-control form-control-sm" aria-label="Dirección" value={editando.form.direccion}
                        onChange={(e) => setEditando({ ...editando, form: { ...editando.form, direccion: e.target.value } })} /></div>
               <div className="col-md-2"><label className="small">Facultad</label>
-                <select className="form-select form-select-sm" aria-label="Facultad" value={editando.form.facultad_codigo}
-                        onChange={(e) => setEditando({ ...editando, form: { ...editando.form, facultad_codigo: e.target.value } })}>
-                  {['FIA', 'FCA', 'FCAH'].map((f) => <option key={f}>{f}</option>)}</select></div>
+                {facs.length ? (
+                  <select className="form-select form-select-sm" aria-label="Facultad" value={editando.form.facultad_codigo}
+                          onChange={(e) => setEditando({ ...editando, form: { ...editando.form,
+                            facultad_codigo: e.target.value, escuela_codigo: '', carrera_codigo: '' } })}>
+                    <option value="" disabled>Elegir…</option>
+                    {opcionesConActual(editando.form.facultad_codigo, facs).map((f) => (
+                      <option key={f.codigo} value={f.codigo}>{f.codigo} — {f.nombre}</option>))}
+                  </select>
+                ) : (
+                  <input className="form-control form-control-sm" aria-label="Facultad" value={editando.form.facultad_codigo}
+                         onChange={(e) => setEditando({ ...editando, form: { ...editando.form, facultad_codigo: e.target.value } })} />
+                )}</div>
               <div className="col-md-2"><label className="small">Escuela</label>
-                <input className="form-control form-control-sm" aria-label="Escuela" value={editando.form.escuela_codigo}
-                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, escuela_codigo: e.target.value } })} /></div>
+                <input className="form-control form-control-sm" aria-label="Escuela" list="ads-esc-ed"
+                       value={editando.form.escuela_codigo}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form,
+                         escuela_codigo: e.target.value, carrera_codigo: '' } })} />
+                <datalist id="ads-esc-ed">
+                  {catEdicion.nivel2.map((s) => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}
+                </datalist></div>
               <div className="col-md-2"><label className="small">Carrera</label>
-                <input className="form-control form-control-sm" aria-label="Carrera" value={editando.form.carrera_codigo}
-                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, carrera_codigo: e.target.value } })} /></div>
+                <input className="form-control form-control-sm" aria-label="Carrera" list="ads-car-ed"
+                       value={editando.form.carrera_codigo}
+                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form, carrera_codigo: e.target.value } })} />
+                <datalist id="ads-car-ed">
+                  {catEdicion.carreras.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                </datalist></div>
             </div>
             {editando.titular.tipo === 'ESTUDIANTE' && editando.acad && (
               <>
@@ -184,16 +255,41 @@ export default function Titulares({ rol }) {
             </div>
           </div>
         )}
-        {rol !== 'USUARIO' && (
+        {staff && (
           <details className="mt-3"><summary className="small">Nuevo titular</summary>
             <div className="row g-2 mt-1">
               <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Identificador del nuevo titular" placeholder="Identificador" value={nuevo.identificador} onChange={(e) => setNuevo({ ...nuevo, identificador: e.target.value })} /></div>
               <div className="col-md-2"><select className="form-select form-select-sm" aria-label="Tipo de nuevo titular" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}>
                 {['ESTUDIANTE', 'DOCENTE', 'EMPLEADO'].map((t) => <option key={t}>{t}</option>)}</select></div>
               <div className="col-md-4"><input className="form-control form-control-sm" aria-label="Nombre completo del nuevo titular" placeholder="Nombre completo" value={nuevo.nombre_completo} onChange={(e) => setNuevo({ ...nuevo, nombre_completo: e.target.value })} /></div>
-              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Facultad del nuevo titular" placeholder="Facultad (ej. FIA)" value={nuevo.facultad_codigo} onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value })} /></div>
-              <div className="col-md-4"><input className="form-control form-control-sm" aria-label="Carta de referencia" placeholder="Carta referencia" value={nuevo.carta_referencia} onChange={(e) => setNuevo({ ...nuevo, carta_referencia: e.target.value })} /></div>
-              <div className="col-md-2"><button className="btn btn-primary btn-sm" onClick={crear}>Crear</button></div>
+              <div className="col-md-3">
+                {facs.length ? (
+                  <select className="form-select form-select-sm" aria-label="Facultad del nuevo titular" value={nuevo.facultad_codigo}
+                          onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value, escuela_codigo: '', carrera_codigo: '' })}>
+                    <option value="" disabled>Facultad…</option>
+                    {opcionesConActual(nuevo.facultad_codigo, facs).map((f) => (
+                      <option key={f.codigo} value={f.codigo}>{f.codigo} — {f.nombre}</option>))}
+                  </select>
+                ) : (
+                  <input className="form-control form-control-sm" aria-label="Facultad del nuevo titular" placeholder="Facultad (ej. FIA)" value={nuevo.facultad_codigo} onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value })} />
+                )}</div>
+              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Escuela del nuevo titular" list="ads-esc-nuevo" placeholder="Escuela (DOCENTE/EMPLEADO)"
+                     value={nuevo.escuela_codigo}
+                     onChange={(e) => setNuevo({ ...nuevo, escuela_codigo: e.target.value, carrera_codigo: '' })} />
+                <datalist id="ads-esc-nuevo">
+                  {catNuevo.nivel2.map((s) => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}
+                </datalist></div>
+              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Carrera del nuevo titular" list="ads-car-nuevo" placeholder="Carrera (ESTUDIANTE)"
+                     value={nuevo.carrera_codigo}
+                     onChange={(e) => setNuevo({ ...nuevo, carrera_codigo: e.target.value })} />
+                <datalist id="ads-car-nuevo">
+                  {catNuevo.carreras.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                </datalist></div>
+              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Carta de referencia" placeholder="Carta referencia" value={nuevo.carta_referencia} onChange={(e) => setNuevo({ ...nuevo, carta_referencia: e.target.value })} /></div>
+              <div className="col-md-3 d-flex align-items-end">
+                <button className="btn btn-primary btn-sm" onClick={crear}>Crear</button>
+                <span className="small text-muted ms-2">{nuevo.tipo === 'ESTUDIANTE' ? 'Carta: nuevo ingreso' : 'Carta: contratación'}</span>
+              </div>
             </div>
           </details>
         )}

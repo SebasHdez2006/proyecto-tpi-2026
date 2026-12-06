@@ -10,11 +10,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import Actor, usuario_actual
+from app.core.deps import Actor, rid_de, usuario_actual
 from app.core.errors import raise_err
 from app.db.session import get_db
 from app.models.domain import Cuenta, Titular
-from app.services import session_store, util
+from app.services import request_ctx, session_store, util
 
 router = APIRouter(tags=["sesion"])
 
@@ -56,7 +56,9 @@ async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "") -> d
         # frontend lo envía (el IdP valida contra sus redirect URIs registradas).
         if redirect_uri or settings.auth_redirect_uri:
             data["redirect_uri"] = redirect_uri or settings.auth_redirect_uri
-        r = await cli.post(f"{settings.identidad_api_url}/token", data=data)
+        rid = request_ctx.request_id.get()
+        r = await cli.post(f"{settings.identidad_api_url}/token", data=data,
+                           headers={"X-Request-Id": rid} if rid else {})
     if r.status_code != 200:
         raise_err("ERR_NO_AUTENTICADO", "El IdP rechazó el canje del código", 401)
     return r.json()
@@ -96,7 +98,8 @@ async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: 
     max_age = settings.auth_refresh_ttl_hours * 3600
     response.set_cookie(settings.session_cookie_name, f"{sid}.f", max_age=max_age, **_cookie_flags())
     response.set_cookie("carne_rt", refresh, max_age=max_age, **_cookie_flags())
-    util.bitacora(db, Actor(kind="usuario", sub=sub, rol=cuenta.rol, cuenta_id=cuenta.id),
+    util.bitacora(db, Actor(kind="usuario", sub=sub, rol=cuenta.rol, cuenta_id=cuenta.id,
+                            request_id=rid_de(request) or uuid.uuid4()),
                   "SESION_CREADA", entidad="cuentas", entidad_id=cuenta.id,
                   ip=request.client.host if request.client else None)
     db.commit()
@@ -115,9 +118,28 @@ async def sesion_actual(actor: Actor = Depends(usuario_actual), db: Session = De
             "cuenta_activa": c.activa if c else False}
 
 
+async def _canjear_refresh_token(refresh_token: str) -> dict:
+    """Renueva los tokens en el IdP (grant_type=refresh_token, patrón BFF)."""
+    async with httpx.AsyncClient(timeout=settings.integracion_timeout_ms / 1000) as cli:
+        rid = request_ctx.request_id.get()
+        r = await cli.post(f"{settings.identidad_api_url}/token",
+                           data={"grant_type": "refresh_token",
+                                 "refresh_token": refresh_token,
+                                 "client_id": settings.auth_client_id,
+                                 "client_secret": settings.auth_client_secret},
+                           headers={"X-Request-Id": rid} if rid else {})
+    if r.status_code != 200:
+        raise_err("ERR_TOKEN_EXPIRADO", "El IdP rechazó la renovación del token", 401)
+    return r.json()
+
+
 @router.post("/sesion/renovar")
 async def renovar_sesion(request: Request, response: Response, db: Session = Depends(get_db)):
-    """Renueva el access token con el refresh cookie; rota jti en Redis."""
+    """Renueva el access token con el refresh cookie; rota jti en Redis.
+
+    Con IdP real se canjea grant_type=refresh_token en el IdP (el access
+    token nuevo trae el jti vigente); en STUB se firma uno de desarrollo.
+    """
     sid = request.cookies.get(settings.session_cookie_name, "").split(".")[0]
     rt = request.cookies.get("carne_rt")
     if not sid or not rt:
@@ -127,12 +149,37 @@ async def renovar_sesion(request: Request, response: Response, db: Session = Dep
         raise_err("ERR_TOKEN_REVOCADO", "La sesión expiró o fue revocada", 401)
     import json as _j
     data = _j.loads(raw)
-    nuevo_jti = str(uuid.uuid4())
-    session_store.renovar_jti_vigente(sid, data["jti"], nuevo_jti)
-    exp = int(time.time()) + settings.auth_access_ttl_min * 60
-    nuevo_access = _dev_token(data["sub"], data["rol"], nuevo_jti, exp) \
-        if not settings.auth_jwks_url else rt  # con IdP real el refresh se canjea allá
-    return {"access_token": nuevo_access, "expira_en": exp}
+
+    if settings.identidad_api_url:
+        tokens = await _canjear_refresh_token(rt)
+        access = tokens.get("access_token", "")
+        claims = pyjwt.decode(access, options={"verify_signature": False})
+        sub = claims.get("sub") or data["sub"]
+        if sub != data["sub"]:
+            raise_err("ERR_TOKEN_INVALIDO", "El token renovado no corresponde a la sesión", 401)
+        rol = (claims.get("rol") or claims.get("role") or data.get("rol", "")).upper()
+        nuevo_jti = claims.get("jti")
+        if not nuevo_jti:
+            raise_err("ERR_TOKEN_INVALIDO", "El IdP no emitió jti en el token renovado", 401)
+        exp = int(claims.get("exp") or (time.time() + settings.auth_access_ttl_min * 60))
+        nuevo_rt = tokens.get("refresh_token")
+    else:
+        nuevo_jti = str(uuid.uuid4())
+        sub, rol, exp = data["sub"], data.get("rol", ""), \
+            int(time.time()) + settings.auth_access_ttl_min * 60
+        nuevo_rt = ""
+        access = ""
+
+    if not session_store.renovar_jti_vigente(sid, data["jti"], nuevo_jti,
+                                           sub=sub, rol=rol or None):
+        raise_err("ERR_TOKEN_REVOCADO", "La sesión expiró o fue revocada", 401)
+    if not settings.identidad_api_url:
+        access = _dev_token(sub, rol, nuevo_jti, exp)
+    if nuevo_rt:
+        response.set_cookie("carne_rt", nuevo_rt,
+                            max_age=settings.auth_refresh_ttl_hours * 3600,
+                            **_cookie_flags())
+    return {"access_token": access, "expira_en": exp}
 
 
 @router.post("/sesion/cierre")

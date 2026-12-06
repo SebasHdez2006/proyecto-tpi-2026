@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import ApiError, api_error_handler, error_body
+from app.services import request_ctx
 from app.services.redis_client import get_redis
 
 app = FastAPI(
@@ -57,7 +58,11 @@ async def request_id_middleware(request: Request, call_next):
     """request_id por petición + cabeceras de seguridad (RNF-07)."""
     rid = request.headers.get("x-request-id") or str(uuid.uuid4())
     request.state.request_id = rid
-    response = await call_next(request)
+    request_ctx.request_id.set(rid)  # propagado a llamadas salientes (INT-*)
+    try:
+        response = await call_next(request)
+    finally:
+        request_ctx.request_id.set(None)  # no filtrar el id a la siguiente petición
     response.headers["X-Request-ID"] = rid
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")

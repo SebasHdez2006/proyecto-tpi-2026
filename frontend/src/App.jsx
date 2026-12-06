@@ -191,7 +191,7 @@ export default function App() {
       case 'carta-staff': return <EmitirCarta />
       case 'entorno': return <Entorno />
       case 'bitacora': return <Bitacora />
-      case 'ui': return <UiCatalogo />
+      case 'ui': return esStaff ? <UiCatalogo /> : <Inicio sesion={sesion} ir={ir} />
       default: return <Inicio sesion={sesion} ir={ir} />
     }
   }
