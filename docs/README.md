@@ -82,6 +82,7 @@
 | [`17-arranque-y-apagado.md`](procedimientos/17-arranque-y-apagado.md) | Encendido del PC, apagado y cambio de IP (+ launcher) |
 | [`18-postmortem.md`](procedimientos/18-postmortem.md) | Post-mortem blameless: plantilla para analizar incidentes |
 | [`19-liberacion.md`](procedimientos/19-liberacion.md) | Liberación de versión: checklist go/no-go + notas de versión + rollback |
+| [`20-automatizacion-operativa.md`](procedimientos/20-automatizacion-operativa.md) | Automatización: `scripts/ops.py`, pestañas del launcher, respaldo con rotación, readiness/conformidad de integración, tareas programadas, CI |
 
 ## politicas/ — reglas internas ligeras
 

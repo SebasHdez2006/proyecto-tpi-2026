@@ -57,8 +57,11 @@ async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "") -> d
         if redirect_uri or settings.auth_redirect_uri:
             data["redirect_uri"] = redirect_uri or settings.auth_redirect_uri
         rid = request_ctx.request_id.get()
-        r = await cli.post(f"{settings.identidad_api_url}/token", data=data,
-                           headers={"X-Request-Id": rid} if rid else {})
+        try:
+            r = await cli.post(f"{settings.identidad_api_url}/token", data=data,
+                               headers={"X-Request-Id": rid} if rid else {})
+        except httpx.HTTPError:
+            raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "El IdP no responde", 503)
     if r.status_code != 200:
         raise_err("ERR_NO_AUTENTICADO", "El IdP rechazó el canje del código", 401)
     return r.json()

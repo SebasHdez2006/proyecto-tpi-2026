@@ -7,7 +7,7 @@ async (page) => {
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errores.push(`pageerror: ${e.message}`))
 
-  const state = { logueado: false }
+  const state = { logueado: false, rol: 'USUARIO' }
   const json = (route, data, status = 200) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
   await p.route('**/api/v1/**', async (route) => {
@@ -24,7 +24,7 @@ async (page) => {
     if (path === '/sesion' && method === 'POST') { state.logueado = true; return json(route, { rol: 'USUARIO', expira_en: 1 }, 201) }
     if (path === '/sesion/actual') {
       if (!state.logueado) return json(route, { error_code: 'ERR_NO_AUTENTICADO', mensaje: 'Sin sesión' }, 401)
-      return json(route, { sub: 't', rol: 'USUARIO', titular_id: 7, cuenta_activa: true })
+      return json(route, { sub: 't', rol: state.rol, titular_id: 7, cuenta_activa: true })
     }
     if (path === '/sesion/cierre') { state.logueado = false; return json(route, { ok: true }) }
     if (path === '/sesion/renovar') return json(route, { ok: true })
@@ -71,6 +71,7 @@ async (page) => {
   resumen.escape_cierra = (await p.locator('.mas-sheet').count()) === 0 ? 'sí' : 'no'
 
   // Catálogo /ui
+  state.rol = 'ENCARGADO' // el catálogo /ui solo se muestra a personal
   await p.goto('http://localhost:4173/?vista=ui', { waitUntil: 'domcontentloaded' })
   await p.waitForSelector('.uicat', { timeout: 10000 })
   resumen.ui_secciones = await p.locator('.uicat-seccion').count()

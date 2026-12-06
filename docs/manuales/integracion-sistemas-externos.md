@@ -164,6 +164,15 @@ dar `503`. Mientras tanto, se puede ensayar cada integración por separado
 apuntando solo las variables del grupo ya entregado (las demás seguirán dando
 503 si se les llama, lo cual es el comportamiento correcto EF-04/05/12).
 
+**Antes de cambiar a `REAL`**, comprobar que no falta nada:
+
+```sh
+python scripts/ops.py readiness --real --red   # qué variable falta y qué grupo la debe
+```
+
+`ops up` y el launcher se niegan a levantar el stack en `REAL` con variables
+vacías (proc. 20 §5), y cada nodo lo advierte en su log de arranque.
+
 Cambiar de modo = editar `deploy/env/.env` y `docker compose up -d`
 (las apps leen la config al arrancar). No hay rebuild ni cambio de código —
 **excepto** las `VITE_IDP_*` del frontend (§3.1), que son build args.
@@ -529,7 +538,9 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 
 ### Fase 0 — Preparación
 
-1. Verificar que el stack STUB funciona: `bash tests/e2e/smoke_e2e.sh` en verde.
+1. Verificar que el stack STUB funciona: `python scripts/ops.py smoke` en verde.
+   Ensayar el modo REAL sin depender de nadie: `python scripts/ops.py integracion ensayo`
+   (mock interno de los sistemas externos, proc. 20 §5).
 2. Tener a mano `secrets/credenciales.md` (gitignored) para anotar cada
    entrega: URL, token, fecha, contacto.
 3. Tener este manual abierto en §3/§4 — es la lista de lo que hay que pedir.
@@ -656,7 +667,8 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 1. `INTEGRACION_MODO=REAL` en `deploy/env/.env` (obligatorio con
    `APP_ENTORNO=PRODUCCION`).
 2. `docker compose up -d` (+ `--build` si cambiaron `VITE_*`).
-3. Correr §6 completo + el caso negativo de §5.7 de cada sistema.
+3. Correr §6 completo (`python scripts/ops.py integracion check --escrituras`)
+   + el caso negativo de §5.7 de cada sistema.
 4. Documentar en `docs/procedimientos/` la decisión de migración de códigos
    semilla (si aplica, §3.3.1 punto 5).
 
@@ -664,7 +676,23 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 
 ## 6. Verificación
 
-Con el stack arriba (`https://localhost:9443` o `https://10.77.2.10:9443`):
+**Automatizada** — ejecuta todo este apartado y deja un informe en `reportes/`
+para enviar al grupo correspondiente:
+
+```sh
+python scripts/ops.py integracion ofrecidas    # INT-03/05/08: cada svc_*, sin credencial, inválida, revocada, 404
+python scripts/ops.py integracion consumidas   # INT-01/02/07 con las URL/tokens del .env + token inválido + códigos BD vs catálogo
+python scripts/ops.py integracion check --escrituras   # todo, más INT-06 (crea e inactiva TPI115CHK01)
+```
+
+> **Pendiente del corte a REAL — migración de códigos.** El chequeo compara
+> `facultad_codigo`/`carrera_codigo` de los titulares con el catálogo. Contra el
+> catálogo oficial UES (`docs/anexos/catalogo_ues.json`) los datos semilla no
+> conforman (p. ej. `FING`, `FCCEE`): hay que acordar con el grupo de catálogos
+> la tabla de equivalencias y migrar **antes** de `REAL` (§3.3.1). El script lo
+> mide; no lo corrige.
+
+Manual, con el stack arriba (`https://localhost:9443` o `https://10.77.2.10:9443`):
 
 ```bash
 # --- INT-07 catálogos (proxy a la API del grupo) ---

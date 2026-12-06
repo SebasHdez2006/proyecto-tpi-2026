@@ -635,17 +635,21 @@ def main() -> None:
         nombre_por_id = {r[0]: r[3] for r in tit_rows}
 
         # ---------- 2. cuentas ----------
+        # Las cuentas del IdP real se resuelven antes: cuentas.titular_id es
+        # UNIQUE, así que su titular no recibe además la cuenta genérica.
+        filas_oidc = cuentas_oidc(cur, id_por_ident)
+        tids_oidc = {f[1] for f in filas_oidc if f[1] is not None}
         cur.executemany(
             "INSERT INTO cuentas (sub, titular_id, rol) VALUES (%s, %s, %s)",
             [(sub_para(t), id_por_ident[t["identificador"]], rol_para(t))
-             for t in titulares])
+             for t in titulares if id_por_ident[t["identificador"]] not in tids_oidc])
         # AJ-09: cuenta de personal sin expediente (CU-04/FA-2a)
         cur.execute("INSERT INTO cuentas (sub, titular_id, rol) VALUES ('staff_test', NULL, 'ENCARGADO')")
         # Cuentas del IdP real (sub UUID de Keycloak) — ver cuentas_oidc()
         cur.executemany(
             "INSERT INTO cuentas (sub, titular_id, rol) VALUES (%s,%s,%s) "
             "ON CONFLICT (sub) DO NOTHING",
-            cuentas_oidc(cur, id_por_ident))
+            filas_oidc)
         cur.execute("SELECT c.id, c.titular_id, c.rol FROM cuentas c WHERE c.titular_id IS NOT NULL")
         cuenta_id_por_tid = {r[1]: r[0] for r in cur.fetchall()}
         cur.execute("SELECT id FROM cuentas WHERE rol IN ('ENCARGADO','ADMINISTRADOR')")

@@ -15,6 +15,28 @@ o doble clic en `launcher/Arrancar-Servidor.bat`.
 Los campos se guardan en `launcher/config.json` (gitignored) — la próxima
 vez abre con lo último usado.
 
+## Pestañas
+
+| Pestaña | Qué hace |
+|---|---|
+| **Arranque** | Lo de siempre: modo, campos, **INICIAR TODO**, cert, Keycloak. Antes de levantar comprueba el readiness de integración y se niega a arrancar en `REAL` incompleto. |
+| **Operación** | Estado/health, contenedores, logs, reiniciar apps, migrar, re-sembrar (pide confirmación), detener; **Respaldar ahora** / **Restaurar…** con rotación; cadena de pruebas y regresión UI; **Watchdog** (vigila `/health` cada 60 s y recupera el stack). |
+| **Integración** | Readiness del `.env` actual o «como REAL», conformidad de las APIs que ofrecemos y consumimos, ensayo contra el mock de los otros grupos, abrir informes. |
+
+Operación e Integración llaman al mismo núcleo que `python scripts/ops.py`
+(`scripts/opslib/`) — ver `docs/procedimientos/20-automatizacion-operativa.md`.
+
+## Arranque desatendido
+
+```sh
+python launcher/app.py --auto             # arranca con la config guardada y sale
+python launcher/app.py --auto --watchdog  # …y se queda vigilando
+```
+
+Sin ventana; registra en `launcher/auto.log`. Espera a Docker hasta 10 min y
+reintenta el flujo 3 veces. `scripts\windows\Instalar-Tareas.bat` lo registra
+al inicio de sesión junto con el respaldo diario.
+
 ## Modos
 
 ### INTRANET (VPN) — el de hoy

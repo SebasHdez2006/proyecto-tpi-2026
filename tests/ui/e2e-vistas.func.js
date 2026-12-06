@@ -8,8 +8,10 @@ async (page) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } })
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errores.push(`pageerror: ${e.message}`))
-  p.on('response', (r) => { if (r.status() === 404) errores.push(`404: ${r.url()}`) })
-  p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('401')) errores.push(`console: ${m.text()}`) })
+  // El 404 de /titulares/{id}/carta es el caso esperado «el titular aún no tiene carta».
+  const sinCarta = (u) => /\/titulares\/\d+\/carta$/.test(u)
+  p.on('response', (r) => { if (r.status() === 404 && !sinCarta(r.url())) errores.push(`404: ${r.url()}`) })
+  p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('401') && !sinCarta(m.location()?.url || '')) errores.push(`console: ${m.text()}`) })
 
   // ---------- Estado mutable del mock ----------
   const state = { rol: 'USUARIO', titular_id: 7, logueado: false }

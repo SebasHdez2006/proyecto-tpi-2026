@@ -21,6 +21,10 @@ curl -k https://localhost:9443/api/v1/health    # 4. verificar
 # abrir https://10.77.2.10:9443 y login        # 5. probar + avisar al grupo
 ```
 
+Equivalente automatizado: **launcher → INICIAR TODO**, o sin intervención
+con las tareas programadas del proc. 20 §6. Estado en cualquier momento:
+`python scripts/ops.py health`.
+
 Si la IP ya no es `.100`, **no sigas** — ve a §5 antes de verificar nada.
 
 ## 1. Qué vive en este PC (mapa de arranque)
@@ -116,15 +120,13 @@ si cambió, §5).
 |---|---|---|
 | app1 / app2 / app3 | `unless-stopped` | ✅ si Docker Desktop arrancó |
 | keycloak | `unless-stopped` (profile `idp`) | ✅ si Docker Desktop arrancó |
-| **nginx** | **ninguna** | ❌ lo crea el `up -d` del paso 2 |
-| **postgres** | **ninguna** | ❌ ídem |
-| **redis** | **ninguna** | ❌ ídem |
+| nginx / postgres / redis | `unless-stopped` | ✅ si Docker Desktop arrancó |
 | SoftEther VPN client | — | ❌ conexión manual (o autoconnect §6) |
 | vpnserver_x64 (:443) | servicio Windows | según `services.msc` — no afecta a la app |
 
-> Aunque las apps y Keycloak tengan auto-restart, **sin nginx/postgres/redis
-> el sistema no sirve** — por eso el `compose up -d` del paso 2 no es
-> opcional. Ver §6 para hacerlo 100% automático.
+> Todo el stack tiene auto-restart, pero solo revive lo que ya existía: tras
+> un `down`, un cambio de `.env` o de IP sigue haciendo falta el `up -d` del
+> paso 2. Ver §6 para hacerlo 100% automático.
 
 ## 3. Apagado
 
@@ -267,12 +269,20 @@ Los campos se guardan en `launcher/config.json`.
 campos de dominio/IdP/secret y flujo con `docker-compose.internet.yml` —
 queda listo para cuando lleguen las credenciales del docente (proc. 13).
 
+Las pestañas **Operación** e **Integración** del launcher dan además estado,
+logs, respaldo/restauración, pruebas, watchdog, readiness para REAL y
+conformidad de contrato (proc. 20).
+
+**Encender el PC y olvidarse:** `scripts\windows\Instalar-Tareas.bat` registra
+el arranque desatendido (`launcher/app.py --auto --watchdog`) y el respaldo
+diario — proc. 20 §6.
+
 Configuración manual equivalente (si no usas el launcher):
 
 | Qué | Cómo |
 |---|---|
 | Docker Desktop al login | Settings → General → ✅ "Start Docker Desktop when you sign in" |
-| **Restart policies faltantes** (recomendado) | Agregar `restart: unless-stopped` a `nginx`, `postgres`, `redis` (y `frontend`) en `docker-compose.yml` → todo el stack se auto-sana tras reinicio de Docker, sin `compose up` |
+| Restart policies | Ya aplicadas: todos los servicios llevan `restart: unless-stopped` → el stack se auto-sana tras reinicio de Docker |
 | VPN autoconnect | En SoftEther Client Manager: conexión → opciones de autoconexión; o en Programador de tareas de Windows al iniciar sesión:<br>`"C:\Program Files\SoftEther VPN Client\vpncmd.exe" /CLIENT /CMD AccountConnect g2_david_hernandez` |
 
 ## 7. Checklist final de encendido (copiar/pegar)

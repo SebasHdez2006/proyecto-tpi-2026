@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend (build, vitest, contraste, UI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+        working-directory: frontend
+      - run: python scripts/ops.py build
+      - run: python scripts/ops.py vitest
+      - run: python scripts/ops.py contraste
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: python scripts/ops.py ui
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-salida
+          path: tests/ui/.salida/
+          if-no-files-found: ignore
+
+  api:
+    name: Backend (pytest tests/api)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            tests/requirements-test.txt
+      - run: pip install -r tests/requirements-test.txt
+      - run: python scripts/ops.py api --local
+
+  stack:
+    name: Stack (compose, migraciones, seed, tests/unit, smoke, ofrecidas)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/ops.py init --plantilla example
+      - run: python scripts/ops.py up --build --dev
+      - run: python scripts/ops.py migrate
+      - run: python scripts/ops.py seed --si
+      - run: python scripts/ops.py health --espera 12
+      - run: python scripts/ops.py unit
+      - run: python scripts/ops.py integracion ofrecidas
+      - run: pip install Pillow==11.0.0   # el smoke genera la foto de prueba
+      - run: python scripts/ops.py smoke
+      - run: python scripts/ops.py backup --solo-bd
+      - if: failure()
+        run: python scripts/ops.py logs --tail 200

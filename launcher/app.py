@@ -9,8 +9,15 @@ cambia en cada encendido del PC o despliegue (proc. 17):
   INTERNET : prepara dominio + IdP reales en los .env, levanta el stack con
              el override internet (sin VPN ni Keycloak local) y verifica.
 
+Las pestañas «Operación» e «Integración» exponen el núcleo compartido con
+el CLI (scripts/opslib, `python scripts/ops.py`): estado, respaldo y
+restauración, pruebas, readiness para REAL y conformidad de contrato.
+
 Los campos se guardan en launcher/config.json (gitignored).
-Uso:  python launcher/app.py
+Uso:  python launcher/app.py               GUI
+      python launcher/app.py --auto        sin ventana: arranca con la config
+                                           guardada y sale (tarea programada)
+      python launcher/app.py --auto --watchdog   …y se queda vigilando /health
 """
 
 import json
@@ -21,13 +28,22 @@ import shutil
 import socket
 import ssl
 import subprocess
+import sys
 import threading
 import time
 import tkinter as tk
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from tkinter import scrolledtext, ttk
+from tkinter import filedialog, messagebox, scrolledtext, ttk
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from opslib import backup as ops_backup          # noqa: E402
+from opslib import core as ops_core              # noqa: E402
+from opslib import integracion as ops_integracion  # noqa: E402
+from opslib import pruebas as ops_pruebas        # noqa: E402
+from opslib import readiness as ops_readiness    # noqa: E402
+from opslib import stack as ops_stack            # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
@@ -431,6 +447,11 @@ def flow_intranet(cfg, log):
     if not cambios:
         log("  ✓ sin cambios")
 
+    if not ops_readiness.check(log):
+        log("✗ integración REAL incompleta — completa deploy/env/.env "
+            "(pestaña Integración → Readiness) o vuelve a INTEGRACION_MODO=STUB")
+        return False
+
     # 5) compose
     log("[5/5] Levantando stack…")
     args = COMPOSE_BASE + MODE_FILES["intranet"]
@@ -445,6 +466,9 @@ def flow_intranet(cfg, log):
     if run_cmd(args, cwd=DEPLOY, timeout=900) != 0:
         log("✗ docker compose falló — ver salida arriba")
         return False
+    # ops.py / watchdog / respaldo reutilizan estos mismos overrides
+    ops_core.save_state(modo="intranet", idp=bool(cfg.get("oidc_local", True)),
+                        dev=bool(cfg.get("dev_ports")), mock=False, detenido=False)
     run_cmd(COMPOSE_BASE + ["restart", "nginx"], cwd=DEPLOY)
 
     # verificación (los contenedores tardan en bootear tras recreate)
@@ -544,12 +568,18 @@ def flow_internet(cfg, log):
     if pendientes:
         log(f"  ⚠ secretos pendientes de revisar en env/.env: {', '.join(pendientes)}")
 
+    if not ops_readiness.check(log):
+        log("✗ integración REAL incompleta — completa deploy/env/.env "
+            "(pestaña Integración → Readiness)")
+        return False
+
     log("[4/4] Levantando stack (override internet)…")
     args = (COMPOSE_BASE + MODE_FILES["internet"] +
             ["up", "-d", "--remove-orphans", "--build"])
     if run_cmd(args, cwd=DEPLOY, timeout=900) != 0:
         log("✗ docker compose falló")
         return False
+    ops_core.save_state(modo="internet", idp=False, dev=False, mock=False, detenido=False)
     run_cmd(COMPOSE_BASE + ["restart", "nginx"], cwd=DEPLOY)
 
     log("== Verificación ==")
@@ -577,15 +607,24 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("TPI115 · Arranque del servidor")
-        self.geometry("760x640")
-        self.minsize(680, 560)
+        self.geometry("820x720")
+        self.minsize(720, 600)
+        self._ocupado = threading.Lock()
+        self._wd_parar = None
         self._build()
         self._load_config()
         self.after(100, self._poll_queue)
 
     # ----- UI -----
     def _build(self):
-        top = ttk.Frame(self, padding=8)
+        self.tabs = ttk.Notebook(self)
+        self.tabs.pack(fill="x", padx=6, pady=(6, 0))
+        arranque = ttk.Frame(self.tabs)
+        self.tabs.add(arranque, text="Arranque")
+        self.tabs.add(self._tab_operacion(), text="Operación")
+        self.tabs.add(self._tab_integracion(), text="Integración")
+
+        top = ttk.Frame(arranque, padding=8)
         top.pack(fill="x")
         ttk.Label(top, text="Modo:").pack(side="left")
         self.mode = tk.StringVar(value="intranet")
@@ -597,7 +636,7 @@ class App(tk.Tk):
         self.frames = {}
         self.vars = {}
         for mode in ("intranet", "internet"):
-            fr = ttk.LabelFrame(self, text="Configuración", padding=8)
+            fr = ttk.LabelFrame(arranque, text="Configuración", padding=8)
             self.frames[mode] = fr
             self.vars[mode] = {}
             row = 0
@@ -625,8 +664,9 @@ class App(tk.Tk):
                 chk_row += 1
             fr.columnconfigure(1, weight=1)
 
-        btns = ttk.Frame(self, padding=8)
+        btns = ttk.Frame(arranque, padding=8)
         btns.pack(fill="x")
+        self.btns = btns
         self.btn_go = ttk.Button(btns, text="▶  INICIAR TODO",
                                  command=self._start)
         self.btn_go.pack(side="left")
@@ -644,15 +684,73 @@ class App(tk.Tk):
         ttk.Label(self, textvariable=self.status, relief="sunken",
                   anchor="w").pack(fill="x", side="bottom")
 
-        for mode, fr in self.frames.items():
-            fr.pack(fill="both", expand=True, padx=8, pady=4)
         self._switch_mode()
+
+    def _botonera(self, padre, titulo, botones, columnas=4):
+        fr = ttk.LabelFrame(padre, text=titulo, padding=8)
+        fr.pack(fill="x", padx=8, pady=4)
+        for i, (texto, cmd) in enumerate(botones):
+            ttk.Button(fr, text=texto, command=cmd).grid(
+                row=i // columnas, column=i % columnas, sticky="we", padx=4, pady=3)
+        for c in range(columnas):
+            fr.columnconfigure(c, weight=1)
+        return fr
+
+    def _tab_operacion(self):
+        tab = ttk.Frame(self.tabs)
+        self._botonera(tab, "Stack (equivale a `python scripts/ops.py …`)", [
+            ("Estado / health", lambda: self._tarea("health", lambda: ops_stack.health(log, retries=3))),
+            ("Contenedores (ps)", lambda: self._tarea("ps", lambda: ops_stack.ps(log))),
+            ("Logs (últimas 80)", lambda: self._tarea("logs", lambda: ops_stack.logs(None, 80, False, log))),
+            ("Reiniciar apps", lambda: self._tarea("restart", lambda: ops_stack.restart(None, log))),
+            ("Migrar BD (alembic)", lambda: self._tarea("migrate", lambda: ops_stack.migrate(log))),
+            ("Re-sembrar datos…", self._seed),
+            ("Detener stack", self._down),
+        ])
+        fr = self._botonera(tab, "Respaldo (proc. 09) — carpeta backups/, contiene secretos", [
+            ("Respaldar ahora", self._backup),
+            ("Restaurar…", self._restore),
+            ("Abrir carpeta", lambda: abrir_ruta(ops_backup.destino_base())),
+        ])
+        ttk.Label(fr, text="Conservar últimos:").grid(row=0, column=3, sticky="e")
+        self.conservar = tk.StringVar(value="14")
+        ttk.Entry(fr, textvariable=self.conservar, width=5).grid(row=0, column=4, padx=4)
+        fr2 = self._botonera(tab, "Pruebas y vigilancia", [
+            ("Cadena de pruebas", lambda: self._tarea("test", lambda: ops_pruebas.todo(log))),
+            ("Regresión UI (Playwright)", lambda: self._tarea("ui", lambda: ops_pruebas.ui(log))),
+        ])
+        self.wd = tk.BooleanVar(value=False)
+        ttk.Checkbutton(fr2, text="Watchdog: vigilar /health y recuperar", variable=self.wd,
+                        command=self._watchdog).grid(row=0, column=2, columnspan=2, sticky="w", padx=8)
+        return tab
+
+    def _tab_integracion(self):
+        tab = ttk.Frame(self.tabs)
+        self._botonera(tab, "Antes del corte a INTEGRACION_MODO=REAL", [
+            ("Readiness (.env actual)", lambda: self._tarea("readiness", lambda: ops_readiness.check(log))),
+            ("Readiness como REAL", lambda: self._tarea(
+                "readiness", lambda: ops_readiness.check(log, "REAL", True))),
+            ("Ensayo con mock", lambda: self._tarea("ensayo", lambda: ops_integracion.ensayo(log))),
+        ], columnas=3)
+        self._botonera(tab, "Conformidad de contrato (manual de integración §6)", [
+            ("APIs que ofrecemos", lambda: self._tarea(
+                "integración", lambda: ops_integracion.check(log, ("ofrecidas",)))),
+            ("APIs que consumimos", lambda: self._tarea(
+                "integración", lambda: ops_integracion.check(log, ("consumidas", "catalogo")))),
+            ("Chequeo completo", lambda: self._tarea("integración", lambda: ops_integracion.check(log))),
+            ("Abrir informes", lambda: abrir_ruta(ROOT / "reportes")),
+        ])
+        ttk.Label(tab, padding=8, justify="left", foreground="#555", text=(
+            "«Consumimos» usa las URL y tokens de deploy/env/.env (los de los otros grupos).\n"
+            "«Ensayo con mock» levanta un simulador interno de esos sistemas: valida nuestro\n"
+            "cliente REAL sin depender de sus entregas. No modifica el .env.")).pack(anchor="w")
+        return tab
 
     def _switch_mode(self):
         m = self.mode.get()
         for mode, fr in self.frames.items():
             fr.pack_forget()
-        self.frames[m].pack(fill="both", expand=True, padx=8, pady=4)
+        self.frames[m].pack(fill="both", expand=True, padx=8, pady=4, before=self.btns)
         self._log("— modo %s —" % m.upper())
 
     # ----- config -----
@@ -740,6 +838,65 @@ class App(tk.Tk):
             host = cfg.get("dominio") or "localhost"
         webbrowser_open(f"https://{host}")
 
+    def _tarea(self, nombre, fn):
+        """Ejecuta una operación de opslib en segundo plano (una a la vez)."""
+        if not self._ocupado.acquire(blocking=False):
+            self._log("… hay otra operación en curso; espera a que termine")
+            return
+        set_status(f"{nombre}…")
+
+        def work():
+            try:
+                ok = fn()
+                set_status(f"✔ {nombre}" if ok else f"✘ {nombre} terminó con fallos")
+            except Exception as e:
+                log(f"✗ excepción: {e}")
+                set_status(f"✘ {nombre}: error")
+            finally:
+                self._ocupado.release()
+        threading.Thread(target=work, daemon=True).start()
+
+    def _down(self):
+        if messagebox.askyesno("Detener", "¿Detener el stack? El sitio dejará de responder "
+                               "(los datos se conservan)."):
+            self.wd.set(False)
+            self._watchdog()
+            self._tarea("down", lambda: ops_stack.down(log))
+
+    def _seed(self):
+        if messagebox.askyesno("Re-sembrar", "El seed BORRA todos los datos actuales y carga los "
+                               "de prueba.\n\n¿Continuar?", icon="warning"):
+            self._tarea("seed", lambda: ops_stack.seed(log))
+
+    def _backup(self):
+        try:
+            n = max(0, int(self.conservar.get()))
+        except ValueError:
+            n = 14
+        self._tarea("respaldo", lambda: ops_backup.backup(log, n) is not None)
+
+    def _restore(self):
+        base = ops_backup.destino_base()
+        ruta = filedialog.askopenfilename(
+            title="Elegir respaldo (tpi115.dump)", initialdir=str(base) if base.exists() else None,
+            filetypes=[("Dump de PostgreSQL", "*.dump"), ("Todos", "*.*")])
+        if not ruta:
+            return
+        if messagebox.askyesno("Restaurar", f"Se REEMPLAZARÁN todos los datos por los de\n{ruta}\n\n"
+                               "Antes se guarda un respaldo de seguridad. ¿Continuar?", icon="warning"):
+            self._tarea("restauración", lambda: ops_backup.restore(ruta, log, confirmar=True))
+
+    def _watchdog(self):
+        if self.wd.get() and self._wd_parar is None:
+            self._wd_parar = threading.Event()
+            self._log("watchdog activo: comprueba /health cada 60 s")
+            threading.Thread(target=ops_stack.watchdog, daemon=True,
+                             kwargs={"log": log, "parar": self._wd_parar}).start()
+        elif not self.wd.get() and self._wd_parar is not None:
+            self._wd_parar.set()
+            self._wd_parar = None
+            self._log("watchdog detenido")
+
     def _start(self):
         self._save_config()
         mode = self.mode.get()
@@ -781,8 +938,73 @@ def webbrowser_open(url):
     webbrowser.open(url)
 
 
+def abrir_ruta(ruta):
+    ruta = Path(ruta)
+    ruta.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        os.startfile(str(ruta))                      # noqa: S606
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(ruta)])
+
+
+def auto(watchdog=False, intentos=3):
+    """Arranque desatendido con la configuración guardada (tarea programada al
+    iniciar sesión). Espera a Docker, reintenta el flujo y opcionalmente se
+    queda como watchdog. Registra en launcher/auto.log."""
+    global log
+    registro = Path(__file__).resolve().parent / "auto.log"
+
+    def log(msg):                                    # noqa: F811
+        linea = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+        try:
+            print(linea, flush=True)
+        except (UnicodeEncodeError, OSError):
+            pass
+        try:
+            with registro.open("a", encoding="utf-8") as f:
+                f.write(linea + "\n")
+        except OSError:
+            pass
+
+    try:
+        cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log("✗ no hay launcher/config.json — abre la GUI una vez y pulsa INICIAR TODO")
+        return 1
+    mode = cfg.get("mode", "intranet")
+    valores = {k: d for k, _, d in FIELDS[mode]}
+    valores.update({k: d for k, _, d in CHECKS[mode]})
+    valores.update(cfg.get(mode, {}))
+    flow = flow_intranet if mode == "intranet" else flow_internet
+
+    log(f"== arranque automático ({mode}) ==")
+    for i in range(60):                              # Docker Desktop tarda tras el login
+        if docker_ok():
+            break
+        if i == 0:
+            log("esperando a Docker (hasta 10 min)…")
+        time.sleep(10)
+    ok = False
+    for n in range(1, intentos + 1):
+        try:
+            ok = flow(valores, log)
+        except Exception as e:
+            log(f"✗ excepción: {e}")
+        if ok:
+            break
+        if n < intentos:
+            log(f"reintento {n + 1}/{intentos} en 30 s…")
+            time.sleep(30)
+    log("✔ stack arriba" if ok else "✘ no se pudo levantar el stack")
+    if watchdog:
+        ops_stack.watchdog(log=log)
+    return 0 if ok else 1
+
+
 q = queue.Queue()
 
 if __name__ == "__main__":
+    if "--auto" in sys.argv[1:]:
+        sys.exit(auto(watchdog="--watchdog" in sys.argv[1:]))
     app = App()
     app.mainloop()

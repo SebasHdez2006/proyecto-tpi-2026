@@ -162,7 +162,7 @@ def test_ds_36_08_fotos_escenarios(semilla):
 def test_ds_36_09_volumetria(semilla):
     """DS-17.9 — la volumetría sembrada coincide con la tabla del documento 3.3."""
     esperado = {
-        "titulares": 1500, "cuentas": 1501, "clientes_servicio": 4,
+        "titulares": 1500, "clientes_servicio": 4,
         "datos_academicos": 1000, "franjas_atencion": 153, "citas_foto": 600,
         "carnes": 883, "bitacora_auditoria": 15000,
     }
@@ -170,6 +170,12 @@ def test_ds_36_09_volumetria(semilla):
         semilla.execute(f"SELECT count(*) FROM {tabla}")
         got = semilla.fetchone()[0]
         assert got == n, f"{tabla}: {got} != {n}"
+    # cuentas: una por titular + staff_test + las de personal del IdP (su número
+    # depende de OIDC_CUENTAS_JSON / Keycloak, por eso no se fija el total).
+    semilla.execute("SELECT count(*), count(DISTINCT titular_id) FROM cuentas WHERE titular_id IS NOT NULL")
+    assert tuple(semilla.fetchone()) == (1500, 1500)
+    semilla.execute("SELECT count(*) FROM cuentas WHERE sub = 'staff_test'")
+    assert semilla.fetchone()[0] == 1
     # fotos y archivos van juntos (1:1)
     semilla.execute("SELECT (SELECT count(*) FROM fotografias), "
                     "(SELECT count(*) FROM fotografia_archivos)")
