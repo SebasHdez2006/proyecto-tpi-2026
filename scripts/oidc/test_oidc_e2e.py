@@ -32,16 +32,19 @@ if not PASS:
     sys.exit("Falta la clave: pasala como argv[2] o env OIDC_TEST_PASS "
              "(está en secrets/credenciales.md §4)")
 
+# Certs autofirmados/mkcert del proyecto: no se verifica la cadena TLS.
 ctx = ssl.create_default_context()
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Impide que urllib siga redirects: hay que inspeccionar Location."""
     def redirect_request(self, *a, **k):
         return None
 
 
+# CookieJar compartida = la misma sesión que tendría el navegador.
 cj = http.cookiejar.CookieJar()
 opener = urllib.request.build_opener(
     urllib.request.HTTPCookieProcessor(cj),
@@ -51,6 +54,7 @@ opener = urllib.request.build_opener(
 
 
 def get(url):
+    """GET sin seguir redirects; devuelve (status, body, headers)."""
     try:
         r = opener.open(url, timeout=15)
         return r.status, r.read().decode(), r.headers
@@ -59,9 +63,11 @@ def get(url):
 
 
 def b64url(b: bytes) -> str:
+    """Base64url sin padding (formato PKCE/verifier)."""
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
+# PKCE S256: verifier aleatorio → challenge = SHA256(verifier).
 verifier = b64url(hashlib.sha256(b"e2e" + str(__import__('time').time()).encode()).digest())
 challenge = b64url(hashlib.sha256(verifier.encode()).digest())
 state = "e2e-state-123"

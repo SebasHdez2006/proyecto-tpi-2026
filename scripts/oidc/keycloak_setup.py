@@ -64,6 +64,7 @@ REDIRECT_URIS = [f"https://{h}:{APP_HTTPS_PORT}/*" for h in _HOSTS] + [
     "http://localhost:5173/*",   # vite dev
 ]
 
+# Usuarios de prueba: una clave por rol para el flujo BFF.
 USUARIOS = [
     {"username": "oidc.estudiante", "password": os.environ.get("OIDC_PASS_ESTUDIANTE") or _secrets.token_urlsafe(12), "firstName": "Estudiante", "lastName": "OIDC"},
     {"username": "oidc.encargado", "password": os.environ.get("OIDC_PASS_ENCARGADO") or _secrets.token_urlsafe(12), "firstName": "Encargado", "lastName": "OIDC"},
@@ -72,6 +73,7 @@ USUARIOS = [
 
 
 def req(method, url, token=None, body=None, form=False):
+    """Petición HTTP mínima (JSON o form-urlencoded). Devuelve (status, body)."""
     if form:
         data = urllib.parse.urlencode(body).encode()
     else:
@@ -89,6 +91,7 @@ def req(method, url, token=None, body=None, form=False):
 
 
 def main():
+    """Secuencia de aprovisionamiento: token admin → realm → cliente → usuarios."""
     # 1) Token de admin (realm master, cliente admin-cli)
     st, tok = req("POST", f"{BASE}/realms/master/protocol/openid-connect/token",
                   body={"grant_type": "password", "client_id": "admin-cli",

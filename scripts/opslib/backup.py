@@ -21,15 +21,18 @@ from .core import APP_ENV, DEPLOY, ENV_FILE, ROOT, SECRETS_DB
 BACKUPS = ROOT / "backups"
 PATRON = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{6}$")
 DUMP = "tpi115.dump"
+# Qué se copia a config/ dentro del respaldo (rutas relativas al repo).
 CONFIG = [(ENV_FILE, "deploy/.env"), (APP_ENV, "deploy/env/.env"),
           (SECRETS_DB, "database/secrets"), (DEPLOY / "certs", "deploy/certs")]
 
 
 def destino_base(destino=None):
+    """Carpeta base de respaldos: argumento > $TPI_BACKUP_DIR > ./backups."""
     return Path(destino or os.environ.get("TPI_BACKUP_DIR") or BACKUPS)
 
 
 def listar(destino=None):
+    """Carpetas de respaldo válidas (patrón de fecha), ordenadas."""
     base = destino_base(destino)
     if not base.is_dir():
         return []
@@ -37,6 +40,7 @@ def listar(destino=None):
 
 
 def _sha256(path):
+    """sha256 de un archivo en bloques de 1 MiB (no carga todo en memoria)."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for bloque in iter(lambda: f.read(1 << 20), b""):
@@ -111,7 +115,6 @@ def backup(log=print, conservar=14, destino=None, solo_bd=False):
         "config": copiados,
         "config_incompleta": omitidos,
     }
-    (tmp / "MANIFIESTO.json").write_text(json.dumps(manifiesto, indent=2), encoding="utf-8")
     tmp.rename(carpeta)          # atómico: nunca queda un respaldo a medias con nombre válido
     log(f"✓ respaldo {carpeta.name}: dump {manifiesto['dump_bytes'] / 1024:.0f} KiB"
         + (f" + {', '.join(copiados)}" if copiados else ""))
@@ -133,7 +136,7 @@ def resolver(ref=None, destino=None):
 
 
 def verificar(dump, log=print):
-    """Comprueba firma y sha256 contra el manifiesto (si existe)."""
+    """Comprueba firma PGDMP y sha256 contra el manifiesto (si existe)."""
     if dump.read_bytes()[:5] != b"PGDMP":
         log(f"✗ {dump} no es un dump de pg_dump -F c")
         return False

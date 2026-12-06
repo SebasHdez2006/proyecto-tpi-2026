@@ -18,10 +18,12 @@ PYTEST = "pytest==8.3.4"
 
 
 def _npm():
+    """Ruta de npm (npm.cmd en Windows)."""
     return shutil.which("npm") or shutil.which("npm.cmd")
 
 
 def _node_modules(log):
+    """Asegura frontend/node_modules (npm ci si falta)."""
     if (FRONTEND / "node_modules").is_dir():
         return True
     if not _npm():
@@ -31,14 +33,17 @@ def _node_modules(log):
 
 
 def build(log=print):
+    """npm run build del frontend (vite)."""
     return _node_modules(log) and core.run([_npm(), "run", "build"], cwd=FRONTEND, log=log) == 0
 
 
 def vitest(log=print):
+    """Tests unitarios del frontend (npm test → vitest)."""
     return _node_modules(log) and core.run([_npm(), "test"], cwd=FRONTEND, log=log) == 0
 
 
 def contraste(log=print):
+    """Pares de contraste WCAG de tokens.css (script node)."""
     node = shutil.which("node")
     if not node:
         log("✗ falta Node.js")
@@ -57,6 +62,8 @@ def ui(log=print, suites=()):
 
 
 def _pytest_contenedor(rutas, env, log):
+    """pytest dentro de un contenedor efímero de la imagen app1 (red del
+    stack, sin deps en el host). Monta el repo read-only en /repo."""
     args = core.compose() + ["run", "--rm", "--no-deps", "-T", "-v", f"{ROOT}:/repo:ro", "-w", "/repo"]
     for k, v in env.items():
         args += ["-e", f"{k}={v}"]
@@ -130,6 +137,7 @@ def smoke(log=print, base=None):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+# Registro de pasos ejecutables por `ops test`/`ops <paso>`.
 PASOS = {"build": build, "vitest": vitest, "contraste": contraste, "api": api, "unit": unit,
          "smoke": smoke, "ui": ui}
 CADENA = ["build", "vitest", "contraste", "api", "unit", "smoke"]

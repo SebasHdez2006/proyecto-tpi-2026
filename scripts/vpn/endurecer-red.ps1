@@ -55,14 +55,18 @@
 param()
 
 $ErrorActionPreference = "Continue"
+# Red plana de la VPN UES: todo 10.77.x.x se ve entre grupos (ver AGENTS.md).
 $VPN_NET = "10.77.0.0/16"
 
+# True si el proceso actual corre como administrador (necesario para
+# firewall y servicios).
 function Test-Admin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     $p  = New-Object Security.Principal.WindowsPrincipal($id)
     return $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 if (-not (Test-Admin)) {
+    # Relanzar elevado preservando -WhatIf si se pidió.
     Write-Host "Se necesita admin — relanzando elevado…" -ForegroundColor Yellow
     $a = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     if ($WhatIfPreference) { $a += " -WhatIf" }
@@ -76,12 +80,17 @@ $disabled = @(); $restricted = @(); $missed = @()
 # OJO: en este PS no se puede combinar -DisplayName con -Direction/-Action/
 # -Enabled (AmbiguousParameterSet) — filtrar por propiedades en Where-Object.
 function Get-InboundAllowRules([string]$pattern) {
+    """Reglas inbound Allow habilitadas cuyo DisplayName matchea el patrón."""
     Get-NetFirewallRule -DisplayName $pattern -ErrorAction SilentlyContinue |
         Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and
                        $_.Enabled -eq 'True' }
 }
 
 function Disable-RulesByName([string]$pattern, [string]$why) {
+    """Deshabilita las reglas inbound-Allow con RemoteIP=Any del patrón.
+
+    Las reglas ya restringidas (RemoteAddress ≠ Any, p.ej. LocalSubnet) se
+    respetan: solo se cierran las que aceptan CUALQUIER remoto."""
     $rules = @(Get-InboundAllowRules $pattern)
     foreach ($r in $rules) {
         # Solo las que aceptan CUALQUIER remoto (las LocalSubnet se quedan)
@@ -100,6 +109,8 @@ function Disable-RulesByName([string]$pattern, [string]$why) {
 }
 
 Write-Host "== 1/4 Simple TCP/IP Services (tcpsvcs) ==" -ForegroundColor Cyan
+# tcpsvcs: servicios de depuración antiguos (echo 7, daytime 13, chargen 19,
+# daytime UDP 13, discard 9, qotd 17) — superficie innecesaria.
 $svc = Get-Service simptcp -ErrorAction SilentlyContinue
 if ($svc -and $svc.Status -eq 'Running') {
     if ($PSCmdlet.ShouldProcess('simptcp', 'stop + disable')) {
@@ -121,6 +132,9 @@ if ($w3 -and $w3.Status -eq 'Running') {
 }
 
 Write-Host "`n== 2/4 Docker Desktop Backend → solo $VPN_NET ==" -ForegroundColor Cyan
+# Las reglas "Docker Desktop Backend" publican los puertos del compose; se
+# restringen a la red de la VPN para que ni la LAN doméstica ni internet
+# lleguen a 9443/8081/8080.
 $dockerRules = Get-NetFirewallRule -DisplayName "Docker Desktop Backend" `
                -ErrorAction SilentlyContinue
 foreach ($r in $dockerRules) {
@@ -140,6 +154,8 @@ foreach ($r in $dockerRules) {
 }
 
 Write-Host "`n== 3/4 Deshabilitar reglas de servicios no usados ==" -ForegroundColor Cyan
+# Patrones de DisplayName → motivo. Cubre IIS, WMS, SQL, Hyper-V, RDP, MSMQ,
+# SoftEther SERVER, CDP/mdeserver (ver .DESCRIPTION).
 $pairs = @(
     @('Servicios World Wide Web*',                    'IIS/HTTP.sys :80/:443'),
     @('Servicios de World Wide Web*',                 'IIS/HTTP.sys :443 (dup)'),
@@ -157,6 +173,8 @@ $pairs = @(
 foreach ($p in $pairs) { Disable-RulesByName $p[0] $p[1] }
 
 Write-Host "`n== 4/4 Delivery Optimization → LocalSubnet ==" -ForegroundColor Cyan
+# Windows Update solo necesita la LAN; con Any cualquier cliente VPN podía
+# usar este PC como fuente de actualizaciones.
 Get-InboundAllowRules "Optimizaci*n de distribuci*n*" |
     ForEach-Object {
         if ($PSCmdlet.ShouldProcess("$($_.DisplayName) RemoteIP=LocalSubnet", "restringir")) {

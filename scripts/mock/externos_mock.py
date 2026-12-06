@@ -28,14 +28,18 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 _AQUI = Path(__file__).resolve()
 ROOT = _AQUI.parents[2] if len(_AQUI.parents) > 2 else _AQUI.parent
+# Token bearer que el mock exige en cada endpoint (salvo /health).
 TOKEN = os.environ.get("MOCK_TOKEN", "mock-token")
+# Mismos archivos de datos que usa el backend en modo STUB.
 STUBS = Path(os.environ.get("STUBS_MAP_PATH", ROOT / "database" / "stubs" / "stubs_map.json"))
 CATALOGO = Path(os.environ.get("CATALOGO_PATH", ROOT / "docs" / "anexos" / "catalogo_ues.json"))
+# Simulación de latencia/timeout del sistema externo (escenario 'timeout').
 TIMEOUT_S = float(os.environ.get("MOCK_TIMEOUT_S", "8"))
-CUENTAS = {}       # identificador -> {"sub", "activa"}
+CUENTAS = {}       # identificador -> {"sub", "activa"}  (cuentas creadas por INT-06)
 
 
 def _json(path, default):
+    """Lee un JSON del disco; devuelve `default` si falta o está corrupto."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -43,17 +47,21 @@ def _json(path, default):
 
 
 def _escenario(servicio, identificador):
+    """Escenario stub para (servicio, identificador): 'solvente', 'deuda_*',
+    'multa_pendiente' o 'timeout' según stubs_map.json."""
     fila = _json(STUBS, {}).get("stubs", {}).get(identificador, {})
     return fila.get(servicio, "solvente" if servicio == "colecturia" else "sin_multa")
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Maneja los endpoints del contrato de integración (GET/POST)."""
     server_version = "tpi115-mock-externos/1"
 
     def log_message(self, fmt, *args):
         sys.stderr.write("mock %s %s\n" % (self.address_string(), fmt % args))
 
     def _send(self, status, body):
+        """Responde JSON con Content-Type y propaga X-Request-Id si viene."""
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -65,6 +73,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _autorizado(self):
+        """Exige Bearer TOKEN; responde 401 y devuelve False si no pasa."""
         if self.headers.get("Authorization") == f"Bearer {TOKEN}":
             return True
         self._send(401, {"error": "token de servicio ausente o inválido"})
@@ -74,10 +83,12 @@ class Handler(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         ruta = u.path.rstrip("/")
+        # /health es público (para readiness); el resto exige Bearer.
         if ruta in ("", "/health"):
             return self._send(200, {"status": "ok", "mock": True})
         if not self._autorizado():
             return None
+        # INT-01: solvencia de Colecturía.
         if ruta == "/colecturia/solvencia":
             faltan = [p for p in ("identificador", "rol", "tipo_tramite") if not q.get(p)]
             if faltan:
@@ -89,6 +100,7 @@ class Handler(BaseHTTPRequestHandler):
             rubros = {"deuda_matricula": [{"concepto": "MATRICULA", "monto": 10.00}],
                       "deuda_mensualidad": [{"concepto": "MENSUALIDAD", "monto": 25.00}]}.get(esc, [])
             return self._send(200, {"solvente": not rubros, "rubros": rubros})
+        # INT-02: multas de Biblioteca.
         if ruta == "/biblioteca/multas":
             if not q.get("identificador"):
                 return self._send(422, {"error": "falta identificador"})
@@ -98,6 +110,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(504, {"error": "timeout simulado"})
             multas = [{"concepto": "MULTA", "monto": 5.00}] if esc == "multa_pendiente" else []
             return self._send(200, {"solvente": not multas, "multas": multas})
+        # INT-07: catálogo académico oficial UES.
         cat = _json(CATALOGO, {"facultades": [], "carreras": []})
         if ruta == "/catalogos/facultades":
             return self._send(200, {"items": cat["facultades"]})
@@ -121,6 +134,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(largo) or b"{}")
         except ValueError:
             return self._send(400, {"error": "JSON inválido"})
+        # INT-06: creación de cuenta en Identidad (idempotente por identificador).
         if ruta == "/identidad/cuentas":
             ident = str(body.get("identificador") or "")
             if not ident or not body.get("nombre") or not body.get("rol"):
@@ -130,6 +144,7 @@ class Handler(BaseHTTPRequestHandler):
             sub = "mock-" + re.sub(r"[^a-z0-9]", "-", ident.lower())
             CUENTAS[ident] = {"sub": sub, "activa": True}
             return self._send(201, {"sub": sub})
+        # INT-06: inactivación de cuenta por sub.
         m = re.fullmatch(r"/identidad/cuentas/([^/]+)/inactivacion", ruta)
         if m:
             sub = unquote(m.group(1))

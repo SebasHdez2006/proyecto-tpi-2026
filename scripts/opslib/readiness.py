@@ -21,10 +21,12 @@ ERROR, AVISO, OK = "ERROR", "AVISO", "OK"
 
 
 def _vacio(v):
+    """True si la variable falta, está vacía o aún tiene un placeholder."""
     return not v or bool(core.PLACEHOLDER.search(v))
 
 
 def _alcanzable(url, timeout=3):
+    """True si el host:puerto de la URL acepta una conexión TCP."""
     u = urlsplit(url)
     if not u.hostname:
         return False
@@ -96,6 +98,7 @@ def reportar(hallazgos, log=print):
 
 
 def check(log=print, modo_objetivo=None, red=False, env_path=None):
+    """Punto de entrada de `ops readiness`."""
     env = core.parse_env(env_path or APP_ENV)
     if not env:
         log(f"✗ no existe {env_path or APP_ENV} — ejecuta `ops init`")

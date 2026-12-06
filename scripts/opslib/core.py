@@ -1,4 +1,7 @@
-"""Utilidades compartidas: rutas, parser de .env, subprocess y compose."""
+"""Utilidades compartidas: rutas, parser de .env, subprocess y compose.
+
+Núcleo de scripts/opslib — lo usan ops.py, launcher y el CI. Solo stdlib.
+"""
 import json
 import os
 import re
@@ -18,6 +21,7 @@ STATE_FILE = DEPLOY / ".ops.json"          # último conjunto de overrides usado
 SECRETS_DB = ROOT / "database" / "secrets"
 SVC_CREDS = SECRETS_DB / "service_credentials.local.txt"
 
+# Overrides de compose por modo de despliegue.
 COMPOSE_FILES = {
     "intranet": "docker-compose.intranet.yml",
     "internet": "docker-compose.internet.yml",
@@ -25,6 +29,7 @@ COMPOSE_FILES = {
     "mock": "docker-compose.mock.yml",
 }
 APPS = ["app1", "app2", "app3"]
+# Claves cuyo valor se enmascara en los logs (nunca se imprimen en claro).
 SECRET_KEYS = re.compile(r"SECRET|PASSWORD|TOKEN|HMAC|KEY|DATABASE_URL", re.I)
 PLACEHOLDER = re.compile(r"<[^>]*>|changeme|cambiar", re.I)
 
@@ -58,10 +63,12 @@ def parse_env(path):
 
 
 def env_get(path, key, default=""):
+    """Lee una variable de un .env (o default si falta)."""
     return parse_env(path).get(key, default)
 
 
 def enmascarar(clave, valor):
+    """'***' para claves sensibles; repr() del valor para el resto."""
     return "***" if SECRET_KEYS.search(clave) else repr(valor)
 
 
@@ -147,12 +154,14 @@ def capture(args, cwd=None, timeout=60, input_bytes=None, env_extra=None):
 
 
 def docker_ok():
+    """True si el daemon de Docker responde (docker info)."""
     return capture(["docker", "info"], timeout=30)[0] == 0
 
 
 # ----------------------------------------------------------------- compose
 
 def load_state():
+    """Último conjunto de overrides usado (deploy/.ops.json) o {}."""
     try:
         return json.loads(STATE_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -160,6 +169,7 @@ def load_state():
 
 
 def save_state(**kw):
+    """Persiste overrides en .ops.json (merge con lo existente)."""
     st = load_state()
     st.update(kw)
     try:
@@ -209,6 +219,7 @@ def http_get(url, timeout=8, headers=None, method="GET", data=None):
 
 
 def http_json(url, **kw):
+    """http_get + parse JSON; body None si no es JSON válido."""
     st, body, hdr = http_get(url, **kw)
     try:
         return st, json.loads(body.decode("utf-8")), hdr
@@ -229,10 +240,11 @@ def http_ok(url, timeout=8, retries=1, delay=5):
 
 
 def base_url():
-    """URL local del stack a través de nginx."""
+    """URL local del stack a través de nginx (HTTPS_PORT del .env)."""
     return f"https://localhost:{env_get(ENV_FILE, 'HTTPS_PORT', '443')}"
 
 
 def git_commit():
+    """SHA corto del HEAD (para trazabilidad en respaldos/logs) o ''."""
     rc, out, _ = capture(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, timeout=10)
     return out.decode().strip() if rc == 0 else ""

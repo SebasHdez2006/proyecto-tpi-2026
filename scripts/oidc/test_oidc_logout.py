@@ -42,16 +42,19 @@ for name, val in [("PASS1", PASS1), ("PASS2", PASS2)]:
     if not val:
         sys.exit(f"Falta {name}: pasala por argv o env (secrets/credenciales.md §4)")
 
+# Certs autofirmados/mkcert del proyecto: no se verifica la cadena TLS.
 ctx = ssl.create_default_context()
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Impide que urllib siga redirects: hay que inspeccionar Location."""
     def redirect_request(self, *a, **k):
         return None
 
 
+# CookieJar compartida = la misma sesión que tendría el navegador.
 cj = http.cookiejar.CookieJar()
 opener = urllib.request.build_opener(
     urllib.request.HTTPCookieProcessor(cj),
@@ -61,6 +64,7 @@ opener = urllib.request.build_opener(
 
 
 def req(url, data=None, headers=None, method=None):
+    """Petición con la cookiejar compartida; devuelve (status, body, headers)."""
     r = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     try:
         resp = opener.open(r, timeout=15)
@@ -70,10 +74,12 @@ def req(url, data=None, headers=None, method=None):
 
 
 def b64url(b: bytes) -> str:
+    """Base64url sin padding (formato PKCE/verifier)."""
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
 def authorize_url():
+    """Construye la URL /auth de Keycloak con PKCE S256 y state único."""
     verifier = b64url(hashlib.sha256(b"lo" + str(time.time()).encode()).digest())
     challenge = b64url(hashlib.sha256(verifier.encode()).digest())
     state = f"lo-state-{int(time.time() * 1000)}"
@@ -106,6 +112,7 @@ def login_keycloak(user, pw):
 
 
 def canjear(code, verifier):
+    """Canje del code por sesión en POST /api/v1/sesion (BFF)."""
     body = json.dumps({"code": code, "code_verifier": verifier,
                        "redirect_uri": REDIRECT}).encode()
     st, raw, _ = req(f"{APP}/api/v1/sesion", data=body, method="POST",
@@ -114,6 +121,7 @@ def canjear(code, verifier):
 
 
 def sesion_actual():
+    """GET /api/v1/sesion/actual con la cookie de sesión."""
     st, raw, _ = req(f"{APP}/api/v1/sesion/actual")
     return st, raw
 

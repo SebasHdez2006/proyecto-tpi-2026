@@ -21,6 +21,7 @@ from .core import APP_ENV, DEPLOY, ROOT, SVC_CREDS
 
 REPORTES = ROOT / "reportes"
 SONDA = Path(__file__).with_name("_sonda_cliente.py")
+# URLs del mock de los sistemas externos (docker-compose.mock.yml).
 MOCK_URLS = {
     "IDENTIDAD_CUENTAS_API_URL": "http://mock-externos:8099/identidad",
     "CATALOGOS_API_URL": "http://mock-externos:8099/catalogos",
@@ -32,6 +33,8 @@ MOCK_TOKENS = ["IDENTIDAD_API_TOKEN", "CATALOGOS_API_TOKEN", "COLECTURIA_API_TOK
 
 
 class Informe:
+    """Acumulador de resultados del chequeo; al final genera un .md en reportes/."""
+
     def __init__(self, log=print):
         self.log, self.filas = log, []
 
@@ -43,9 +46,11 @@ class Informe:
 
     @property
     def fallos(self):
+        """Solo las filas NO conformes (las omitidas no cuentan como fallo)."""
         return [f for f in self.filas if f[3] is False]
 
     def markdown(self, titulo):
+        """Tabla Markdown del informe completo."""
         ok = sum(1 for f in self.filas if f[3])
         out = [f"# {titulo}", "",
                f"- Fecha: {datetime.now().isoformat(timespec='seconds')}",
@@ -195,6 +200,7 @@ def catalogo_vs_bd(inf, catalogo):
 
 
 def _guardar(inf, titulo, log):
+    """Escribe el informe markdown en reportes/ y devuelve la ruta."""
     REPORTES.mkdir(exist_ok=True)
     ruta = REPORTES / f"integracion-{datetime.now().strftime('%Y-%m-%d_%H%M%S')}.md"
     ruta.write_text(inf.markdown(titulo), encoding="utf-8")

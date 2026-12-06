@@ -15,11 +15,13 @@ import argparse
 import sys
 from pathlib import Path
 
+# opslib está en el mismo directorio que este script (no es paquete instalado).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from opslib import backup, core, integracion, pruebas, readiness, stack  # noqa: E402
 
 
 def log(msg):
+    """Imprime un mensaje tolerante a consolas Windows sin UTF-8."""
     try:
         print(msg, flush=True)
     except UnicodeEncodeError:       # consola Windows sin UTF-8
@@ -27,10 +29,12 @@ def log(msg):
 
 
 def main(argv=None):
+    """Parsea argumentos y despacha al módulo opslib correspondiente."""
     p = argparse.ArgumentParser(prog="ops", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True, metavar="comando")
 
+    # ---------- Ciclo de vida ----------
     a = sub.add_parser("init", help="crea los .env desde plantillas (no pisa los existentes)")
     a.add_argument("--plantilla", choices=["intranet", "internet", "example"], default="intranet")
 
@@ -60,6 +64,7 @@ def main(argv=None):
     a.add_argument("--intervalo", type=int, default=60)
     a.add_argument("--una-vez", action="store_true", help="una comprobación y salir (tarea programada)")
 
+    # ---------- Datos ----------
     sub.add_parser("migrate", help="crea app_user si falta y aplica alembic upgrade head")
     a = sub.add_parser("seed", help="re-siembra datos de prueba (DESTRUCTIVO)")
     a.add_argument("--si", action="store_true", help="confirmar el borrado de datos")
@@ -76,6 +81,7 @@ def main(argv=None):
     a = sub.add_parser("backups", help="lista los respaldos")
     a.add_argument("--destino")
 
+    # ---------- Pruebas ----------
     a = sub.add_parser("test", help="cadena completa: build, vitest, contraste, api, unit, smoke")
     a.add_argument("--local", action="store_true", help="pytest con el Python del host (CI)")
     a.add_argument("--ui", action="store_true", help="añadir la regresión de UI (Playwright)")
@@ -89,6 +95,7 @@ def main(argv=None):
     a = sub.add_parser("ui", help="regresión de UI con Playwright local")
     a.add_argument("suites", nargs="*")
 
+    # ---------- Integración ----------
     a = sub.add_parser("readiness", help="¿está completa la configuración para INTEGRACION_MODO=REAL?")
     a.add_argument("--real", action="store_true", help="evaluar como REAL aunque el .env esté en STUB")
     a.add_argument("--red", action="store_true", help="probar además conexión TCP a cada URL")
@@ -104,6 +111,7 @@ def main(argv=None):
         stack.init(o.plantilla, log)
         return 0
     if c == "up":
+        # Bloqueos previos: .env generados + configuración REAL completa.
         if not core.APP_ENV.exists() or not core.ENV_FILE.exists():
             log("✗ faltan los .env — ejecuta primero: python scripts/ops.py init")
             return 1
@@ -132,6 +140,7 @@ def main(argv=None):
     elif c == "migrate":
         ok = stack.migrate(log)
     elif c == "seed":
+        # Guarda destructiva: exige --si explícito (borra todos los datos).
         if not o.si:
             log("✗ el seed BORRA los datos actuales (TRUNCATE); repite con --si para confirmar")
             return 1
@@ -159,6 +168,7 @@ def main(argv=None):
         if o.accion == "ensayo":
             ok = integracion.ensayo(log)
         else:
+            # Bloques de conformidad: check = todo; ofrecidas/consumidas = subconjunto.
             bloques = {"check": ("ofrecidas", "consumidas", "catalogo"), "ofrecidas": ("ofrecidas",),
                        "consumidas": ("consumidas", "catalogo")}[o.accion]
             ok = integracion.check(log, bloques, o.escrituras)

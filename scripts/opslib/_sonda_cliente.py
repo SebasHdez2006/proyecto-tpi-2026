@@ -13,15 +13,19 @@ from fastapi import HTTPException
 from app.core.config import settings
 from app.services import externals
 
+# Solo con --escrituras: INT-06 crea/inactiva una cuenta REAL en Identidad.
 ESCRITURAS = os.environ.get("SONDA_ESCRITURAS") == "1"
+# Identificador de prueba para INT-01/INT-02 (debe existir en el catálogo stub/real).
 IDENT = os.environ.get("SONDA_IDENTIFICADOR", "ST24001")
 
 
 def emitir(ident, nombre, ok, detalle=""):
+    """Imprime una línea JSON de resultado (la lee integracion.check)."""
     print(json.dumps({"id": ident, "nombre": nombre, "ok": ok, "detalle": str(detalle)[:300]}), flush=True)
 
 
 def _err(e):
+    """Resume una excepción a texto corto para el detalle del resultado."""
     if isinstance(e, HTTPException):
         d = e.detail if isinstance(e.detail, dict) else {"detail": e.detail}
         return f"HTTP {e.status_code} {d.get('error', {}).get('code', '') if isinstance(d.get('error'), dict) else ''} {d}"
@@ -29,10 +33,12 @@ def _err(e):
 
 
 def _es_num(v):
+    """True si v es número (excluye bool, que es subclase de int en Python)."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def _lista_montos(data, clave):
+    """Valida la forma {solvente: bool, <clave>: [{concepto: str, monto: num}]}"""
     filas = data.get(clave)
     if not isinstance(data.get("solvente"), bool):
         return "falta `solvente` (bool)"
@@ -45,9 +51,10 @@ def _lista_montos(data, clave):
 
 
 def _items(data):
+    """Valida la forma {"items": [{codigo, ...}]} de los catálogos."""
     items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
-        return "la respuesta debe ser {\"items\": [...]}"
+        return 'la respuesta debe ser {"items": [...]}'
     for it in items:
         if not isinstance(it, dict) or not it.get("codigo"):
             return f"cada item necesita `codigo`: {it}"
@@ -55,6 +62,8 @@ def _items(data):
 
 
 async def probar(ident, nombre, coro, validar):
+    """Ejecuta una llamada del cliente externals y valida la forma de la
+    respuesta. Imprime el resultado; devuelve los datos o None."""
     try:
         data = await coro
     except Exception as e:  # noqa: BLE001
@@ -77,6 +86,8 @@ async def token_invalido(ident, nombre, url, params=None):
 
 
 async def main():
+    """Ejecuta la batería de pruebas de conformidad contra los sistemas
+    externos configurados (solo tiene sentido con INTEGRACION_MODO=REAL)."""
     if settings.integracion_modo != "REAL":
         emitir("MODO", "INTEGRACION_MODO=REAL en la sonda", False, settings.integracion_modo)
         return

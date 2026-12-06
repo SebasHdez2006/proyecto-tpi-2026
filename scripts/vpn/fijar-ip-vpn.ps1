@@ -62,17 +62,21 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# ---------------------------------------------------------------- utilidades
 function Write-Step($msg) { Write-Host ""; Write-Host "== $msg" -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host "  [ok] $msg" -ForegroundColor Green }
 function Write-Warn($msg) { Write-Host "  [!!] $msg" -ForegroundColor Yellow }
 function Write-Fail($msg) { Write-Host "  [XX] $msg" -ForegroundColor Red }
 
+# True si el proceso actual corre como administrador (necesario para
+# New-NetIPAddress, rutas y registro).
 function Test-Admin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     $p  = New-Object Security.Principal.WindowsPrincipal($id)
     return $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+# Convierte prefijo CIDR (/24) a máscara punteada (255.255.255.0).
 function PrefixToMask([int]$prefix) {
     $bytes = for ($i = 0; $i -lt 4; $i++) {
         $bits = [Math]::Max(0, [Math]::Min(8, $prefix - ($i * 8)))
@@ -84,6 +88,7 @@ function PrefixToMask([int]$prefix) {
 # ---------------------------------------------------------------- 0) admin
 Write-Step "0/6 Administrador"
 if (-not (Test-Admin)) {
+    # Relanzar elevado propagando TODOS los parámetros.
     Write-Warn "Este script necesita admin — relanzando elevado…"
     $elevArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                   "`"$PSCommandPath`"",
@@ -128,6 +133,8 @@ if ($adapter.Status -eq "Disabled") {
 
 # ------------------------------------------------- 2) config actual (lease)
 Write-Step "2/6 Configuración actual del adaptador"
+# La IP/DNS actuales vienen del lease DHCP del túnel (o de la config previa).
+# Si la VPN está desconectada no hay lease: se usan los defaults.
 $curIp  = Get-NetIPAddress -InterfaceIndex $ifIndex -AddressFamily IPv4 `
           -ErrorAction SilentlyContinue |
           Where-Object { $_.IPAddress -notlike "169.254.*" } |
@@ -150,6 +157,7 @@ Write-Step "3/6 Validación"
 if ($Dhcp) {
     Write-Ok "Modo -Dhcp: se volverá el adaptador a IP automática"
 } else {
+    # Validar formato IPv4 y pertenencia a la red de la VPN.
     if ($Ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$') {
         Write-Fail "IP inválida: '$Ip'"; exit 1
     }
@@ -158,6 +166,7 @@ if ($Dhcp) {
         Write-Fail "$Ip no pertenece a la red de la VPN (10.77.0.0/16)"
         exit 1
     }
+    # Rango reservado: <100 para servidores, 100-253 para clientes DHCP.
     if ($o[3] -ge 100 -or $o[3] -le 1) {
         Write-Warn "$Ip está FUERA del rango de servidores (10.77.$($o[2]).2-99)."
         Write-Host "  El docente reservó <100 para IPs fijas de servidores y"
@@ -225,6 +234,7 @@ Get-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 `
     }
 
 if ($Dhcp) {
+    # Modo deshacer: DHCP + DNS automático + sin ruta /16 + APIPA activo.
     Set-NetIPInterface -InterfaceIndex $ifIndex -Dhcp Enabled
     Set-DnsClientServerAddress -InterfaceIndex $ifIndex -ResetServerAddresses
     Get-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 `
@@ -298,6 +308,7 @@ if ($Dhcp) {
 # --------------------------------------------------------------- verificación
 Write-Step "Verificación"
 Start-Sleep -Milliseconds 800
+# Releer el estado real del adaptador tras aplicar los cambios.
 $now = Get-NetIPAddress -InterfaceIndex $ifIndex -AddressFamily IPv4 `
        -ErrorAction SilentlyContinue |
        Where-Object { $_.IPAddress -notlike "169.254.*" } |

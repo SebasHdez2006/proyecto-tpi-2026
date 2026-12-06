@@ -18,11 +18,15 @@ def _pg():
 
 
 def migrador_url(host="postgres", port=5432, driver="postgresql+psycopg"):
+    """DATABASE_URL del usuario MIGRADOR (dueño del esquema; app_user solo
+    tiene DML). Se usa para alembic y para el seed."""
     user, pwd, db = _pg()
     return f"{driver}://{user}:{quote(pwd, safe='')}@{host}:{port}/{db}"
 
 
 def app_user_url(host="postgres", port=5432):
+    """DATABASE_URL del usuario de la app, reescrita al host dado (para los
+    tests que corren en otro contenedor de la misma red)."""
     u = urlsplit(core.env_get(APP_ENV, "DATABASE_URL").replace("postgresql+psycopg", "postgresql"))
     return f"postgresql://{u.username}:{u.password or ''}@{host}:{port}{u.path}"
 
@@ -71,6 +75,8 @@ def init(plantilla="intranet", log=print):
 # ------------------------------------------------------------ ciclo de vida
 
 def up(modo=None, idp=None, dev=None, mock=None, build=False, log=print, timeout=1200):
+    """Levanta el stack. Los overrides no indicados se heredan del último
+    `up` (deploy/.ops.json), así `up --dev` no pierde el modo intranet."""
     if not docker_listo(log):
         return False
     st = core.load_state()
@@ -97,15 +103,18 @@ def down(log=print):
 
 
 def restart(servicios=None, log=print):
+    """Reinicia servicios (por defecto las tres réplicas app1-3)."""
     return core.run(core.compose() + ["restart"] + list(servicios or APPS),
                     cwd=DEPLOY, log=log) == 0
 
 
 def ps(log=print):
+    """Estado de los contenedores del proyecto compose."""
     return core.run(core.compose() + ["ps"], cwd=DEPLOY, log=log) == 0
 
 
 def logs(servicio=None, tail=100, follow=False, log=print):
+    """Últimas líneas de log; con follow queda abierto hasta Ctrl+C."""
     args = core.compose() + ["logs", f"--tail={tail}"]
     if follow:
         args.append("-f")
@@ -115,6 +124,7 @@ def logs(servicio=None, tail=100, follow=False, log=print):
 
 
 def docker_listo(log=print):
+    """True si Docker responde; si no, avisa de abrir Docker Desktop."""
     if core.docker_ok():
         return True
     log("✗ Docker no responde — abre Docker Desktop y espera 'Engine running'")
@@ -154,6 +164,8 @@ def health(log=print, url=None, retries=1, delay=5):
     ok &= vivo
     log(f"  {'✓' if vivo else '✗'} GET {base}/api/v1/health")
     if vivo:
+        # Rotación round-robin de nginx: varias llamadas a /info deben
+        # devolver los 3 node_id distintos (RN-xx de alta disponibilidad).
         nodos = set()
         for _ in range(9):
             _, data, _ = core.http_json(f"{base}/api/v1/info", timeout=5)
@@ -168,6 +180,7 @@ def health(log=print, url=None, retries=1, delay=5):
 # ----------------------------------------------------- esquema y datos
 
 def _psql(sql, log=print):
+    """Ejecuta SQL en el contenedor postgres; devuelve (rc, salida)."""
     user, _, db = _pg()
     rc, out, err = core.capture(core.compose() + ["exec", "-T", "postgres", "psql", "-U", user,
                                 "-d", db, "-v", "ON_ERROR_STOP=1", "-At", "-c", sql],
@@ -214,6 +227,7 @@ def migrate(log=print):
 
 
 def _sin_claves(log):
+    """Envuelve `log` enmascarando credenciales de URLs (://user:pass@ → ://user:***@)."""
     return lambda m: log(re.sub(r"://([^:/@\s]+):[^@\s]+@", r"://\1:***@", m))
 
 
