@@ -65,6 +65,7 @@ def backup(log=print, conservar=14, destino=None, solo_bd=False):
     carpeta = base / datetime.now().strftime("%Y-%m-%d_%H%M%S")
     tmp = base / (carpeta.name + ".parcial")
     tmp.mkdir(parents=True, exist_ok=True)
+    os.chmod(tmp, 0o700)              # contiene datos personales y secretos
     dump = tmp / DUMP
     log(f"pg_dump -F c {db} → {carpeta.relative_to(base.parent) if base.parent in carpeta.parents else carpeta}")
     with open(dump, "wb") as f:
@@ -165,13 +166,14 @@ def restore(ref=None, log=print, destino=None, confirmar=False, config=False):
         return False
     if not stack.docker_listo(log):
         return False
+    user, _, db = stack._pg()
+    c = core.compose()
+    core.run(c + ["stop", *core.APPS], cwd=DEPLOY, log=log)   # sin escrituras desde aquí
     log("Respaldo de seguridad previo a la restauración…")
     if backup(log=log, conservar=0, destino=destino, solo_bd=True) is None:
         log("✗ no se pudo crear el respaldo de seguridad — restauración cancelada")
+        core.run(c + ["up", "-d", *core.APPS], cwd=DEPLOY, log=log)
         return False
-    user, _, db = stack._pg()
-    c = core.compose()
-    core.run(c + ["stop", *core.APPS], cwd=DEPLOY, log=log)
     try:
         rc, _, err = core.capture(
             c + ["exec", "-T", "postgres", "pg_restore", "-U", user, "-d", db, "--clean",
@@ -193,6 +195,7 @@ def restore(ref=None, log=print, destino=None, confirmar=False, config=False):
                     shutil.copy2(src, origen)
                 log(f"+ restaurado {rel}")
     finally:
-        core.run(c + ["up", "-d", *core.APPS], cwd=DEPLOY, log=log)
+        # con --config pueden cambiar puertos/certs: se recrea todo el stack
+        core.run(c + ["up", "-d"] + ([] if config else list(core.APPS)), cwd=DEPLOY, log=log)
     log(f"✓ base restaurada desde {dump.parent.name}")
     return stack.health(log, retries=24)
