@@ -22,8 +22,8 @@ Camino corto — un solo comando para todo (detalle en
 [`docs/procedimientos/20-automatizacion-operativa.md`](docs/procedimientos/20-automatizacion-operativa.md)):
 
 ```sh
-python scripts/ops.py init              # crea los .env y secretos locales
-python scripts/ops.py up --build --dev  # levanta y espera a /health
+python scripts/ops.py init --plantilla example  # .env STUB + secretos locales
+python scripts/ops.py up --build --dev          # levanta y espera a /health
 python scripts/ops.py migrate
 python scripts/ops.py seed --si         # datos de prueba
 python scripts/ops.py test              # build + vitest + contraste + pytest + smoke

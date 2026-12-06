@@ -51,8 +51,8 @@ que sirven tal cual en scripts y tareas programadas.
 ### Instalación desde cero
 
 ```sh
-python scripts/ops.py init                 # .env + secretos locales
-python scripts/ops.py up --build --dev     # --dev publica app1 en :8001 (smoke)
+python scripts/ops.py init --plantilla example   # .env STUB + secretos locales
+python scripts/ops.py up --build --dev           # --dev publica app1 en :8001 (smoke)
 python scripts/ops.py migrate
 python scripts/ops.py seed --si
 python scripts/ops.py test
