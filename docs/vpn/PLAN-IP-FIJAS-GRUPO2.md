@@ -54,25 +54,49 @@ para que nadie asigne por su cuenta una IP del rango `2–99` (colisiones).
 
 **Opción A — script (recomendado)**: `scripts/vpn/Fijar-IP-VPN.bat`
 (doble clic; usa `10.77.2.10` por defecto, auto-eleva a admin).
-Requisitos: VPN **conectada** (para leer gateway/DNS/máscara del lease
-DHCP actual) — si está desconectada pide los datos a mano o se conecta
-primero. Flags útiles: `-WhatIf` (simular), `-Dhcp` (revertir), `-Ip` (otra).
+Funciona **con la VPN conectada o desconectada** — ya no necesita leer
+el lease DHCP (DNS por defecto `10.77.0.2`). Flags útiles: `-WhatIf`
+(simular), `-Dhcp` (revertir), `-Ip` (otra), `-HubGateway` (otro next-hop
+de la ruta /16), `-SkipRoute16` (no crear la ruta /16).
 
-Equivalente manual (lo que indicó el docente): `ncpa.cpl` → adaptador
-**VPN - VPN Client** → Propiedades de IPv4 → "Usar la siguiente IP" →
-IP `10.77.2.10`, más los datos de red del hub G2 (según
-`Guia_Prueba_VPN_SoftEther_UES.md` §2 y el lease DHCP):
+**Modo SPLIT TUNNEL — no poner gateway por defecto.** El script fija la
+IP **sin puerta de enlace** en el adaptador VPN y agrega una ruta
+persistente `10.77.0.0/16 → 10.77.2.1` (next-hop del hub G2). Así:
+
+- `10.77.x.x` (todos los grupos) → siempre por la VPN, nunca se filtra.
+- Todo lo demás (internet, DNS público) → sigue saliendo por Wi-Fi.
+
+> ⚠️ **Por qué importa**: si el adaptador VPN tiene gateway por defecto
+> `10.77.2.1` y el túnel está caído (o el adaptador queda habilitado sin
+> sesión), Windows manda TODO el tráfico a un gateway inalcanzable → se
+> cae internet, DNS y cualquier app que dependa de él. Ya pasó en este
+> equipo (dic-2026); por eso el script además **verifica al final que no
+> quede ninguna ruta `0.0.0.0/0` por el adaptador VPN** y desactiva la
+> autoconfiguración APIPA (`169.254.x.x`) para que no reaparezca.
+
+Equivalente manual (lo que indicó el docente, **con la corrección de
+gateway**): `ncpa.cpl` → adaptador **VPN - VPN Client** → Propiedades de
+IPv4 → "Usar la siguiente IP" → IP `10.77.2.10`, más los datos de red
+del hub G2 (según `Guia_Prueba_VPN_SoftEther_UES.md` §2):
 
 | Campo | Valor |
 |---|---|
 | Dirección IP | `10.77.2.10` |
 | Máscara | `255.255.255.0` (subred del hub `/24`) |
-| Puerta de enlace | `10.77.2.1` (L3 switch del hub) |
-| DNS | los del lease — Technitium `10.77.0.2` (resuelve `campus.dpdns.org` y externos) |
+| Puerta de enlace | **vacío** — la VPN no debe enrutar internet |
+| DNS | Technitium `10.77.0.2` (resuelve `campus.dpdns.org` y externos) |
 
-> El script hace esto mismo pero **lee máscara/gateway/DNS del lease
-> actual** — úsalo con la VPN conectada para no teclear nada. Si la VPN
-> está desconectada, los valores de arriba sirven de referencia.
+Y para alcanzar otros grupos (`10.77.1.x`, `10.77.3.x`, …) agregar la ruta
+persistente del hub **atada al adaptador VPN** (en CMD **como
+administrador** — `route add -p` no sirve aquí porque no guarda la
+interfaz y puede quedar atada a Wi-Fi si el adaptador está caído):
+
+```bat
+netsh interface ipv4 add route prefix=10.77.0.0/16 interface="VPN - VPN Client" nexthop=10.77.2.1 store=persistent
+```
+
+> El script hace todo esto solo (IP + DNS + ruta /16 + limpieza de
+> gateway/APIPA). Solo úsalo a mano si el script falla.
 
 > La IP fija se configura **solo en el PC servidor**. No tocar los
 > adaptadores de los clientes.
@@ -80,8 +104,10 @@ IP `10.77.2.10`, más los datos de red del hub G2 (según
 ### 3.3 Verificar
 
 ```sh
-ipconfig | findstr 10.77     # → 10.77.2.10 en el adaptador VPN
+ipconfig | findstr 10.77                    # → 10.77.2.10 en el adaptador VPN
+route print -4 | findstr "10.77.0.0"        # → 10.77.0.0/16 via 10.77.2.1
 # desconectar y reconectar la VPN → la IP NO debe volver a DHCP
+# y el internet debe seguir funcionando con el túnel caído (split tunnel)
 ```
 
 ### 3.4 Propagar la IP al sistema
@@ -125,8 +151,9 @@ tuviera que cambiar por fuerza mayor).
 ## 5. Cómo revertir
 
 `scripts/vpn/Fijar-IP-VPN.bat -Dhcp` (o ncpa.cpl → "Obtener una dirección
-IP automáticamente"). El equipo vuelve al pool dinámico y el launcher
-detectará la IP que asigne el hub como siempre.
+IP automáticamente"). El script vuelve el adaptador a DHCP, quita la ruta
+`10.77.0.0/16` y reactiva la autoconfiguración — el equipo regresa al pool
+dinámico y el launcher detectará la IP que asigne el hub como siempre.
 
 ## 6. Seguridad — la red es plana
 
