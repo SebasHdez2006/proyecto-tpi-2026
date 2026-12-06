@@ -97,6 +97,14 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
   captura escuela/carrera con catálogo INT-07 en cascada; filtro de estado
   server-side; vista `?vista=ui` restringida a staff; `api.adscripciones`
   acepta filtros.
+- **Segunda pasada de revisión**: nginx aceptaba bodies de solo 1m en
+  `/api/` — las fotos de hasta `FOTO_MAX_MB`=5MB recibían 413 en HTML sin
+  el formato de error JSON → `client_max_body_size 6m`; uvicorn ahora corre
+  con `--proxy-headers` para que el rate-limit por IP y la `ip_origen` de
+  la bitácora registren la IP real del cliente (antes la IP interna de
+  nginx); tests ST-17 localizan las franjas fijas del seed por firma
+  (`cupo_max=1`) en vez de `hoy + 2`, que solo valía ~2 días tras sembrar;
+  `VITE_FOTO_MAX_MB` parametriza el tope de foto del frontend.
 
 ---
 

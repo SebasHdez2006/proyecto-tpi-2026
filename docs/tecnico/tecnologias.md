@@ -192,8 +192,9 @@ rate-limit, que falla abierto.
   `app2:8000`, `app3:8000`; `proxy_next_upstream` reintenta en otro nodo si
   uno falla con error/timeout/502/503.
 - Sirve los estáticos del build de React (incl. `sw.js`, manifest, íconos).
-- `/api/` → proxy a los nodos; el resto → estáticos con fallback a
-  `index.html` (SPA).
+- `/api/` → proxy a los nodos con `client_max_body_size 6m` (cubre el tope
+  de foto `FOTO_MAX_MB`=5MB sin responder 413 en HTML); el resto →
+  estáticos con fallback a `index.html` (SPA).
 
 **Para qué se usa.** TLS terminado en un solo lugar, balanceo visible para la
 PoC, PWA instalable y health checks implícitos por `proxy_next_upstream`.

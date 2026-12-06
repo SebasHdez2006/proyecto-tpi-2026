@@ -196,6 +196,7 @@ Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
 | STUB no responde escenarios | `stubs_map.json` viejo | Reejecutar seed o revisar `STUBS_MAP_PATH` |
 | PWA no instala | SW no registrado | Verificar `sw.js` 200 en `/` y HTTPS válido |
 | Sesión no persiste entre nodos | Redis caído o URLs distintas | `redis-cli ping` dentro del contenedor; `REDIS_URL` compartida |
+| 413 al subir foto | `client_max_body_size` de nginx por defecto (1m) | Debe ser `6m` en `location /api/` de `nginx.conf` (cubre `FOTO_MAX_MB`=5MB) |
 | App lenta en balanceo | Un nodo saturado | `least_conn` en vez de round-robin en `nginx.conf` |
 
 ## 11. Checklist post-despliegue

@@ -183,7 +183,7 @@ Formato único: `{"error_code","mensaje","detalle","request_id","fecha"}`.
 | `ERR_FOTO_VINCULADA` | 409 | Foto atada a cualquier carné (EMITIDO/SUSTITUIDO/ANULADO) |
 | `ERR_CITA_DUPLICADA` | 409 | Ya tiene cita vigente |
 | `ERR_SIN_CUPO` | 409 | Franja llena |
-| `ERR_FOTO_FORMATO_INVALIDO` | 422 | Extensión/tipo no permitido |
+| `ERR_FOTO_FORMATO_INVALIDO` | 422 | Extensión/tipo no permitido o supera `FOTO_MAX_MB` |
 | `ERR_PRESENCIA_REQUERIDA` | 422 | Confirmación exige `presente=true` |
 | `ERR_FOTO_SIN_CONFIRMAR` | 422 | Sin foto confirmada activa |
 | `ERR_DATOS_ACADEMICOS_INCOMPLETOS` | 422 | Faltan datos para el trámite |

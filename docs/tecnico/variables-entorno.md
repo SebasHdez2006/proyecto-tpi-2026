@@ -87,7 +87,7 @@ Leído por los contenedores `app1/2/3` (vía `env_file`) y parcialmente por
 | Variable | Default | Efecto |
 |---|---|---|
 | `CORS_ALLOWED_ORIGINS` | `https://localhost` | Orígenes permitidos (lista separada por comas) |
-| `FOTO_MAX_MB` | `5` | Tope efectivo de subida de foto (RN-14) |
+| `FOTO_MAX_MB` | `5` | Tope efectivo de subida de foto (RN-14); nginx admite hasta 6m en `/api/` |
 | `RATE_LOGIN_POR_MIN` | `5` | Rate limit de `POST /sesion` por IP |
 | `RATE_API_POR_SEG` | `30` | Rate limit general por IP |
 | `CARNE_QR_HMAC_SECRET` | `""` | **Secreto** — firma HMAC-SHA256 del QR del carné |
@@ -124,6 +124,7 @@ Leído por el CLI de compose para `${VAR}` en `docker-compose*.yml`.
 | `VITE_IDP_AUTHORIZE_URL` | `""` | URL `/authorize` del IdP para el frontend (build arg) |
 | `VITE_IDP_CLIENT_ID` | `""` | client_id OIDC visible en el frontend |
 | `VITE_IDP_REDIRECT_URI` | `""` | redirect OIDC; vacío = `location.origin` |
+| `VITE_FOTO_MAX_MB` | `5` | Tope de foto que valida el frontend — **espejo de `FOTO_MAX_MB`** del backend (`deploy/env/.env`); mantener iguales |
 | `KC_HOSTNAME` | `http://10.77.2.10:8081` | Hostname del Keycloak (perfil `idp`) |
 | `KC_ADMIN` / `KC_ADMIN_PASSWORD` | `admin`/`admin` | Bootstrap admin de Keycloak — **cambiar en uso real** |
 
@@ -138,6 +139,7 @@ Leído por el CLI de compose para `${VAR}` en `docker-compose*.yml`.
 | `VITE_IDP_AUTHORIZE_URL` | `""` | Activa el botón de login OIDC en `Login.jsx` |
 | `VITE_IDP_CLIENT_ID` | `""` | client_id OIDC del frontend |
 | `VITE_IDP_REDIRECT_URI` | `""` | redirect URI OIDC |
+| `VITE_FOTO_MAX_MB` | `5` | Tope de foto validado en `Fotos.jsx` (espejo de `FOTO_MAX_MB`) |
 
 ---
 

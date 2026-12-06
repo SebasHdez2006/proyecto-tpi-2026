@@ -139,6 +139,9 @@ flowchart LR
   documentado como alternativa en el propio `nginx.conf`.
 - `proxy_next_upstream error timeout http_502 http_503`: si un nodo no
   responde, nginx reintenta en otro **sin que el cliente note nada**.
+- nginx envía `X-Forwarded-For`/`X-Real-IP` y los apps corren uvicorn con
+  `--proxy-headers`: el rate-limit por IP y la `ip_origen` de la bitácora
+  registran la IP real del cliente, no la del contenedor nginx.
 - Comprobación empírica: `GET /api/v1/info` devuelve `node_id`
   (`app1`/`app2`/`app3`) rotando; `tests/load/nodes.js` (k6) lo mide.
 

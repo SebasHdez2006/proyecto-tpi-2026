@@ -94,6 +94,9 @@ Middleware en `main.py`, ventana fija en Redis por IP:
 | Resto de la API | **30 req/s** por IP |
 
 - Claves `rl:login:<ip>` / `rl:api:<ip>` con `EXPIRE` por ventana.
+- La IP es la del **cliente real**: nginx envía `X-Forwarded-For` y los
+  apps corren uvicorn con `--proxy-headers`. Sin eso la clave sería la IP
+  interna del contenedor nginx y el límite sería global para todos.
 - **Fail-open**: si Redis no responde, no bloquea (disponibilidad >
   rate-limit en este contexto).
 - Exceso → `429 ERR_DEMASIADAS_PETICIONES`.
