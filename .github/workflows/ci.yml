@@ -1,3 +1,18 @@
+# ============================================================================
+# ci.yml — Pipeline de CI (GitHub Actions)
+#
+# Se dispara en push a main y en pull_request. Tres jobs en paralelo:
+#   1. frontend — build Vite + vitest + chequeo de contraste + tests UI
+#      (Playwright) del frontend.
+#   2. api      — pytest de tests/api contra la app FastAPI local.
+#   3. stack    — integración completa: levanta el docker compose real,
+#      migra, siembra, healthcheck, tests/unit contra Postgres/Redis,
+#      integracion ofrecidas, smoke E2E y backup de BD.
+#
+# Todo pasa por scripts/ops.py (la CLI operativa del proyecto) para que CI
+# ejecute exactamente los mismos comandos que el equipo usa en local.
+# ============================================================================
+
 name: CI
 
 on:
@@ -6,13 +21,19 @@ on:
   pull_request:
 
 concurrency:
+  # Un solo run por rama: si llega un push nuevo se cancela el anterior
+  # (ahorra minutos de runner en iteraciones rápidas).
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Permiso mínimo: solo lectura del repo (el pipeline no publica nada).
 permissions:
   contents: read
 
 jobs:
+  # --------------------------------------------------------------------------
+  # FRONTEND — verifica que el bundle compila y que la UI cumple accesibilidad.
+  # --------------------------------------------------------------------------
   frontend:
     name: Frontend (build, vitest, contraste, UI)
     runs-on: ubuntu-latest
@@ -21,19 +42,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
+          cache: npm                          # cachea ~/.npm por package-lock
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5        # ops.py y scripts auxiliares son Python
         with:
           python-version: "3.12"
       - run: npm ci
         working-directory: frontend
+      # ops.py build = npm run build de Vite (generaría dist/ + sw.js del PWA)
       - run: python scripts/ops.py build
+      # vitest: tests unitarios de componentes/lógica del frontend
       - run: python scripts/ops.py vitest
+      # contraste: chequeo de contraste WCAG de la paleta (accesibilidad)
       - run: python scripts/ops.py contraste
+      # Playwright necesita el navegador chromium instalado en el runner
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      # ui: suite de tests de interfaz (tests/ui) contra el build servido
       - run: python scripts/ops.py ui
+      # Si el job falla, sube la salida de los tests UI como artifact para
+      # depurar sin tener que reproducir localmente.
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -41,6 +69,9 @@ jobs:
           path: tests/ui/.salida/
           if-no-files-found: ignore
 
+  # --------------------------------------------------------------------------
+  # API — pytest de tests/api (contratos HTTP de los routers FastAPI).
+  # --------------------------------------------------------------------------
   api:
     name: Backend (pytest tests/api)
     runs-on: ubuntu-latest
@@ -54,8 +85,14 @@ jobs:
             backend/requirements.txt
             tests/requirements-test.txt
       - run: pip install -r tests/requirements-test.txt
+      # api --local: variante que no requiere el stack docker levantado
       - run: python scripts/ops.py api --local
 
+  # --------------------------------------------------------------------------
+  # STACK — integración de extremo a extremo sobre docker compose real.
+  # Es el job más pesado: construye imágenes, levanta Postgres+Redis+apps
+  # y ejecuta las suites que necesitan la infraestructura completa.
+  # --------------------------------------------------------------------------
   stack:
     name: Stack (compose, migraciones, seed, tests/unit, smoke, ofrecidas)
     runs-on: ubuntu-latest
@@ -64,15 +101,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # init --plantilla example: crea deploy/env/.env y deploy/.env de prueba
+      # a partir de las plantillas versionadas (sin secretos reales).
       - run: python scripts/ops.py init --plantilla example
+      # up --build --dev: construye imágenes y levanta el stack con el override
+      # dev (puertos en 127.0.0.1 para que las suites del runner lleguen).
       - run: python scripts/ops.py up --build --dev
+      # migrate: alembic upgrade head dentro del contenedor app.
       - run: python scripts/ops.py migrate
+      # seed --si: seed_data_v2.py (volumetría + escenarios STUB deterministas).
       - run: python scripts/ops.py seed --si
+      # health --espera 12: espera hasta 12 intentos a que /api/v1/health
+      # responda en los 3 nodos.
       - run: python scripts/ops.py health --espera 12
+      # unit: tests/unit (ST-11..17) contra Postgres/Redis reales del stack.
       - run: python scripts/ops.py unit
+      # integracion ofrecidas: checklist INT de la API de ofrecidas (RN-21).
       - run: python scripts/ops.py integracion ofrecidas
-      - run: pip install Pillow==11.0.0   # el smoke genera la foto de prueba
+      # Pillow: el smoke E2E sube una foto de prueba generada al vuelo.
+      - run: pip install Pillow==11.0.0
       - run: python scripts/ops.py smoke
+      # backup --solo-bd: verifica que el respaldo de Postgres funciona.
       - run: python scripts/ops.py backup --solo-bd
+      # Si algo falla, imprime las últimas 200 líneas de logs de compose
+      # para diagnosticar en el propio log del runner.
       - if: failure()
         run: python scripts/ops.py logs --tail 200

@@ -1,25 +1,58 @@
+# ============================================================================
+# docker-compose.yml — Stack completo del Sistema de Carné Universitario
+# TPI115 · Grupo 2 · Despliegue con un solo código para internet e intranet
+# (AGENTS.md: toda diferencia de entorno va en .env/overrides, nunca en código)
+#
+# Topología:
+#   Internet/VPN ──> nginx (TLS + estáticos PWA + balanceo) ──> app1/app2/app3
+#                                                              ──> redis (sesiones)
+#                                                              ──> postgres (datos)
+#
+# Dos redes docker aisladas:
+#   - frontend: solo nginx (único con puertos publicados al host)
+#   - backend:  app1/2/3 + redis + postgres (+ mock-externos si hay override)
+#
+# Levantar:   docker compose up -d --build        (desde deploy/)
+# Overrides:  -f docker-compose.dev.yml        (expone puertos a 127.0.0.1)
+#             -f docker-compose.intranet.yml  (Keycloak IdP local, perfil "idp")
+#             -f docker-compose.internet.yml   (DOMAIN público)
+#             -f docker-compose.mock.yml       (mock de APIs externas, ensayo)
+# ============================================================================
+
 services:
+  # --------------------------------------------------------------------------
+  # NGINX — único punto de entrada. Sirve el frontend compilado (PWA) y
+  # balancea /api/ entre los 3 nodos app (round-robin, sin sticky sessions:
+  # la sesión vive en Redis compartido — ver AGENTS.md).
+  # --------------------------------------------------------------------------
   nginx:
     build:
-      context: ..
+      context: ..                       # la imagen compila frontend/ desde la raíz
       dockerfile: deploy/nginx/Dockerfile
       args:
+        # Build args VITE_* horneados en el bundle del frontend en tiempo de
+        # build (el navegador no puede leer variables de entorno del servidor).
         VITE_API_BASE: /api/v1
         VITE_IDP_AUTHORIZE_URL: ${VITE_IDP_AUTHORIZE_URL:-}
         VITE_IDP_CLIENT_ID: ${VITE_IDP_CLIENT_ID:-}
         VITE_IDP_REDIRECT_URI: ${VITE_IDP_REDIRECT_URI:-}
     ports:
+      # Puertos publicados al host (vienen de deploy/.env: HTTP_PORT/HTTPS_PORT;
+      # 9443 en este equipo porque vpnserver_x64 ocupa el 443).
       - "${HTTP_PORT:-8080}:80"
       - "${HTTPS_PORT:-443}:443"
     volumes:
-      - ./certs:/etc/nginx/certs
-      # Se monta como plantilla: el entrypoint envsubst-a ${HTTPS_PORT} al
-      # generar /etc/nginx/conf.d/default.conf en cada arranque del contenedor.
+      - ./certs:/etc/nginx/certs   # server.crt/server.key (autofirmado si faltan)
+      # Se monta como PLANTILLA: el entrypoint oficial de nginx envsubst-a
+      # ${HTTPS_PORT} al generar /etc/nginx/conf.d/default.conf en cada
+      # arranque — así el redirect HTTP->HTTPS usa el puerto TLS real.
       - ./nginx/nginx.conf:/etc/nginx/templates/default.conf.template:ro
     environment:
-      DOMAIN: ${DOMAIN:-localhost}
-      HTTPS_PORT: ${HTTPS_PORT:-443}
+      DOMAIN: ${DOMAIN:-localhost}     # CN del cert autofirmado y server_name
+      HTTPS_PORT: ${HTTPS_PORT:-443}   # puerto público TLS para el redirect :80
     depends_on:
+      # No espera a "healthy" (los apps no tienen healthcheck); solo ordena
+      # el arranque para que el upstream ya resuelva los nombres app1/2/3.
       app1:
         condition: service_started
       app2:
@@ -27,31 +60,44 @@ services:
       app3:
         condition: service_started
     networks:
-      - frontend
-      - backend
+      - frontend   # necesita salir a internet y hablar con los apps
+      - backend    # upstream app_cluster:8000 vive en la red interna
     restart: unless-stopped
 
+  # --------------------------------------------------------------------------
+  # APP1 — backend FastAPI. app2/app3 son clones idénticos (YAML anchor `&app`
+  # + merge `<<:`) que solo cambian NODE_ID: es lo que permite demostrar la
+  # rotación round-robin del balanceador en la defensa.
+  # --------------------------------------------------------------------------
   app1: &app
     build:
-      context: ../backend
+      context: ../backend        # Dockerfile propio del backend (Python 3.12)
     env_file:
+      # Configuración de la app (DATABASE_URL, REDIS_URL, AUTH_*, INTEGRACION_*,
+      # aranceles...). Plantilla: env/.env.example; variantes: .env.intranet /
+      # .env.internet. OJO: es el env_file de CONTENEDORES, distinto del
+      # deploy/.env que usa compose para interpolación (ver deploy/README.md).
       - ./env/.env
     environment: &app-env
-      NODE_ID: app1
-      STUBS_MAP_PATH: /database/stubs_map.json
+      NODE_ID: app1               # identidad del nodo: sale en /api/v1/info
+      STUBS_MAP_PATH: /database/stubs_map.json   # escenarios STUB INT-01/02
     depends_on:
+      # Espera a healthy real: la app no arranca sin Redis (sesiones) ni sin
+      # Postgres (pool de conexiones). Los healthchecks están abajo.
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
     volumes:
-      # stubs_map.json lo regenera el seed; se monta para que los escenarios
-      # STUB (solvencias/multas) sean visibles sin rebuild de la imagen.
+      # stubs_map.json lo regenera el seed (database/seed/seed_data_v2.py);
+      # se monta read-only para que los escenarios STUB de solvencias/multas
+      # sean visibles sin rebuild de la imagen.
       - ../database/stubs/stubs_map.json:/database/stubs_map.json:ro
     networks:
-      - backend
+      - backend      # solo red interna: los apps NO tienen puertos publicados
     restart: unless-stopped
 
+  # app2 y app3: mismo servicio, solo cambia NODE_ID (merge del anchor).
   app2:
     <<: *app
     environment:
@@ -64,9 +110,14 @@ services:
       <<: *app-env
       NODE_ID: app3
 
+  # --------------------------------------------------------------------------
+  # REDIS — almacén central de sesiones y caché. Obligatorio por la regla
+  # "sin sticky sessions": cualquier nodo atiende cualquier request y la
+  # sesión (sesion:{sid}, revocado:{jti}) es compartida. AOF para durabilidad.
+  # --------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes   # persistencia AOF en /data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -78,11 +129,19 @@ services:
       - redis-data:/data
     restart: unless-stopped
 
+  # --------------------------------------------------------------------------
+  # POSTGRES — PostgreSQL 16 con las 11 tablas del modelo relacional
+  # (database/schema/schema_v2.sql). Sin puertos publicados en producción:
+  # solo la red interna `backend` lo alcanza (mínimo privilegio, RESTR-02).
+  # POSTGRES_USER/PASSWORD/DB llegan por env_file (env/.env).
+  # --------------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
     env_file:
       - ./env/.env
     healthcheck:
+      # pg_isready con las credenciales del propio contenedor ($$ escapa la
+      # variable para que la expanda el shell del healthcheck, no compose).
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
@@ -90,13 +149,17 @@ services:
     networks:
       - backend
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data   # datos persistentes
     restart: unless-stopped
 
+# Redes: frontend une nginx<->apps; backend une apps<->datos. Los datos NO
+# están en `frontend` para no exponerlos ni al nginx ni a internet.
 networks:
   frontend:
   backend:
 
+# Volúmenes nombrados: sobreviven a `docker compose down` (solo `down -v`
+# los borra). postgres-data = base de datos; redis-data = sesiones/AOF.
 volumes:
   postgres-data:
   redis-data:
