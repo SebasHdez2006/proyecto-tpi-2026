@@ -32,7 +32,7 @@ async function request(path, { method = 'GET', body, headers, raw } = {}) {
 }
 
 const q = (params) => {
-  const entries = Object.entries(params)
+  const entries = Object.entries(params || {})
     .map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
     .filter(([, v]) => v != null && v !== '')
   const s = new URLSearchParams(entries)

@@ -1,8 +1,18 @@
 # Procedimiento 09 — Respaldo y restauración de datos
 
 > Caso: quieres guardar el estado de la base de datos, o restaurarlo si se
-> pierde/corrompe. El sistema **no tiene backup automático** — hay que
-> hacerlo manual. Este manual cubre qué respaldar y cómo.
+> pierde/corrompe. Este manual cubre qué respaldar y cómo.
+>
+> **Camino corto (automatizado, proc. 20 §4):**
+>
+> ```sh
+> python scripts/ops.py backup              # dump + .env + secretos + certs, rota a 14
+> python scripts/ops.py restore ultimo --si # con respaldo de seguridad previo
+> ```
+>
+> También en el launcher (pestaña **Operación**) y como tarea diaria de
+> Windows (`scripts/windows/Instalar-Tareas.bat`). Lo que sigue es el
+> procedimiento manual equivalente, útil para entender o si Python no está.
 
 ## 0. Qué hay que respaldar
 
@@ -152,6 +162,7 @@ cd deploy && docker compose restart app1 app2 app3
 |---|---|
 | Antes de la defensa | Dump completo + `.env` + certs |
 | Antes de un cambio de esquema | Dump completo |
+| Diario (automático) | Tarea `TPI115-Respaldo` → `ops.py backup` (proc. 20 §6) |
 | Semanal durante desarrollo | Dump (barato, ~MBs) |
 | Después de cargar datos importantes | Dump |
 

@@ -34,6 +34,7 @@
     "encargado_test": "EN24001",
     "admin_test": "AD24001",
     "staff_test": "ENCARGADO sin expediente (titular_id NULL, CU-04/FA-2a)",
-    "estudiante_load_XX": "LOAD0001..LOAD0040 — 40 estudiantes ACTIVO sin citas previas, una cuenta por VU de PNF-01"
+    "estudiante_load_XX": "LOAD0001..LOAD0040 — 40 estudiantes ACTIVO sin citas previas, una cuenta por VU de PNF-01",
+    "oidc.*": "cuentas del IdP real (sub UUID de Keycloak): las siembra cuentas_oidc() desde OIDC_CUENTAS_JSON, sync KC_ADMIN_* o los subs por defecto del realm"
   }
 }

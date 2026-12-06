@@ -8,6 +8,22 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 
 ### Added
 
+- **Automatización operativa** (proc. 20): `scripts/ops.py` como único punto
+  de entrada (`init`, `up`, `down`, `health`, `watchdog`, `migrate`, `seed`,
+  `backup`, `restore`, `test`, `smoke`, `ui`, `readiness`, `integracion`…)
+  sobre el núcleo `scripts/opslib/`, compartido con el launcher y el CI.
+- **Launcher**: pestañas Operación e Integración, watchdog y modo
+  `--auto [--watchdog]`; `scripts/windows/Instalar-Tareas.bat` registra el
+  arranque desatendido y el respaldo diario.
+- **Respaldo con rotación** (`ops backup` / `restore`): `pg_dump -F c`
+  verificado + `.env`, secretos y certificados, con manifiesto.
+- **Integración**: readiness para `INTEGRACION_MODO=REAL` (bloquea el
+  arranque si falta configuración), verificador de conformidad de contrato
+  INT-01/02/03/05/06/07/08 con informe, y mock de los sistemas externos
+  (`deploy/docker-compose.mock.yml`) para ensayar el corte a REAL.
+- **CI** en GitHub Actions (`.github/workflows/ci.yml`).
+- **Runner local de la regresión de UI** (`tests/ui/run.mjs`, Playwright).
+
 - **Diagramas del sistema** en `docs/diagrams/`: contexto, contenedores,
   componentes, despliegue, casos de uso, secuencias, actividad/estados y
   DER — todos en Mermaid versionado.
@@ -53,6 +69,17 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
   (`diagrams/`, `adr/`, `politicas/`) y los manuales de integración.
 
 ### Fixed
+
+- `restart: unless-stopped` en nginx, postgres y redis (proc. 17 §6).
+- Seed: fallaba con `UniqueViolation` en `cuentas` cuando una cuenta del IdP
+  apuntaba a un titular que ya recibía la cuenta genérica.
+- Frontend: `api.adscripciones()` sin parámetros lanzaba `TypeError` (lista
+  de facultades vacía en Titulares); `fmtHora` dependía de la zona horaria
+  del equipo.
+- `POST /sesion` respondía 500 `ERR_BD_NO_DISPONIBLE` si el IdP no era
+  alcanzable; ahora 503 `ERR_IDENTIDAD_NO_DISPONIBLE`.
+- Pruebas desactualizadas: volumetría de `cuentas` en `tests/unit`, cierre de
+  sesión y ritmo de peticiones en el smoke, `/ui` solo-personal en las de UI.
 
 - **Revisión global de bugs** (19): emisión propaga `tipo_tramite` real a
   solvencia y al payload QR; fotos no se pueden borrar con cualquier carné

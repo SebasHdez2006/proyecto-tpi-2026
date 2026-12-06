@@ -33,7 +33,9 @@ export function fmtFechaCorta(v) {
 export function fmtHora(v) {
   if (!v) return '—'
   const s = String(v)
-  const d = new Date(`2000-01-01T${s.length === 5 ? s + ':00' : s}`)
+  // Hora de pared de El Salvador (UTC-6, sin horario de verano): se fija el
+  // desfase para que no dependa de la zona horaria del navegador.
+  const d = new Date(`2000-01-01T${s.length === 5 ? s + ':00' : s}-06:00`)
   return Number.isNaN(d.getTime()) ? s.slice(0, 5) : dfHora.format(d)
 }
 

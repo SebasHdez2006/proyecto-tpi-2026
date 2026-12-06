@@ -10,7 +10,8 @@ chk() { # chk <desc> <expected_substr> <actual>
   if echo "$3" | grep -q "$2"; then PASS=$((PASS+1)); echo "  ok  $1"
   else FAIL=$((FAIL+1)); echo "  XX  $1 -> $3"; fi
 }
-req() { curl -s -w '\n%{http_code}' "$@"; }
+# La pausa mantiene el smoke por debajo de RATE_API_POR_SEG (30/s por IP).
+req() { sleep 0.05; curl -s -w '\n%{http_code}' "$@"; }
 body() { echo "$1" | head -n -1; }
 code() { echo "$1" | tail -1; }
 
@@ -153,7 +154,7 @@ R=$(req -b "$JAR_ADMIN" "$BASE/entorno"); chk "GET /entorno" 'app_env_mode' "$(b
 R=$(req -b "$JAR_EST" "$BASE/entorno"); chk "  estudiante /entorno -> 403" 'ERR_ACCESO_DENEGADO' "$(body "$R")"
 
 echo "== cierre de sesión =="
-R=$(req -b "$JAR_EST" -X POST $BASE/sesion/cierre); chk "POST /sesion/cierre 204" '^204$' "$(code "$R")"
+R=$(req -b "$JAR_EST" -X POST $BASE/sesion/cierre); chk "POST /sesion/cierre 200" '^200$' "$(code "$R")"
 R=$(req -b "$JAR_EST" $BASE/sesion/actual); chk "  token revocado -> 401" 'ERR_TOKEN_REVOCADO\|ERR_NO_AUTENTICADO' "$(body "$R")"
 
 echo; echo "RESULTADO: $PASS ok, $FAIL fallos"

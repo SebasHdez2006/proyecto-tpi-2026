@@ -43,4 +43,12 @@ tools/
 
 # Launcher: config local del usuario y backups de .env/certs que genera
 launcher/config.json
+launcher/auto.log
 *.bak
+
+# Automatización (scripts/ops.py): estado local, respaldos (contienen secretos),
+# informes de integración y salida del runner de UI
+deploy/.ops.json
+backups/
+reportes/
+tests/ui/.salida/

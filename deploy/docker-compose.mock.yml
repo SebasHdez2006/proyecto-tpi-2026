@@ -1,0 +1,24 @@
+# Override de ENSAYO: levanta un mock de los sistemas de los demás grupos
+# (scripts/mock/externos_mock.py) en la red interna `backend`, para probar
+# INTEGRACION_MODO=REAL antes de que entreguen sus APIs.
+#
+#   python scripts/ops.py integracion ensayo      # lo levanta y corre el checklist
+#
+# No publica puertos: solo lo alcanzan app1/2/3 como http://mock-externos:8099.
+# No usar en producción.
+services:
+  mock-externos:
+    image: python:3.12-slim
+    command: ["python", "/mock/externos_mock.py"]
+    environment:
+      MOCK_TOKEN: ${MOCK_TOKEN:-mock-token}
+      STUBS_MAP_PATH: /data/stubs_map.json
+      CATALOGO_PATH: /data/catalogo_ues.json
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../scripts/mock:/mock:ro
+      - ../database/stubs/stubs_map.json:/data/stubs_map.json:ro
+      - ../docs/anexos/catalogo_ues.json:/data/catalogo_ues.json:ro
+    networks:
+      - backend
+    restart: unless-stopped

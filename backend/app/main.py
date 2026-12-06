@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from fastapi import FastAPI, Request
@@ -18,6 +19,26 @@ app = FastAPI(
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
+
+
+def integraciones_sin_configurar() -> list[str]:
+    """Variables de integración vacías con INTEGRACION_MODO=REAL: cada una es un
+    503 en su endpoint. El bloqueo previo lo hace `ops readiness`; esto solo
+    deja constancia en el log del nodo."""
+    if settings.integracion_modo.upper() != "REAL":
+        return []
+    requeridas = ("identidad_cuentas_api_url", "identidad_api_token", "catalogos_api_url",
+                  "catalogos_api_token", "colecturia_api_url", "colecturia_api_token",
+                  "biblioteca_api_url", "biblioteca_api_token")
+    return [v.upper() for v in requeridas if not getattr(settings, v)]
+
+
+@app.on_event("startup")
+async def avisar_readiness() -> None:
+    faltan = integraciones_sin_configurar()
+    if faltan:
+        logging.getLogger("uvicorn.error").warning(
+            "INTEGRACION_MODO=REAL con variables vacías (responderán 503): %s", ", ".join(faltan))
 
 app.add_middleware(
     CORSMiddleware,

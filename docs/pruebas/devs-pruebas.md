@@ -51,8 +51,9 @@ obligatorio** — un par por debajo de 4.5:1 rompe el build de calidad.
 
 ### Tests de UI E2E/axe (`tests/ui/*.func.js`)
 
-Se ejecutan con la herramienta MCP `browser_run_code_unsafe` de
-Playwright (no hay runner local — ver §4):
+Se ejecutan con el runner local `node tests/ui/run.mjs` (o
+`python scripts/ops.py ui`) y también con la herramienta MCP
+`browser_run_code_unsafe` de Playwright — ver §4:
 
 | Archivo | Qué hace |
 |---|---|
@@ -124,8 +125,21 @@ flowchart LR
 
 ## 4. Workflow de los tests de UI (importante)
 
-Los `*.func.js` NO corren con node — son funciones `(page) => {...}` que
-se pasan a Playwright vía MCP:
+Los `*.func.js` son funciones `(page) => {...}`. **Runner local** (un comando,
+el mismo que usa el CI):
+
+```sh
+cd frontend && npm ci && npx playwright install chromium   # una vez
+python scripts/ops.py ui                 # build si falta + las 4 suites
+node tests/ui/run.mjs e2e-vistas         # una sola; --headed para verla
+```
+
+Levanta `vite preview`, sirve axe-core desde `node_modules` (sin CDN), falla
+si hay errores de página o violaciones axe `critical`/`serious`, y deja el
+JSON de cada suite en `tests/ui/.salida/resumen.json`. Las capturas van a
+`tests/ui/.salida/` salvo con `--todas` (que además corre `capturas-manual`).
+
+Siguen funcionando igual vía MCP:
 
 ```
 1. cd frontend && npm run build && npm run preview   # sirve dist en :4173
@@ -145,6 +159,9 @@ se pasan a Playwright vía MCP:
   así `nav-movil.func.js` prueba móvil y luego desktop en la misma sesión.
 
 ## 5. Checklist pre-commit / pre-push
+
+Todo de una vez (proc. 20 §3): `python scripts/ops.py test` (añade `--ui`
+para la regresión de UI). El CI corre lo mismo en cada push. Por partes:
 
 ```sh
 cd frontend && npm run build        # compila limpio, JS < ~90 KB gz

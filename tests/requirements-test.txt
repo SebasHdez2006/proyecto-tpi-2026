@@ -1,0 +1,4 @@
+# Dependencias para ejecutar tests/api y tests/unit (pytest).
+#   pip install -r tests/requirements-test.txt
+-r ../backend/requirements.txt
+pytest==8.3.4

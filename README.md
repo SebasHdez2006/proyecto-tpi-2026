@@ -18,6 +18,20 @@ Redis**, **PostgreSQL centralizado** y **un solo código con dos despliegues**
 
 ## Levantar la PoC (local)
 
+Camino corto — un solo comando para todo (detalle en
+[`docs/procedimientos/20-automatizacion-operativa.md`](docs/procedimientos/20-automatizacion-operativa.md)):
+
+```sh
+python scripts/ops.py init              # crea los .env y secretos locales
+python scripts/ops.py up --build --dev  # levanta y espera a /health
+python scripts/ops.py migrate
+python scripts/ops.py seed --si         # datos de prueba
+python scripts/ops.py test              # build + vitest + contraste + pytest + smoke
+python scripts/ops.py --help            # backup, restore, health, logs, readiness, integracion…
+```
+
+Equivalente manual:
+
 ```sh
 cp deploy/env/.env.intranet deploy/env/.env    # o .env.internet
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.intranet.yml up -d --build
@@ -83,7 +97,19 @@ python launcher/app.py        # o doble clic en launcher/Arrancar-Servidor.bat
 - **Modo INTERNET**: ya preparado para el despliegue público — dominio,
   IdP campus, client OIDC y override `docker-compose.internet.yml`.
 
+- Pestañas **Operación** (estado, logs, migrar, respaldo/restauración,
+  pruebas, watchdog) e **Integración** (readiness para REAL, conformidad de
+  contrato, ensayo con mock): los mismos comandos de `scripts/ops.py`.
+- `python launcher/app.py --auto --watchdog`: arranque desatendido para el
+  Programador de tareas (`scripts/windows/Instalar-Tareas.bat`).
+
 Los campos se guardan en `launcher/config.json` (gitignored).
+
+## CI
+
+`.github/workflows/ci.yml` corre en cada push/PR: build + vitest + contraste +
+regresión UI (Playwright), `pytest tests/api`, y el stack completo en Compose
+(migraciones, seed, `pytest tests/unit`, APIs ofrecidas, smoke, backup).
 
 ## Monitor CRUD
 
