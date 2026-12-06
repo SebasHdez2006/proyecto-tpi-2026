@@ -45,7 +45,7 @@ flowchart LR
 | `${HTTPS_PORT:-443}` → real `9443` | nginx :443 | HTTPS | LAN/VPN/localhost | TLS 1.2/1.3; único acceso a la app |
 | `8081` | keycloak :8080 | HTTP | localhost/VPN | Solo perfil `idp`; admin en `/admin` |
 | `55432` | postgres :5432 | TCP | **solo dev** (`compose.dev`) | Seed y tests desde el host |
-| `56379` | redis :6379 | TCP | **solo dev** (`compose.dev`) | Ídem |
+| `57379` | redis :6379 | TCP | **solo dev** (`compose.dev`) | Ídem |
 | `8001` | app1 :8000 | HTTP | **solo dev** (`compose.dev`) | Smoke tests directos |
 | `8090` | monitor (host) | HTTP | localhost | Panel CRUD local |
 | `443`, `5555`, `992`, `1194`… | `vpnserver_x64` | VPN | host | SoftEther local del equipo |
@@ -66,7 +66,8 @@ flowchart LR
 | Postgres y Redis **no** publicados al host en despliegue | ✅ por diseño | Solo red Docker `backend`; override `dev` los expone solo en local |
 | App solo por HTTPS (`9443`) | ✅ | Redirect HTTP; TLS obligatorio |
 | `vpnserver_x64` ocupa :443 del host | ⚠️ hecho físico | nginx corre en 9443; documentado en `deploy/.env` |
-| Firewall de Windows | ⚠️ verificar | Si los clientes VPN no entran → riesgos.md §8 (regla inbound TCP 9443/8080) |
+| Firewall de Windows | ✅ endurecido | `scripts/vpn/endurecer-red.ps1` (admin): deshabilita reglas inbound de IIS/RDP/SQL Server/Hyper-V/MSMQ/SoftEther Server/CDP, detiene `simptcp` y W3SVC, y restringe Delivery Optimization a `LocalSubnet`. Postgres local (:5434), sqlservr, SMB (:139/:445) y vpnserver_x64 quedan sin regla allow → bloqueados por defecto |
+| Reglas "Docker Desktop Backend" | ⚠️ `RemoteAddress=Any` | Son reglas especiales "defer to user" que no admiten restricción; son el mecanismo que publica los puertos de la app (9443/8081/8080) — deben aceptar `10.77.0.0/16` |
 | Sin exposición a internet (INTRANET) | ✅ | Solo alcanzable dentro de la VPN del aula |
 | Modo INTERNET (futuro) | ⏳ | Requiere dominio real + cert + abrir puertos en el router del sitio — ver proc. 05 |
 
