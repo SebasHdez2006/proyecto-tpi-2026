@@ -431,11 +431,19 @@ async def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usua
     t = titular_del_actor(actor, db)
     if t.estado != "ACTIVO":
         raise_err("ERR_TITULAR_INACTIVO", "El titular está inactivo", 409)
-    # vigente = CONFIRMADA y la franja aún no pasa (AJ-17 + uq_cita_confirmada_titular)
-    vigente = (db.query(CitaFoto)
-               .join(FranjaAtencion, FranjaAtencion.id == CitaFoto.franja_id)
-               .filter(CitaFoto.titular_id == t.id, CitaFoto.estado == "CONFIRMADA",
-                       FranjaAtencion.fecha >= date.today()).first())
+    # Citas CONFIRMADA de franjas ya pasadas se cierran como NO_ASISTIO:
+    # libera el índice único uq_cita_confirmada_titular y refleja que el
+    # titular no se presentó (AJ-17: solo una CONFIRMADA bloquea).
+    stale = (db.query(CitaFoto)
+             .join(FranjaAtencion, FranjaAtencion.id == CitaFoto.franja_id)
+             .filter(CitaFoto.titular_id == t.id, CitaFoto.estado == "CONFIRMADA",
+                     FranjaAtencion.fecha < date.today()).all())
+    for c in stale:
+        c.estado = "NO_ASISTIO"
+    if stale:
+        db.flush()
+    vigente = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id,
+                                        CitaFoto.estado == "CONFIRMADA").first()
     if vigente:
         raise_err("ERR_CITA_DUPLICADA", "Ya tienes una cita vigente", 409)
     f = db.query(FranjaAtencion).filter(FranjaAtencion.id == body.franja_id).first()
