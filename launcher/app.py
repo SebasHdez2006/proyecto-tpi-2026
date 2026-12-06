@@ -70,7 +70,7 @@ CHECKS = {
     "intranet": [
         ("conectar_vpn", "Conectar VPN antes de iniciar", True),
         ("oidc_local",   "Levantar Keycloak local (OIDC)", True),
-        ("dev_ports",    "Publicar puertos dev (monitor 55432/56379)", False),
+        ("dev_ports",    "Publicar puertos dev (monitor 55432/57379)", False),
         ("auto_ip",      "Detectar IP de ipconfig automáticamente", True),
     ],
     "internet": [
@@ -284,13 +284,23 @@ def _kc_req(base, path, method="GET", token=None, data=None):
     return urllib.request.urlopen(req, data=body, timeout=15)
 
 
+def _kc_admin():
+    """Creds del admin bootstrap de Keycloak: env > deploy/.env > default.
+
+    deploy/.env es gitignored y guarda el KC_ADMIN_PASSWORD real (el compose
+    lo usa para el bootstrap; sin él Keycloak queda con admin/admin)."""
+    return (os.environ.get("KC_ADMIN_USER") or env_get(ENV_FILE, "KC_ADMIN") or "admin",
+            os.environ.get("KC_ADMIN_PASSWORD") or env_get(ENV_FILE, "KC_ADMIN_PASSWORD") or "admin")
+
+
 def kc_add_redirect_uris(kc_base, realm, client_id, uris, log):
     """Añade redirect URIs al client del realm vía Admin API (idempotente)."""
     try:
+        kc_user, kc_pass = _kc_admin()
         data = urllib.parse.urlencode({
             "client_id": "admin-cli", "grant_type": "password",
-            "username": os.environ.get("KC_ADMIN_USER", "admin"),
-            "password": os.environ.get("KC_ADMIN_PASSWORD", "admin"),
+            "username": kc_user,
+            "password": kc_pass,
         }).encode()
         req = urllib.request.Request(
             f"{kc_base}/realms/master/protocol/openid-connect/token", data=data)

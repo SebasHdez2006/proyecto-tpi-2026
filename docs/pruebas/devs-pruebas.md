@@ -8,7 +8,7 @@
 
 | Entorno | Cómo levantarlo | Para qué |
 |---|---|---|
-| **Stack dev** (recomendado) | `cd deploy && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` | Expone app1 en `:8001`, Postgres `:55432`, Redis `:56379` — todo lo que las suites necesitan |
+| **Stack dev** (recomendado) | `cd deploy && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` | Expone app1 en `:8001`, Postgres `:55432`, Redis `:57379` — todo lo que las suites necesitan |
 | **Stack normal** | `docker compose up -d --build` | Simula producción local (`:8080`/`:9443`) |
 | **BD migrada+sembrada** | `python database/seed/seed_data_v2.py` con `APP_ENTORNO=PRUEBAS` | Requisito de `tests/unit` y del smoke |
 

@@ -97,7 +97,7 @@ usuario **migrador** — nunca se expone. Guía completa:
 ```sh
 pip install -r monitor/requirements.txt
 MONITOR_DATABASE_URL=postgresql://tpi115:<clave>@localhost:55432/tpi115 \
-REDIS_URL=redis://localhost:56379/0 \
+REDIS_URL=redis://localhost:57379/0 \
 python monitor/app.py
 ```
 

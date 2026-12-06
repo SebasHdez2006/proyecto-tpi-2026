@@ -27,4 +27,12 @@ services:
       - "8081:8080"
     networks:
       - backend
+    volumes:
+      # Persiste el realm tpi115 (H2 dev-file en /opt/keycloak/data): sin
+      # volumen, cada recreate del contenedor pierde el realm y los `sub`
+      # de los usuarios OIDC cambian (rompe cuentas.sub — ver proc. 01 §4.3).
+      - keycloak-data:/opt/keycloak/data
     restart: unless-stopped
+
+volumes:
+  keycloak-data:

@@ -1,13 +1,18 @@
 # Override SOLO para desarrollo local: expone Postgres al host para poder
 # ejecutar database/seed/seed_data_v2.py y las suites tests/unit desde el host.
 # No usar en despliegue (allí la app llega por la red interna `backend`).
+#
+# Los puertos se atan a 127.0.0.1: solo el propio equipo los necesita
+# (seed, DBeaver/pgAdmin, depuración). Si se publicaran en 0.0.0.0 quedarían
+# alcanzables desde TODA la VPN 10.77.0.0/16 — la BD no es un servicio para
+# otros grupos (ellos consumen las APIs con svc_*).
 services:
   postgres:
     ports:
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
   redis:
     ports:
-      - "56379:6379"
+      - "127.0.0.1:57379:6379"
   app1:
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"

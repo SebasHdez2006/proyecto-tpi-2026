@@ -89,7 +89,7 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
 > lo que ya corre.
 >
 > Si vas a usar el **monitor** o las **pruebas unitarias desde el host**,
-> añade el override dev (publica 55432/56379):
+> añade el override dev (publica 55432/57379):
 > `-f docker-compose.dev.yml`
 
 ### Paso 3 — Verificación

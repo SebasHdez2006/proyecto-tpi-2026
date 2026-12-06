@@ -21,8 +21,33 @@ import urllib.error
 
 BASE = "http://localhost:8081"
 REALM = "tpi115"
-ADMIN_USER = os.environ.get("KC_ADMIN_USER", "admin")
-ADMIN_PASS = os.environ.get("KC_ADMIN_PASSWORD", "admin")
+
+
+def _env_file_value(key):
+    """Lee una clave de deploy/.env (gitignored) como fallback de os.environ.
+
+    deploy/.env guarda el KC_ADMIN_PASSWORD real que usa el compose para el
+    bootstrap — sin él la consola /admin queda con admin/admin."""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "..", "..", "deploy", ".env")
+    try:
+        with open(env_path, encoding="utf-8-sig") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, _, v = line.partition("=")
+                if k.strip() == key:
+                    return v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return None
+
+
+ADMIN_USER = (os.environ.get("KC_ADMIN_USER")
+              or _env_file_value("KC_ADMIN") or "admin")
+ADMIN_PASS = (os.environ.get("KC_ADMIN_PASSWORD")
+              or _env_file_value("KC_ADMIN_PASSWORD") or "admin")
 CLIENT_ID = "carne-pwa"
 CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET") or _secrets.token_urlsafe(24)
 

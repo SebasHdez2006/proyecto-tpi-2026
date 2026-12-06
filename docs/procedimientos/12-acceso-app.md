@@ -130,7 +130,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 
 Sirve para pruebas de carga (`tests/load/nodes.js` con k6) y debug —
 **no** es una vía de usuario (sin frontend, sin balanceo, HTTP plano).
-El mismo override expone Postgres en `55432` y Redis en `56379` para
+El mismo override expone Postgres en `55432` y Redis en `57379` para
 correr el seed/tests desde el host.
 
 ## 3. Desarrollo del frontend contra el deploy

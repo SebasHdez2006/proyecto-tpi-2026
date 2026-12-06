@@ -70,7 +70,7 @@ flowchart TB
   del grupo, definido en `deploy/.env`).
 - **Postgres y Redis no se publican**: solo son alcanzables desde la red
   Docker `backend`. El override `docker-compose.dev.yml` los expone
-  (`55432`, `56379`, `app1:8001`) únicamente para desarrollo local.
+  (`55432`, `57379`, `app1:8001`) únicamente para desarrollo local.
 - **Certificado**: autofirmado/mkcert en `deploy/certs/`; el real llegará
   del ecosistema del docente (procedimiento 01).
 - **Modo INTERNET** usa el mismo compose + `docker-compose.internet.yml`

@@ -30,7 +30,7 @@ Overrides:
 # Acceso local en el propio servidor (sin VPN)
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml up -d
 
-# Modo dev: expone app1 en :8001, Postgres :55432, Redis :56379 (para seed/tests)
+# Modo dev: expone app1 en :8001, Postgres :55432, Redis :57379 (para seed/tests)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 
 # IdP Keycloak local de pruebas (login OIDC real sin esperar al campus)

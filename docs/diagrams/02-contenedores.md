@@ -65,7 +65,7 @@ flowchart TB
   round-robin sin sticky sessions.
 - **Redes Docker**: `frontend` (nginx ↔ apps) y `backend` (apps ↔ datos).
   Postgres y Redis **no publican puertos** al host en despliegue; solo el
-  override `docker-compose.dev.yml` los expone (`55432`, `56379`) para seed
+  override `docker-compose.dev.yml` los expone (`55432`, `57379`) para seed
   y tests.
 - **Keycloak** solo existe con `--profile idp` (modo INTRANET). En modo
   INTERNET el IdP es el institucional del campus (pendiente del docente) o
