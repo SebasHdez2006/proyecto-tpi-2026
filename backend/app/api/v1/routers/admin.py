@@ -10,12 +10,19 @@ from app.db.session import get_db
 from app.models.domain import BitacoraAuditoria
 from app.services import externals
 
+# Router admin: solo ADMINISTRADOR (exigir_admin en cada endpoint).
 router = APIRouter(tags=["admin"])
 
 
 @router.get("/entorno")
 async def entorno(actor: Actor = Depends(exigir_admin), db: Session = Depends(get_db)):
-    """Configuración efectiva del entorno (sin secretos)."""
+    """Configuración efectiva del entorno (sin secretos).
+
+    Devuelve los parámetros no-sensibles que el admin necesita ver en la
+    pantalla Entorno (INT-15): modo internet/intranet, entorno, nodo, modo
+    de integración y límites de seguridad. NUNCA incluye tokens, secretos
+    ni URLs con credenciales (RNF-10).
+    """
     return {
         "app_env_mode": settings.app_env_mode,
         "app_entorno": settings.app_entorno,
@@ -41,6 +48,14 @@ async def bitacora(
     pagina: int = Query(1, ge=1),
     tamano: int = Query(50, ge=1, le=200),
 ):
+    """Consulta paginada y filtrable de la bitácora de auditoría (INT-17).
+
+    Filtros opcionales: ``evento`` (nombre exacto), ``entidad`` (tabla),
+    ``desde``/``hasta`` (rango de fechas UTC) y paginación ``pagina``/``tamano``.
+    Orden: más reciente primero (id desc) — el admin quiere ver lo último.
+    """
+    # Se construye la query base ordenada por id descendente (append-only:
+    # id creciente = cronológico); los filtros se añaden condicionalmente.
     q = db.query(BitacoraAuditoria).order_by(BitacoraAuditoria.id.desc())
     if evento:
         q = q.filter(BitacoraAuditoria.evento == evento)
@@ -55,6 +70,9 @@ async def bitacora(
     return {
         "total": total, "pagina": pagina, "tamano": tamano,
         "items": [{
+            # Serialización plana de la bitácora: actor puede ser cuenta,
+            # servicio o sistema — se exponen los tres ids y el frontend
+            # decide cuál mostrar según cuál no sea null.
             "id": f.id, "creado_en": f.creado_en.isoformat() if f.creado_en else None,
             "evento": f.evento, "resultado": f.resultado, "entidad": f.entidad,
             "entidad_id": f.entidad_id, "detalle": f.detalle,

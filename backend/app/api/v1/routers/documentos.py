@@ -1,4 +1,16 @@
-"""Fotos (INT-11), carnés (INT-12) y cartas de egresado (INT-13)."""
+"""Fotos (INT-11), carnés (INT-12) y cartas de egresado (INT-13).
+
+Los tres documentos del sistema comparten el mismo patrón: validación de
+reglas de negocio → llamada a sistemas externos (solvencia/multas) →
+operación transaccional en BD → bitácora → commit.
+
+- **Fotos**: subida/validación de JPG/PNG, confirmación presencial por staff
+  (RN-05), una sola foto activa por titular, borrado condicionado (RN-10).
+- **Carnés**: emisión/renovación con idempotencia (AJ-19), un solo EMITIDO
+  por titular, QR firmado HMAC (AJ-18), verificación pública.
+- **Cartas**: emisión solo a egresados solventes con CUM ≥ 7.0 (RN-18);
+  documento append-only con representación imprimible.
+"""
 import hashlib
 import io
 import secrets
@@ -20,15 +32,21 @@ from app.models.domain import (CartaEgresado, Carne, CitaFoto, DatosAcademicos,
                                Fotografia, FotografiaArchivo, Titular)
 from app.services import externals, util
 
+# Router del dominio documentos: fotos, carnés y cartas bajo /api/v1.
 router = APIRouter(tags=["documentos"])
+
+# Tope físico de la foto en bytes (FOTO_MAX_MB * 1 MiB); la validación real
+# también la hace Pillow al abrir la imagen (formato real, no extensión).
 MAX_FOTO = settings.foto_max_mb * 1024 * 1024
 
 
 def _ip(request: Request):
+    """IP del cliente para auditoría; None si no hay client (tests)."""
     return request.client.host if request.client else None
 
 
 def _foto_json(f: Fotografia) -> dict:
+    """Serializa una foto (metadatos, nunca el binario) a JSON."""
     return {"id": f.id, "titular_id": f.titular_id, "formato": f.formato,
             "tamano_bytes": f.tamano_bytes, "origen": f.origen, "estado": f.estado,
             "es_activa": f.es_activa, "cita_id": f.cita_id,
@@ -36,6 +54,8 @@ def _foto_json(f: Fotografia) -> dict:
 
 
 def _carne_json(c: Carne, db: Session) -> dict:
+    """Serializa un carné a JSON incluyendo datos del titular (nombre e
+    identificador) para que la UI no necesite una segunda consulta."""
     t = db.query(Titular).filter(Titular.id == c.titular_id).first()
     return {"id": c.id, "codigo": c.codigo, "titular_id": c.titular_id,
             "titular": t.nombre_completo if t else None, "identificador": t.identificador if t else None,
@@ -50,12 +70,22 @@ def _carne_json(c: Carne, db: Session) -> dict:
 
 async def _guardar_foto(db: Session, actor: Actor, titular_id: int, data: bytes,
                         origen: str, cita_id: int | None, request: Request) -> Fotografia:
-    """Valida formato/tamaño y persiste foto + archivo con checksum."""
+    """Valida formato/tamaño y persiste foto + archivo con checksum.
+
+    Es el punto único de entrada de imágenes (subida del usuario y toma
+    presencial del staff pasan por aquí): Pillow verifica que el contenido
+    sea realmente JPG/PNG (no solo la extensión), se calcula el SHA-256 del
+    binario y se desactivan las fotos activas previas del titular.
+    """
     try:
+        # Pillow abre y verifica la imagen de verdad: detecta formatos
+        # reales y archivos corruptos que un simple check de extensión no vería.
         img = Image.open(io.BytesIO(data))
         img.verify()
     except Exception:
         raise_err("ERR_FOTO_FORMATO_INVALIDO", "El archivo no es una imagen JPG/PNG válida", 422)
+    # img.format devuelve 'JPEG'/'PNG' mayúsculas; se normaliza al dominio
+    # de la tabla (JPG|PNG) que usa también el CHECK del DDL.
     fmt = {"JPEG": "JPG", "PNG": "PNG"}.get(getattr(img, "format", ""), None)
     if not fmt:
         raise_err("ERR_FOTO_FORMATO_INVALIDO", "Solo se aceptan JPG o PNG", 422)
@@ -63,18 +93,31 @@ async def _guardar_foto(db: Session, actor: Actor, titular_id: int, data: bytes,
         raise_err("ERR_FOTO_FORMATO_INVALIDO", f"La foto excede {settings.foto_max_mb} MB", 422)
     sha = hashlib.sha256(data).hexdigest()
     # una sola foto activa por titular (índice parcial): desactivar las demás
+    # ANTES de insertar la nueva — así nunca hay dos es_activa=True a la vez.
     db.query(Fotografia).filter(Fotografia.titular_id == titular_id,
                                 Fotografia.es_activa.is_(True)).update({"es_activa": False})
+    # La foto nace CARGADA (pendiente de confirmación presencial) y activa;
+    # estado/origen los fija el llamador según quién la subió.
     f = Fotografia(titular_id=titular_id, formato=fmt, tamano_bytes=len(data), origen=origen,
                    estado="CARGADA", es_activa=True, cita_id=cita_id, subida_por=actor.cuenta_id,
                    ip_origen=_ip(request))
     db.add(f)
+    # flush() para tener f.id antes de insertar el archivo (FK 1:1).
     db.flush()
+    # El binario va en tabla aparte (BYTEA): la metadata en fotografias es
+    # lo que consultan las listas; el contenido solo se sirve bajo demanda.
     db.add(FotografiaArchivo(fotografia_id=f.id, contenido=data, checksum_sha256=sha))
     return f
 
 
 def _titular_de(actor: Actor, db: Session, tid: int | None) -> Titular:
+    """Resuelve el titular sobre el que opera una foto.
+
+    - Staff: puede operar sobre cualquier titular (tid explícito) o, si no
+      se da, sobre el suyo propio (caso raro: staff con expediente).
+    - Usuario: siempre sobre su propio titular (RN-25); si pide otro → 403.
+    Además exige titular ACTIVO (RN-01: inactivos no reciben servicio).
+    """
     if actor.es_staff:
         t = db.query(Titular).filter(Titular.id == tid).first() if tid is not None \
             else titular_del_actor(actor, db)
@@ -92,6 +135,11 @@ def _titular_de(actor: Actor, db: Session, tid: int | None) -> Titular:
 
 @router.get("/titulares/{tid}/fotografias")
 async def listar_fotos(tid: int, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Historial de fotos de un titular (más reciente primero).
+
+    El usuario solo ve las suyas; el staff ve cualquiera. Nunca devuelve el
+    binario — para eso está /fotografias/{fid}/contenido.
+    """
     if not actor.es_staff:
         propio = titular_del_actor(actor, db)
         if propio.id != tid:
@@ -102,11 +150,18 @@ async def listar_fotos(tid: int, actor: Actor = Depends(usuario_actual), db: Ses
 
 @router.get("/fotografias/pendientes")
 async def fotos_pendientes(actor: Actor = Depends(exigir_staff), db: Session = Depends(get_db)):
-    """Cola de gestión presencial (Fig. 17): fotos CARGADA esperando confirmación."""
+    """Cola de gestión presencial (Fig. 17): fotos CARGADA esperando confirmación.
+
+    Devuelve las últimas 100 fotos pendientes con datos del titular y un flag
+    ``vinculada_a_carne`` para que el staff sepa cuáles ya no se pueden borrar
+    (porque un carné las referencia, RN-10).
+    """
     rows = (db.query(Fotografia, Titular)
             .join(Titular, Titular.id == Fotografia.titular_id)
             .filter(Fotografia.estado == "CARGADA")
             .order_by(Fotografia.id.desc()).limit(100).all())
+    # Consulta aparte de qué fotos de la página están referenciadas por algún
+    # carné (cualquier estado): es lo que bloquea el borrado físico (RN-10).
     vinculada = {r[0] for r in db.query(Carne.fotografia_id)
                  .filter(Carne.fotografia_id.in_([f.id for f, _ in rows] or [0])).all()}
     return {"items": [{"id": f.id, "titular_id": f.titular_id,
@@ -120,9 +175,18 @@ async def fotos_pendientes(actor: Actor = Depends(exigir_staff), db: Session = D
 @router.post("/titulares/{tid}/fotografias", status_code=201)
 async def subir_foto(tid: int, request: Request, file: UploadFile = File(...),
                       actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Sube una foto para un titular (CU-01, RN-05/RN-14).
+
+    El origen se deduce del rol: si la sube el staff es TOMO_PRESENCIAL
+    (ventanilla); si la sube el propio usuario es CARGA_PREVIA (desde la PWA,
+    pendiente de confirmación presencial). Si el titular tiene una cita
+    CONFIRMADA vigente, la foto queda ligada a ella (cita_id).
+    """
     t = _titular_de(actor, db, tid)
     data = await file.read()
     origen = "TOMA_PRESENCIAL" if actor.es_staff else "CARGA_PREVIA"
+    # Si hay una cita CONFIRMADA del titular, la foto se asocia a ella: es la
+    # cita que habilitó esta toma (RN-05). Solo una puede estar vigente.
     cita = db.query(CitaFoto).filter(CitaFoto.titular_id == t.id,
                                      CitaFoto.estado == "CONFIRMADA").first()
     f = await _guardar_foto(db, actor, t.id, data, origen,
@@ -136,6 +200,12 @@ async def subir_foto(tid: int, request: Request, file: UploadFile = File(...),
 
 @router.get("/fotografias/{fid}/contenido")
 async def contenido_foto(fid: int, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Sirve el binario de una foto (image/jpeg|png).
+
+    Misma regla de propiedad que el resto: usuario solo las suyas, staff
+    cualquiera. El contenido vive en fotografia_archivos (BYTEA); si falta
+    es un 503 de almacén de fotos (EF-10).
+    """
     f = db.query(Fotografia).filter(Fotografia.id == fid).first()
     if not f:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Foto no encontrada", 404)
@@ -152,17 +222,31 @@ async def contenido_foto(fid: int, actor: Actor = Depends(usuario_actual), db: S
 @router.put("/fotografias/{fid}")
 async def reemplazar_foto(fid: int, request: Request, file: UploadFile = File(...),
                           actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Reemplaza el contenido de una foto: crea una NUEVA y borra la vieja.
+
+    No se edita in-place porque la foto puede estar referenciada por un
+    carné (fotografia_id es FK): reemplazar = nuevo registro + delete del
+    anterior (que el cascade elimina también el archivo BYTEA). La foto
+    nueva hereda origen y cita_id de la anterior.
+    """
     f = db.query(Fotografia).filter(Fotografia.id == fid).first()
     if not f:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Foto no encontrada", 404)
     if f.estado == "CONFIRMADA":
+        # Una foto confirmada no se puede reemplazar: ya es la foto "oficial"
+        # que puede estar en un carné vigente — habría que emitir uno nuevo.
         raise_err("ERR_SOLICITUD_INVALIDA", "No se puede reemplazar una foto confirmada", 409)
     if not actor.es_staff and f.titular_id != titular_del_actor(actor, db).id:
         raise_err("ERR_ACCESO_DENEGADO", "Solo tus propias fotos", 403)
+    # Si la foto está referenciada por un carné (aunque esté SUSTITUIDO o
+    # ANULADO), no se puede borrar — ON DELETE RESTRICT en la FK lo impide.
     vinculado = db.query(Carne).filter(Carne.fotografia_id == f.id).first()
     if vinculado:
         raise_err("ERR_FOTO_VINCULADA", "La foto está vinculada a un carné", 409)
     data = await file.read()
+    # Se guarda como foto NUEVA (nueva fila + nuevo archivo) y luego se
+    # borra la anterior: así nunca queda un titular sin foto si la nueva
+    # falla la validación.
     nuevo = await _guardar_foto(db, actor, f.titular_id, data,
                                 f.origen, f.cita_id, request)
     db.delete(f)  # la relación cascade elimina el archivo
@@ -175,13 +259,20 @@ async def reemplazar_foto(fid: int, request: Request, file: UploadFile = File(..
 
 
 class ConfirmacionIn(BaseModel):
+    """Body de POST /fotografias/{fid}/confirmacion: exige presente=true
+    porque la confirmación es presencial (RN-05)."""
     presente: bool = False
 
 
 @router.post("/fotografias/{fid}/confirmacion")
 async def confirmar_foto(fid: int, body: ConfirmacionIn, request: Request,
                          actor: Actor = Depends(exigir_staff), db: Session = Depends(get_db)):
-    """Solo staff confirma; exige presente=true (presencial)."""
+    """Solo staff confirma; exige presente=true (presencial).
+
+    La confirmación marca la foto como oficial: estado=CONFIRMADA, queda
+    como la única es_activa del titular, registra quién/cuándo, y si nació
+    de una cita la marca ATENDIDA (el servicio se prestó).
+    """
     if not body.presente:
         raise_err("ERR_PRESENCIA_REQUERIDA", "La confirmación presencial exige presente=true", 422)
     f = db.query(Fotografia).filter(Fotografia.id == fid).first()
@@ -190,6 +281,8 @@ async def confirmar_foto(fid: int, body: ConfirmacionIn, request: Request,
     if f.estado == "CONFIRMADA":
         raise_err("ERR_SOLICITUD_INVALIDA", "La foto ya está confirmada", 409)
     # desactivar otras activas del titular
+    # La confirmada será la única activa: cualquier otra es_activa del mismo
+    # titular pasa a False (queda como historial, no se borra).
     db.query(Fotografia).filter(Fotografia.titular_id == f.titular_id,
                                 Fotografia.id != f.id, Fotografia.es_activa.is_(True)
                                 ).update({"es_activa": False})
@@ -203,6 +296,9 @@ async def confirmar_foto(fid: int, body: ConfirmacionIn, request: Request,
     # la foto queda ligada a la cita que la originó: la cita pasa a ATENDIDA
     # (AJ-17: solo CONFIRMADA cuenta como vigente para una nueva reserva).
     if f.cita_id:
+        # Si la foto vino de una toma presencial con cita, esa cita se marca
+        # ATENDIDA — el servicio se prestó. Solo si sigue CONFIRMADA (no se
+        # cancela entre la foto y la confirmación).
         cita = db.query(CitaFoto).filter(CitaFoto.id == f.cita_id,
                                        CitaFoto.estado == "CONFIRMADA").first()
         if cita:
@@ -216,6 +312,11 @@ async def confirmar_foto(fid: int, body: ConfirmacionIn, request: Request,
 @router.delete("/fotografias/{fid}", status_code=204)
 async def eliminar_foto(fid: int, request: Request, actor: Actor = Depends(usuario_actual),
                         db: Session = Depends(get_db)):
+    """Borra una foto y su archivo (RN-10: solo si ningún carné la referencia).
+
+    Devuelve 204 sin cuerpo. El cascade de la relación ORM elimina también
+    la fila de fotografia_archivos (el binario).
+    """
     f = db.query(Fotografia).filter(Fotografia.id == fid).first()
     if not f:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Foto no encontrada", 404)
@@ -236,7 +337,12 @@ async def eliminar_foto(fid: int, request: Request, actor: Actor = Depends(usuar
 # ---------- INT-12: carnés ----------
 
 def _generar_codigo(db: Session) -> str:
-    """Código ^[A-Z]{2}[0-9]{5}$ único (ck_carne_codigo)."""
+    """Código ^[A-Z]{2}[0-9]{5}$ único (ck_carne_codigo).
+
+    Genera 2 letras mayúsculas + 5 dígitos aleatorios criptográficos; si el
+    código ya existe en carnes reintenta (hasta 50 veces — con ~26²·10⁵
+    combinaciones el choque es despreciable).
+    """
     for _ in range(50):
         pref = "".join(secrets.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for _ in range(2))
         cod = f"{pref}{secrets.randbelow(100000):05d}"
@@ -246,6 +352,12 @@ def _generar_codigo(db: Session) -> str:
 
 
 class CarneIn(BaseModel):
+    """Body de POST /carnes: emisión o renovación de carné.
+
+    ``idempotency_key`` es un UUID que genera el cliente por intento de
+    emisión: si reintenta con la misma clave, recibe el carné ya creado sin
+    duplicar (AJ-19) — clave contra dobles clics y timeouts de red.
+    """
     titular_id: int
     fotografia_id: int
     tipo_tramite: str = "EMISION"
@@ -253,6 +365,12 @@ class CarneIn(BaseModel):
 
 
 def _derecho(tipo_tramite: str, tipo_titular: str) -> Decimal:
+    """Arancel del trámite según RN-06/RN-22.
+
+    EMISION → arancel_primera_emision (0.00 por defecto: el primer carné es
+    gratis). RENOVACION → 3.00 si el titular es ESTUDIANTE, 5.00 si es
+    DOCENTE/EMPLEADO. Los valores vienen de configuración, no hardcodeados.
+    """
     if tipo_tramite == "EMISION":
         return settings.arancel_primera_emision
     if tipo_titular == "ESTUDIANTE":
@@ -262,13 +380,23 @@ def _derecho(tipo_tramite: str, tipo_titular: str) -> Decimal:
 
 async def _verificar_requisitos(db: Session, t: Titular, actor: Actor,
                                 tipo_tramite: str) -> Fotografia:
-    """Solvencia Colecturía + Biblioteca + foto confirmada (RN-08, EF-10/11)."""
+    """Solvencia Colecturía + Biblioteca + foto confirmada (RN-08, EF-10/11).
+
+    Es el corazón de la emisión: antes de gastar un carné se exige que el
+    titular esté solvente en ambos sistemas externos y tenga una foto
+    CONFIRMADA activa. Devuelve la foto válida para usar en el carné.
+    """
+    # INT-01: solvencia de matrícula/mensualidades en Colecturía — si debe,
+    # no se puede emitir ni renovar carné (debe regularizar primero).
     solv = await externals.solvencia_colecturia(t.identificador, t.tipo, tipo_tramite)
     if not solv.get("solvente"):
         raise_err("ERR_INSOLVENCIA_COLECTURIA", "Deuda pendiente en Colecturía", 422)
+    # INT-02: multas de biblioteca — mismo criterio de bloqueo.
     mult = await externals.multas_biblioteca(t.identificador)
     if not mult.get("solvente"):
         raise_err("ERR_MULTAS_BIBLIOTECA", "Multas pendientes en Biblioteca", 422)
+    # La foto del carné debe ser la activa y CONFIRMADA (RN-05/RN-10): una
+    # CARGADA aún no revisada por el staff no sirve para un documento oficial.
     fid = _foto_actual_id(db, t.id)
     f = db.query(Fotografia).filter(Fotografia.id == fid).first() if fid else None
     if not f or f.estado != "CONFIRMADA" or not f.es_activa:
@@ -277,6 +405,7 @@ async def _verificar_requisitos(db: Session, t: Titular, actor: Actor,
 
 
 def _foto_actual_id(db: Session, titular_id: int) -> int | None:
+    """Id de la foto CONFIRMADA y activa del titular, o None si no tiene."""
     f = db.query(Fotografia).filter(Fotografia.titular_id == titular_id,
                                     Fotografia.es_activa.is_(True),
                                     Fotografia.estado == "CONFIRMADA").first()
@@ -286,7 +415,15 @@ def _foto_actual_id(db: Session, titular_id: int) -> int | None:
 @router.post("/carnes", status_code=201)
 async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(exigir_staff),
                        db: Session = Depends(get_db)):
-    """Emisión de carné con idempotencia (AJ-19) y un solo EMITIDO por titular."""
+    """Emisión de carné con idempotencia (AJ-19) y un solo EMITIDO por titular.
+
+    Flujo: idempotencia → validar titular/tipo_tramite → verificar requisitos
+    (solvencia + foto) → si hay EMITIDO previo y es renovación, anularlo →
+    generar código único → crear carné con QR firmado → marcar el viejo
+    SUSTITUIDO → bitácora → commit.
+    """
+    # Idempotencia primero: si el cliente reintenta con la misma key, se
+    # devuelve el carné ya emitido sin volver a validar ni duplicar (AJ-19).
     if body.idempotency_key:
         prev = db.query(Carne).filter(Carne.idempotency_key == body.idempotency_key).first()
         if prev:
@@ -298,9 +435,15 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
         raise_err("ERR_TITULAR_INACTIVO", "El titular está inactivo", 409)
     if body.tipo_tramite not in ("EMISION", "RENOVACION"):
         raise_err("ERR_SOLICITUD_INVALIDA", "tipo_tramite debe ser EMISION o RENOVACION", 400)
+    # Requisitos externos (solvencia + multas) y foto confirmada — todo en
+    # uno para que la emisión falle rápido si falta algo.
     foto = await _verificar_requisitos(db, t, actor, body.tipo_tramite)
+    # La foto_id del body debe ser LA foto activa confirmada: evita que el
+    # cliente pida emitir con una foto vieja o de otro titular.
     if foto.id != body.fotografia_id:
         raise_err("ERR_SOLICITUD_INVALIDA", "La fotografía indicada no es la activa confirmada", 400)
+    # Si ya hay un carné EMITIDO: EMISION es error (ya tiene); RENOVACION
+    # procede anulando el viejo para liberar el cupo único parcial.
     emitido = db.query(Carne).filter(Carne.titular_id == t.id, Carne.estado == "EMITIDO").first()
     if emitido:
         if body.tipo_tramite == "EMISION":
@@ -310,6 +453,8 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
         emitido.estado = "ANULADO"
         db.flush()
     codigo = _generar_codigo(db)
+    # Vigencia = hoy + carne_vigencia_dias (config, 365 por defecto); el QR
+    # se firma con los datos del carné para verificación offline (AJ-18).
     venc = date.today() + timedelta(days=settings.carne_vigencia_dias)
     qr = util.qr_payload(codigo, t.nombre_completo, t.tipo, venc)
     c = Carne(codigo=codigo, titular_id=t.id, fotografia_id=foto.id,
@@ -319,6 +464,8 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
     db.add(c)
     db.flush()
     if emitido:
+        # El carné viejo pasa a SUSTITUIDO apuntando al nuevo — trazabilidad
+        # de la renovación (ck_carne_sustitucion exige sustituido_por NOT NULL).
         emitido.estado = "SUSTITUIDO"
         emitido.sustituido_por = c.id
         db.flush()
@@ -332,6 +479,7 @@ async def emitir_carne(body: CarneIn, request: Request, actor: Actor = Depends(e
 
 @router.get("/carnes/{codigo}")
 async def ver_carne(codigo: str, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Consulta un carné por código: staff cualquiera; usuario solo el suyo."""
     c = db.query(Carne).filter(Carne.codigo == codigo).first()
     if not c:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Carné no encontrado", 404)
@@ -344,6 +492,8 @@ async def ver_carne(codigo: str, actor: Actor = Depends(usuario_actual), db: Ses
 
 @router.get("/carnes/{codigo}/imprimible")
 async def carne_imprimible(codigo: str, actor: Actor = Depends(exigir_staff), db: Session = Depends(get_db)):
+    """Datos para la vista de impresión del carné (staff): añade la URL de
+    la foto para incrustarla en el documento imprimible."""
     c = db.query(Carne).filter(Carne.codigo == codigo).first()
     if not c:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Carné no encontrado", 404)
@@ -353,11 +503,18 @@ async def carne_imprimible(codigo: str, actor: Actor = Depends(exigir_staff), db
 
 @router.get("/carnes/{codigo}/verificacion")
 async def verificar_carne(codigo: str, db: Session = Depends(get_db)):
-    """Verificación pública del QR (INT-12): validez, estado y vigencia."""
+    """Verificación pública del QR (INT-12): validez, estado y vigencia.
+
+    Es el endpoint que consulta el escáner del validador (biblioteca,
+    guardia): no pide autenticación porque el que verifica es un tercero con
+    el código físico. Devuelve si el carné está vigente HOY.
+    """
     c = db.query(Carne).filter(Carne.codigo == codigo).first()
     if not c:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Carné no encontrado", 404)
     hoy = date.today()
+    # Vigente = EMITIDO y no vencido (fecha_vencimiento >= hoy). Los estados
+    # SUSTITUIDO/ANULADO nunca son vigentes aunque la fecha sea futura.
     vigente = c.estado == "EMITIDO" and c.fecha_vencimiento is not None and c.fecha_vencimiento >= hoy
     return {"codigo": c.codigo, "estado": c.estado, "vigente": vigente,
             "fecha_emision": c.fecha_emision.date().isoformat() if c.fecha_emision else None,
@@ -367,6 +524,7 @@ async def verificar_carne(codigo: str, db: Session = Depends(get_db)):
 
 @router.get("/titulares/{tid}/carne")
 async def carne_del_titular(tid: int, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Carné EMITIDO vigente del titular (propio para usuario, cualquiera para staff)."""
     if not actor.es_staff:
         propio = titular_del_actor(actor, db)
         if propio.id != tid:
@@ -380,11 +538,17 @@ async def carne_del_titular(tid: int, actor: Actor = Depends(usuario_actual), db
 # ---------- INT-13: carta de egresado ----------
 
 class CartaIn(BaseModel):
+    """Body de POST /cartas-egresado: emisión de carta de egresado.
+
+    Misma idempotencia que el carné: ``idempotency_key`` UUID por intento
+    del cliente para reintentos seguros (AJ-19).
+    """
     titular_id: int
     idempotency_key: uuid.UUID | None = None
 
 
 def _carta_json(c: CartaEgresado) -> dict:
+    """Serializa una carta de egresado a JSON."""
     return {"id": c.id, "numero": c.numero, "titular_id": c.titular_id,
             "calidad_al_emitir": c.calidad_al_emitir, "cum_al_emitir": float(c.cum_al_emitir),
             "fecha_emision": c.fecha_emision.isoformat() if c.fecha_emision else None}
@@ -394,6 +558,7 @@ def _carta_json(c: CartaEgresado) -> dict:
 async def emitir_carta(body: CartaIn, request: Request, actor: Actor = Depends(exigir_staff),
                        db: Session = Depends(get_db)):
     """Carta de egresado: solo EGRESADO, CUM>=7.0, una vigente por titular (uq)."""
+    # Idempotencia primero (AJ-19): misma key → devuelve la carta ya emitida.
     if body.idempotency_key:
         prev = db.query(CartaEgresado).filter(CartaEgresado.idempotency_key == body.idempotency_key).first()
         if prev:
@@ -403,6 +568,9 @@ async def emitir_carta(body: CartaIn, request: Request, actor: Actor = Depends(e
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Titular no encontrado", 404)
     if t.estado != "ACTIVO":
         raise_err("ERR_TITULAR_INACTIVO", "El titular está inactivo", 409)
+    # RN-18: la carta exige datos académicos con calidad EGRESADO, carrera
+    # finalizada y CUM entre 7.0 y 10.0 — el CUM se copia al documento para
+    # que quede el valor con que se emitió aunque cambie después.
     d = db.query(DatosAcademicos).filter(DatosAcademicos.titular_id == t.id).first()
     if not d or d.calidad != "EGRESADO" or not d.carrera_finalizada:
         raise_err("ERR_REQUISITOS_CARTA_NO_CUMPLIDOS", "Solo para egresados con carrera finalizada", 422)
@@ -415,8 +583,12 @@ async def emitir_carta(body: CartaIn, request: Request, actor: Actor = Depends(e
     mult = await externals.multas_biblioteca(t.identificador)
     if not mult.get("solvente"):
         raise_err("ERR_MULTAS_BIBLIOTECA", "Multas pendientes en Biblioteca", 422)
+    # Una sola carta por titular (uq_carta_titular): las cartas son
+    # append-only y no expiran, así que "ya tiene una" es definitivo.
     if db.query(CartaEgresado).filter(CartaEgresado.titular_id == t.id).first():
         raise_err("ERR_SOLICITUD_INVALIDA", "El titular ya tiene una carta de egresado", 409)
+    # Número correlativo de la secuencia ('CE-' + 8 dígitos) — lo genera el
+    # DEFAULT de la columna en BD; aquí se asigna explícito para el retorno.
     numero = "CE-" + secrets.token_hex(4).upper()
     c = CartaEgresado(numero=numero, titular_id=t.id, calidad_al_emitir="EGRESADO",
                       cum_al_emitir=d.cum, idempotency_key=body.idempotency_key,
@@ -445,6 +617,7 @@ async def carta_del_titular(tid: int, actor: Actor = Depends(usuario_actual),
 
 @router.get("/cartas-egresado/{numero}")
 async def ver_carta(numero: str, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
+    """Consulta una carta por número: incluye nombre e identificador del titular."""
     c = db.query(CartaEgresado).filter(CartaEgresado.numero == numero).first()
     if not c:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Carta no encontrada", 404)
@@ -457,13 +630,20 @@ async def ver_carta(numero: str, actor: Actor = Depends(usuario_actual), db: Ses
 
 @router.get("/cartas-egresado/{numero}/documento")
 async def carta_documento(numero: str, actor: Actor = Depends(usuario_actual), db: Session = Depends(get_db)):
-    """Representación imprimible (HTML simple) de la carta."""
+    """Representación imprimible (HTML simple) de la carta.
+
+    Devuelve un HTML autocontenido con los datos del documento — el usuario
+    puede imprimirlo o guardarlo como PDF desde el navegador. Mismo control
+    de propiedad que el resto de endpoints de documentos.
+    """
     c = db.query(CartaEgresado).filter(CartaEgresado.numero == numero).first()
     if not c:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Carta no encontrada", 404)
     if not actor.es_staff and c.titular_id != titular_del_actor(actor, db).id:
         raise_err("ERR_ACCESO_DENEGADO", "Solo tu propia carta", 403)
     t = db.query(Titular).filter(Titular.id == c.titular_id).first()
+    # HTML mínimo con estilo serif centrado: es un documento formal, no una
+    # vista de la app — por eso no usa los estilos del frontend.
     html = f"""<!doctype html><html><head><meta charset="utf-8"><title>Carta {c.numero}</title>
 <style>body{{font-family:serif;max-width:700px;margin:2em auto}}</style></head><body>
 <h2>Universidad — Carné Institucional</h2>

@@ -13,11 +13,16 @@ Create Date: 2026-12-05
 """
 from alembic import op
 
+# Metadatos de la revisión para Alembic: id único, sin padre (es la base),
+# sin branch labels ni dependencias.
 revision = "0001_esquema_v2"
 down_revision = None
 branch_labels = None
 depends_on = None
 
+# DDL canónico embebido como string crudo (r"""): es el schema_v2.sql literal
+# — la fuente de verdad del diseño Etapa 2 §3.3 — con sus propios comentarios
+# -- que explican cada tabla, restricción e índice con su RN/RF de origen.
 SCHEMA_SQL = r"""
 -- ============================================================================
 -- schema.sql — Sistema de Emisión y Renovación de Carné Universitario
@@ -372,6 +377,8 @@ GRANT SELECT ON clientes_servicio TO app_user;
 """
 
 # Tablas/secuencias/funciones creadas por el DDL (para el downgrade).
+# El orden no importa aquí porque el DROP usa CASCADE, pero se listan de la
+# más dependiente a la menos para que la lectura refleje las FK.
 _TABLAS = [
     "bitacora_auditoria", "cartas_egresado", "carnes", "fotografia_archivos",
     "fotografias", "citas_foto", "franjas_atencion", "datos_academicos",
@@ -380,11 +387,23 @@ _TABLAS = [
 
 
 def upgrade() -> None:
+    """Aplica el esquema v2 completo: ejecuta el DDL canónico de una vez.
+
+    El script es idempotente (CREATE ... IF NOT EXISTS, triggers con
+    DROP+CREATE), así que aunque la BD ya tenga objetos parciales no falla.
+    """
     op.execute(SCHEMA_SQL)
 
 
 def downgrade() -> None:
-    # Orden inverso a las dependencias; CASCADE cubre FKs y triggers.
+    """Revierte la migración: elimina todo lo que upgrade() creó.
+
+    Orden inverso a las dependencias; CASCADE cubre FKs y triggers. Es
+    destructivo — en producción el rollback real es restaurar backup, no
+    bajar la migración.
+    """
+    # DROP TABLE ... CASCADE elimina también las FK que apuntan a cada tabla,
+    # los triggers que las referencian y los índices asociados.
     op.execute("DROP TABLE IF EXISTS " + ", ".join(_TABLAS) + " CASCADE")
     op.execute("DROP FUNCTION IF EXISTS fn_datos_academicos_solo_estudiante() CASCADE")
     op.execute("DROP SEQUENCE IF EXISTS seq_comprobante_cita CASCADE")
