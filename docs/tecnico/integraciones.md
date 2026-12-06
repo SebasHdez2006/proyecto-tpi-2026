@@ -31,9 +31,10 @@ flowchart LR
 |---|---|---|
 | Nosotros → Colecturía | INT-01 solvencia por trámite | Implementado (STUB/REAL) |
 | Nosotros → Biblioteca | INT-02 multas | Implementado (STUB/REAL) |
-| Nosotros → Catálogos | INT-07 adscripciones | Implementado (STUB) |
+| Nosotros → Identidad | INT-06 altas/bajas de cuentas | Implementado (`externals.py`, contrato supuesto hasta que los grupos 1 y 3 confirmen) |
+| Nosotros → Catálogos | INT-07 adscripciones | Implementado (STUB/REAL, validación jerárquica en REAL) |
 | Nosotros → IdP | INT-09 login OIDC | Keycloak local ✓ (perfil `idp`); campus pendiente de `client_id`/`secret` |
-| Ellos → nosotros | INT-05 cuota, INT-08 datos académicos, INT-03 vigencia | Implementado (`ofrecidas.py`) |
+| Ellos → nosotros | INT-03 cuota, INT-05 datos académicos, INT-08 vigencia | Implementado (`ofrecidas.py`) |
 
 ## 2. Modo STUB — `INTEGRACION_MODO=STUB`
 
@@ -92,7 +93,35 @@ JWT HS256 de desarrollo con `AUTH_CLIENT_SECRET` y sigue el flujo real
 | Errores | HTTP≠200 o timeout → `ERR_<SISTEMA>_NO_DISPONIBLE` (503) |
 | TLS | `verify=APP_ENTORNO==INTERNET` — en INTRANET se aceptan certs de CA interna |
 
-## 4. Credenciales de servicio (ellos → nosotros)
+## 4. Contratos consumidos del sistema de identidad y catálogos (grupos 1 y 3)
+
+Rutas y formatos **supuestos** hasta que cada grupo confirme su contrato
+(§3.4.1.4 del documento de diseño). Implementados en
+[`services/externals.py`](../../backend/app/services/externals.py):
+
+| INT | Llamada | Request → Response (supuesto) | Auth saliente |
+|---|---|---|---|
+| INT-06 alta | `POST {IDENTIDAD_CUENTAS_API_URL}/cuentas` | `{identificador, nombre, correo, rol}` → `{sub}` (o `id`) | `Bearer IDENTIDAD_API_TOKEN` |
+| INT-06 baja | `POST {IDENTIDAD_CUENTAS_API_URL}/cuentas/{sub}/inactivacion` | sin cuerpo → 2xx/204 | `Bearer IDENTIDAD_API_TOKEN` |
+| INT-07 | `GET {CATALOGOS_API_URL}/facultades` · `GET /escuelas?facultad=` · `GET /carreras?escuela=` | → `{"items":[{"codigo","nombre"}]}` | `Bearer CATALOGOS_API_TOKEN` |
+
+Reglas implementadas:
+
+- **INT-06 es idempotente por `identificador`** (clave externa): un reintento
+  tras un fallo de commit local debe devolver el `sub` ya creado, no duplicar
+  (C-06). En STUB el `sub` es determinista (`stub_<identificador>`).
+- Si el IdP no responde o rechaza el alta → `503 ERR_IDENTIDAD_NO_DISPONIBLE`
+  y **no queda titular huérfano** (rollback por no-commit, EF-05).
+- Si la baja remota falla → la inactivación local se conserva (fuente de
+  verdad) y la desincronización queda en bitácora `CUENTA_INACTIVACION_FALLIDA`
+  con `resultado=ERROR` para reconciliación.
+- **INT-07 en REAL valida la jerarquía** facultad → escuela → carrera; en STUB
+  solo exige que la facultad exista en el fixture (los códigos del seed).
+- Toda llamada saliente lleva `X-Request-Id` del request original
+  (`services/request_ctx.py`, lo fija el middleware).
+- POST nunca reintenta; GET reintenta `INTEGRACION_REINTENTOS_GET` veces.
+
+## 5. Credenciales de servicio (ellos → nosotros)
 
 Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
 `/carnes/.../vigencia`) se autentican con `Authorization: Bearer svc_...`.
@@ -118,7 +147,7 @@ Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
 - `SERVICE_API_KEY` en `.env` es un fallback de desarrollo si la tabla está
   vacía.
 
-## 5. Identidad OIDC — estado
+## 6. Identidad OIDC — estado
 
 | Pieza | Estado |
 |---|---|
@@ -131,7 +160,7 @@ Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
 | **IdP local Keycloak 26** (`perfil idp`, `http://10.77.2.100:8081`) | **Funcionando** — realm `tpi115`, cliente `carne-pwa`, usuarios `oidc.estudiante/encargado/admin` |
 | IdP institucional `idp.campus.dpdns.org:8443` realm `campus` | **Pendiente del docente** — falta `client_id`/`secret`; los cambios de código ya están hechos, solo cambia `.env` |
 
-### 5.1 IdP local (Keycloak en Docker)
+### 6.1 IdP local (Keycloak en Docker)
 
 Se levanta con el perfil `idp` del override intranet:
 
@@ -151,17 +180,18 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
   navegación top-level HTTPS→HTTP, permitida por los navegadores; no es
   mixed-content porque no es un fetch.
 
-## 6. Variables de entorno relevantes
+## 7. Variables de entorno relevantes
 
 | Variable | STUB | REAL |
 |---|---|---|
 | `INTEGRACION_MODO` | `STUB` | `REAL` |
 | `APP_ENTORNO` | `PRUEBAS`/`DESARROLLO` | `PRODUCCION` (fuerza REAL) |
 | `IDENTIDAD_API_URL` | vacío | `https://idp…/realms/campus/protocol/openid-connect` |
+| `IDENTIDAD_CUENTAS_API_URL` / `IDENTIDAD_API_TOKEN` | vacíos (sub `stub_*`) | URL + Bearer del equipo de identidad (INT-06) |
 | `AUTH_JWKS_URL` | vacío (→ HS256 dev) | `…/certs` |
 | `AUTH_ISSUER` / `AUTH_AUDIENCE` | dev | issuer del realm / aud real |
 | `AUTH_CLIENT_ID` / `AUTH_CLIENT_SECRET` | `carne-pwa`/`dev-secret` | `registro-g2` / secreto real |
 | `COLECTURIA_API_URL` / `_TOKEN` | — | URL + token del equipo |
 | `BIBLIOTECA_API_URL` / `_TOKEN` | — | URL + token del equipo |
-| `CATALOGOS_API_URL` | — | URL del catálogo oficial |
+| `CATALOGOS_API_URL` / `CATALOGOS_API_TOKEN` | — | URL + Bearer del catálogo oficial (INT-07) |
 | `STUBS_MAP_PATH` | `/database/stubs_map.json` | ignorado |

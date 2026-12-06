@@ -1,0 +1,3059 @@
+{
+  "descripcion": "Catalogo oficial UES derivado de catalogo_ues_completo.xlsx (anexo docente, extraccion 2026-11-21). Formato de referencia para INT-07.",
+  "jerarquia": "facultad -> carrera (NO existe nivel escuela en el catalogo oficial)",
+  "notas": [
+    "codigo de facultad: PROPUESTO por el equipo (el anexo solo trae el nombre); confirmar con el grupo de catalogos.",
+    "codigo de carrera = Codigo carrera del plan (p.ej. I10515); no es unico global: valido solo bajo su facultad.",
+    "una carrera puede tener varios planes (anos/modalidades); aqui se deduplican por (facultad, codigo, nombre).",
+    "grado: GRADO | POSTGRADO | GRADO_PAE | POSTGRADO_PAE. modalidad: PR | ED.",
+    "los anos de plan del anexo tienen datos sucios; se omitieron."
+  ],
+  "facultades": [
+    {
+      "codigo": "FCA",
+      "nombre": "Facultad de Ciencias Agronómicas"
+    },
+    {
+      "codigo": "FCE",
+      "nombre": "Facultad de Ciencias Económicas"
+    },
+    {
+      "codigo": "FCH",
+      "nombre": "Facultad de Ciencias y Humanidades"
+    },
+    {
+      "codigo": "FCNM",
+      "nombre": "Facultad de Ciencias Naturales y Matemática"
+    },
+    {
+      "codigo": "FIA",
+      "nombre": "Facultad de Ingeniería y Arquitectura"
+    },
+    {
+      "codigo": "FJC",
+      "nombre": "Facultad de Jurisprudencia y Ciencias Sociales"
+    },
+    {
+      "codigo": "FMO",
+      "nombre": "Facultad Multidisciplinaria Oriental"
+    },
+    {
+      "codigo": "FMOCC",
+      "nombre": "Facultad Multidisciplinaria de Occidente"
+    },
+    {
+      "codigo": "FMPC",
+      "nombre": "Facultad Multidisciplinaria Paracentral"
+    },
+    {
+      "codigo": "FOD",
+      "nombre": "Facultad de Odontología"
+    },
+    {
+      "codigo": "FQF",
+      "nombre": "Facultad de Química y Farmacia"
+    },
+    {
+      "codigo": "MED",
+      "nombre": "Facultad de Medicina"
+    }
+  ],
+  "carreras": [
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "D10301",
+      "nombre": "Doctorado en Biología Molecular",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "I00305",
+      "nombre": "Ingeniería Agroindustrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "I10304",
+      "nombre": "Ingeniería Agronómica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "I10305",
+      "nombre": "Ingeniería Agroindustrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "I10305SP",
+      "nombre": "Ingeniería Agroindustrial",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "I10307",
+      "nombre": "Ingeniería Geológica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "L10306",
+      "nombre": "Licenciatura en Medicina Veterinaria y Zootecnia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "L10306P",
+      "nombre": "Licenciatura en Medicina Veterinaria y Zootecnia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10307",
+      "nombre": "Maestría en Agricultura Sostenible",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10310",
+      "nombre": "Maestría en Evaluación de Peligrosidades Naturales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10311",
+      "nombre": "Maestría en Ciencias en Agricultura Sostenible",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10312",
+      "nombre": "Maestría en Ciencias en Gestión Integral del Agua",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10313",
+      "nombre": "Maestría en Ciencias en Manejo de Cuencas Hidrográficas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10314",
+      "nombre": "Maestría en Ciencias en Biología Molecular",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10315",
+      "nombre": "Maestría en Ciencias en Geología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCA",
+      "codigo": "M10316",
+      "nombre": "Maestría en Ciencias en Caficultura Sostenible",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "C10801",
+      "nombre": "Diplomado en Educación Superior para la Formación en eLearning",
+      "grado": "POSTGRADO_PAE",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "D10801",
+      "nombre": "Doctorado en Ciencias Económicas",
+      "grado": "POSTGRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "L00804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "L10801",
+      "nombre": "Licenciatura en Economía",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "L10802",
+      "nombre": "Licenciatura en Contaduría Pública",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "L10803",
+      "nombre": "Licenciatura en Administración de Empresas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "L10804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "L10805EL",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "M10807",
+      "nombre": "Maestría en Administración Financiera",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "M10809",
+      "nombre": "Maestría en Consultoría Empresarial",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "M10810",
+      "nombre": "Maestría en Economía para el Desarrollo",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "M10811",
+      "nombre": "Maestría en Sistemas Integrados de Gestión de Calidad",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCE",
+      "codigo": "M10812",
+      "nombre": "Maestría en Políticas Públicas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "D10401",
+      "nombre": "Doctorado en Ciencias Sociales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "D10402SP",
+      "nombre": "Doctorado en Educación con Especialidad en Investigación y Evaluación",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "D10403SP",
+      "nombre": "Doctorado en Psicología Clínico Social",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "D10404",
+      "nombre": "Doctorado en Filosofía y Pensamiento Crítico",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00406",
+      "nombre": "Licenciatura en Sociología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00409",
+      "nombre": "Licenciatura en Periodismo",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00439",
+      "nombre": "Licenciatura en Trabajo Social",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00455",
+      "nombre": "Licenciatura en Cerámica y Escultura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00456",
+      "nombre": "Licenciatura en Dibujo y Pintura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00457",
+      "nombre": "Licenciatura en Diseño Digital y Multimedia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00458",
+      "nombre": "Licenciatura en Diseño Publicitario e Ilustración",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L00459",
+      "nombre": "Licenciatura en Lenguas Modernas: Especialidad en la Enseñanza del Inglés y Francés",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10405",
+      "nombre": "Licenciatura en Filosofía",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10406",
+      "nombre": "Licenciatura en Sociología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10407P",
+      "nombre": "Licenciatura en Psicología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10408",
+      "nombre": "Licenciatura en Letras",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10409",
+      "nombre": "Licenciatura en Periodismo",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10411",
+      "nombre": "Licenciatura en Idioma Inglés: Opción Enseñanza",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10412",
+      "nombre": "Licenciatura en Lenguas Modernas: Especialidad en Francés e Inglés",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10415",
+      "nombre": "Licenciatura en Enseñanza del Inglés",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10427",
+      "nombre": "Licenciatura en Ciencias de la Educación",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10428",
+      "nombre": "Licenciatura en Ciencias de la Educación Especialidad Educación Física, Deporte y Recreación",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10433",
+      "nombre": "Licenciatura en Artes Plásticas, Opción Cerámica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10434",
+      "nombre": "Licenciatura en Artes Plásticas, Opción Diseño Gráfico",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10435",
+      "nombre": "Licenciatura en Artes Plásticas, Opción Escultura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10436",
+      "nombre": "Licenciatura en Artes Plásticas, Opción Pintura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10438",
+      "nombre": "Licenciatura en Historia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10439",
+      "nombre": "Licenciatura en Trabajo Social",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10440",
+      "nombre": "Licenciatura en Antropología Sociocultural",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10441",
+      "nombre": "Licenciatura en Biblioteconomía y Gestión de la Información",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10447",
+      "nombre": "Licenciatura en Educación, Especialidad Primero y Segundo Ciclo de Educación Básica",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10448",
+      "nombre": "Licenciatura en Educación, Especialidad Administración Escolar",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10450SP",
+      "nombre": "Licenciatura en Educación con Especialidad en Administración y Gestión Educativa",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10452SP",
+      "nombre": "Licenciatura en Educación con Especialidad en Entornos Virtuales para el Aprendizaje",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "L10454SP",
+      "nombre": "Licenciatura en Ciencias Aplicadas al Deporte, Educación Física y Recreación",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10408P",
+      "nombre": "Maestría en Psicología Clínica de la Comunidad",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10410",
+      "nombre": "Maestría en Trabajo Social Clínico",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10411",
+      "nombre": "Maestría en Artes Visuales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10438SP",
+      "nombre": "Maestría en Historia",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10439SP",
+      "nombre": "Maestría en Historia y Didáctica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10461",
+      "nombre": "Maestría en Derechos Humanos y Educación para la Paz",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10462",
+      "nombre": "Maestría en Métodos y Técnicas de Investigación Social",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10463SP",
+      "nombre": "Maestría en Psicología con Especialidad Jurídico Forense",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10465",
+      "nombre": "Maestría en Traducción Inglés Español - Español Inglés",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10468",
+      "nombre": "Maestría en Formación para la Docencia Universitaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10469",
+      "nombre": "Maestría en Didáctica del Idioma Inglés",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "M10470",
+      "nombre": "Maestría en Estudios de Cultura Centroamericana, Opción Literatura",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "P10429",
+      "nombre": "Profesorado en Lenguaje y Literatura para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCH",
+      "codigo": "T10454",
+      "nombre": "Técnico en Bibliotecología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "D10901",
+      "nombre": "Doctorado en Matemática",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "D10902",
+      "nombre": "Doctorado en Ciencias Físicas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "F10990",
+      "nombre": "Curso de Formación Pedagógica para Profesionales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00904",
+      "nombre": "Licenciatura en Enseñanza de la Matemática",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00906",
+      "nombre": "Licenciatura en Enseñanza de las Ciencias Naturales",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00940",
+      "nombre": "Licenciatura en Matemática",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00942",
+      "nombre": "Licenciatura en Ciencias Químicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00943",
+      "nombre": "Licenciatura en Física",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00944",
+      "nombre": "Licenciatura en Biología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L00945",
+      "nombre": "Licenciatura en Estadística y Ciencia de Datos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10901",
+      "nombre": "Licenciatura en Geofísica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10902",
+      "nombre": "Licenciatura en Informática Educativa",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10904AD",
+      "nombre": "Licenciatura en Enseñanza de la Matemática",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10906AD",
+      "nombre": "Licenciatura en Enseñanza de las Ciencias Naturales",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10940",
+      "nombre": "Licenciatura en Matemática",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10941",
+      "nombre": "Licenciatura en Estadística",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10942",
+      "nombre": "Licenciatura en Ciencias Químicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10943",
+      "nombre": "Licenciatura en Física",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10944",
+      "nombre": "Licenciatura en Biología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "L10945P",
+      "nombre": "Licenciatura en Biología Marina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M00952",
+      "nombre": "Maestría en Ciencias del Mar",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10909",
+      "nombre": "Maestría en Didáctica de la Matemática",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10910",
+      "nombre": "Maestria en Química Sostenible",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10915",
+      "nombre": "Maestría en Estadística",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10920",
+      "nombre": "Maestría en Química",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10924",
+      "nombre": "Maestría en Gestión Ambiental",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10928",
+      "nombre": "Maestría en Formación de Formadores de Docentes de Educación Básica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10929",
+      "nombre": "Maestría en Matemática Fundamental",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10950",
+      "nombre": "Maestría en Manejo Sustentable de los Recursos Naturales Continentales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10951",
+      "nombre": "Maestría en Manejo Sustentable de los Recursos Naturales Costero-Marinos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "M10952",
+      "nombre": "Maestría en Estadística y Ciencia de Datos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "P10913",
+      "nombre": "Profesorado en Educación Media para la Enseñanza de la Física",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "P10923",
+      "nombre": "Profesorado en Matemática para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "P10932",
+      "nombre": "Profesorado en Biología para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "P10933",
+      "nombre": "Profesorado en Física para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FCNM",
+      "codigo": "P10934",
+      "nombre": "Profesorado en Química para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "A00507",
+      "nombre": "Arquitectura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "A10507",
+      "nombre": "Arquitectura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "D10501SP",
+      "nombre": "DOCTORADO EN INGENIERÍA SÍSMICA",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "D10502",
+      "nombre": "DIPLOMADO EN GEOTERMIA PARA AMERICA LATINA",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "D10503",
+      "nombre": "DIPLOMADO EN GESTIÓN DE LA CALIDAD",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "D10504",
+      "nombre": "DIPLOMADO EN PREVENCIÓN DE RIESGOS LABORALES",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "D10505",
+      "nombre": "DIPLOMADO EN HERRAMIENTAS E-LEARNING, EDICION 2018",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00501",
+      "nombre": "Ingeniería Civil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00503",
+      "nombre": "Ingeniería Mecánica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00504",
+      "nombre": "Ingeniería Eléctrica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00506",
+      "nombre": "Ingeniería Química",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00511",
+      "nombre": "Ingeniería de Alimentos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I00516",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10501",
+      "nombre": "Ingeniería Civil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10502",
+      "nombre": "Ingeniería Industrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10502EL",
+      "nombre": "Ingeniería Industrial",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10503",
+      "nombre": "Ingeniería Mecánica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10504",
+      "nombre": "Ingeniería Eléctrica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10506",
+      "nombre": "Ingeniería Química",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10511",
+      "nombre": "Ingeniería de Alimentos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "I10515EL",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10501",
+      "nombre": "Maestría en Gestión de Recursos Hidrogeológicos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10502",
+      "nombre": "Maestría en Ingeniería Estructural",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10503",
+      "nombre": "Maestría en Energías Renovables y Medio Ambiente",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10504",
+      "nombre": "Maestría en Ingeniería Vial",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10505",
+      "nombre": "Maestría en Prevención de Riesgos Laborales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10506",
+      "nombre": "Maestría en Formulación, Evaluación y Gestión de la Implementación de Proyectos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10507",
+      "nombre": "Maestría en Ingeniería para la Industria con Especialización en Ciencias de la Computación",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FIA",
+      "codigo": "M10508",
+      "nombre": "Maestría en Ingeniería para la Industria con Especialización en Telecomunicaciones",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "D00203",
+      "nombre": "Doctorado en Ciencias Jurídicas con Especialidad en Derecho Público o en Derecho Privado",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L00201",
+      "nombre": "Licenciatura en Ciencias Jurídicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L00202",
+      "nombre": "Licenciatura en Relaciones Internacionales",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L10201",
+      "nombre": "Licenciatura en Ciencias Jurídicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L10202",
+      "nombre": "Licenciatura en Relaciones Internacionales",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L10202N",
+      "nombre": "Licenciatura en Relaciones Internacionales",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L10202R",
+      "nombre": "Licenciatura en Relaciones Internacionales",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "L10203SP",
+      "nombre": "Licenciatura en Ciencia Política",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10202",
+      "nombre": "Maestría en Relaciones Internacionales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10203",
+      "nombre": "Maestría Judicial",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10204",
+      "nombre": "Maestría en Derecho Penal Económico",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10205",
+      "nombre": "Maestría en Derecho Administrativo y Políticas Públicas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10206",
+      "nombre": "Maestría en Derecho Privado",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10207P",
+      "nombre": "Maestría en Ciencia Política y Gestión Pública",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10208P",
+      "nombre": "Maestría en Estudios de Género",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10208SP",
+      "nombre": "Maestría en Estudios de Género",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FJC",
+      "codigo": "M10209",
+      "nombre": "Maestría en Gerencia de Proyectos Sociales y Planificación para el Desarrollo",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "A00507",
+      "nombre": "Arquitectura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "A50507",
+      "nombre": "Arquitectura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "C50001",
+      "nombre": "Diplomado en Materiales y Objetos Educativos de aprendizaje Digitales",
+      "grado": "POSTGRADO_PAE",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "C50003",
+      "nombre": "Diplomado en Gestión Aduanal y Logística Internacional",
+      "grado": "POSTGRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "D00101",
+      "nombre": "Doctorado en Medicina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "D50101",
+      "nombre": "Doctorado en Medicina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "D50460",
+      "nombre": "Doctorado en Desarrollo Educativo y Praxis Didáctica",
+      "grado": "POSTGRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "E50101",
+      "nombre": "Especialidad Médica en Cirugía General",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "E50102",
+      "nombre": "Especialidad Médica en Ginecología y Obstetricia",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "E50103",
+      "nombre": "Especialidad Médica en Medicina Interna",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "E50104",
+      "nombre": "Especialidad Médica en Medicina Pediátrica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "E50113P",
+      "nombre": "Especialidad Médica en Ortopedia y Traumatología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "E50114P",
+      "nombre": "Especialidad Médica en Anatomía Patológica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I00501",
+      "nombre": "Ingeniería Civil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I00503",
+      "nombre": "Ingeniería Mecánica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I00504",
+      "nombre": "Ingeniería Eléctrica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I00515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50304",
+      "nombre": "Ingeniería Agronómica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50304P",
+      "nombre": "Ingeniería Agronómica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50501",
+      "nombre": "Ingeniería Civil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50502",
+      "nombre": "Ingeniería Industrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50503",
+      "nombre": "Ingeniería Mecánica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50504",
+      "nombre": "Ingeniería Eléctrica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "I50515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00102",
+      "nombre": "Licenciatura en Laboratorio Clínico",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00112",
+      "nombre": "Licenciatura en Fisioterapia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00114",
+      "nombre": "Licenciatura en Anestesiología y Terapia Respiratoria",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00201",
+      "nombre": "Licenciatura en Ciencias Jurídicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00406",
+      "nombre": "Licenciatura en Sociología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00416",
+      "nombre": "Licenciatura en Idiomas Francés e Inglés",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00439",
+      "nombre": "Licenciatura en Trabajo Social",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00450",
+      "nombre": "Licenciatura en Educación con Especialidad en Administración y Gestión Educativa",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00808",
+      "nombre": "Licenciatura en Logística Comercial Internacional",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00940",
+      "nombre": "Licenciatura en Matemática",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00942",
+      "nombre": "Licenciatura en Ciencias Químicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00943",
+      "nombre": "Licenciatura en Física",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L00944",
+      "nombre": "Licenciatura en Biología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50102",
+      "nombre": "Licenciatura en Laboratorio Clínico",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50103",
+      "nombre": "Licenciatura en Anestesiología e Inhaloterapia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50109",
+      "nombre": "Licenciatura en Fisioterapia y Terapia Ocupacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50201",
+      "nombre": "Licenciatura en Ciencias Jurídicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50402",
+      "nombre": "Licenciatura en Ciencias de la Educación en la Especialidad de Primero y Segundo Ciclo de Educación Básica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50406",
+      "nombre": "Licenciatura en Sociología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50407",
+      "nombre": "Licenciatura en Psicología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50407P",
+      "nombre": "Licenciatura en Psicología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50408",
+      "nombre": "Licenciatura en Letras",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50412",
+      "nombre": "Licenciatura en Lenguas Modernas: Especialidad en Francés e Inglés",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50443",
+      "nombre": "Licenciatura en Educación Inicial y Parvularia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50444C",
+      "nombre": "Licenciatura en Educación, Especialidad Lenguaje y Literatura",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50445C",
+      "nombre": "Licenciatura en Educación, Especialidad Matemática",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50447C",
+      "nombre": "Licenciatura en Educación, Especialidad Primero y Segundo Ciclo de Educación Básica",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50448C",
+      "nombre": "Licenciatura en Educación, Especialidad Administración Escolar",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50601",
+      "nombre": "Licenciatura en Química y Farmacia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50801",
+      "nombre": "Licenciatura en Economía",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50802",
+      "nombre": "Licenciatura en Contaduría Pública",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50803",
+      "nombre": "Licenciatura en Administración de Empresas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50940",
+      "nombre": "Licenciatura en Matemática",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50942",
+      "nombre": "Licenciatura en Ciencias Químicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50943",
+      "nombre": "Licenciatura en Física",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "L50944",
+      "nombre": "Licenciatura en Biología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50101",
+      "nombre": "Maestría en Salud Pública",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50102",
+      "nombre": "Maestría en Servicios Integrales de Salud Sexual y Reproductiva",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50108",
+      "nombre": "Maestría en Psicología Clínica de la Comunidad",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50110P",
+      "nombre": "Maestría en Gerontología Clínica y Social",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50204P",
+      "nombre": "Maestría en Derecho Penal Económico",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50205",
+      "nombre": "Maestría en Derecho Administrativo y Políticas Públicas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50212",
+      "nombre": "Maestría en Políticas Públicas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50462",
+      "nombre": "Maestría en Métodos y Técnicas de Investigación Social",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50463SP",
+      "nombre": "Maestría en Psicología con Especialidad Jurídico Forense",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50464",
+      "nombre": "Maestría en Profesionalización de la Docencia Superior",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50468",
+      "nombre": "Maestría en Formación para la Docencia Universitaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50470SP",
+      "nombre": "Maestría en Didáctica Diferencial de las Ciencias Naturales",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50807",
+      "nombre": "Maestría en Administracion Financiera",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "M50924",
+      "nombre": "Maestría en Gestión Ambiental",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50402",
+      "nombre": "Profesorado en Educación Básica para Primero y Segundo Ciclos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50403",
+      "nombre": "Profesorado en Educación Inicial y Parvularia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50430",
+      "nombre": "Profesorado en Idioma Inglés para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50431",
+      "nombre": "Profesorado en Ciencias Sociales para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50923",
+      "nombre": "Profesorado en Matemática para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50932",
+      "nombre": "Profesorado en Biología para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50933",
+      "nombre": "Profesorado en Física para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "P50934",
+      "nombre": "Profesorado en Química para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T00306",
+      "nombre": "Técnico en Veterinaria y Zootecnia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T00311",
+      "nombre": "Técnico en Agricultura Sostenible",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T00453",
+      "nombre": "Técnico en Gestión del Desarrollo Territorial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T00801",
+      "nombre": "Técnico en Turismo Ecológico y Cultural",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T00802",
+      "nombre": "Técnico Ejecutivo Contable",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T50306P",
+      "nombre": "Técnico en Veterinaria y Zootecnia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T50311P",
+      "nombre": "Técnico en Agricultura Sostenible",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T50313",
+      "nombre": "Técnico en Medicina Preventiva",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T50453",
+      "nombre": "Técnico en Gestión del Desarrollo Territorial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMO",
+      "codigo": "T50801",
+      "nombre": "Técnico en Turismo Ecológico y Cultural",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "A00507",
+      "nombre": "Arquitectura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "A30507",
+      "nombre": "Arquitectura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "D00101",
+      "nombre": "Doctorado en Medicina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "D30101",
+      "nombre": "Doctorado en Medicina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "D30402",
+      "nombre": "Doctorado en Educación con Especialidad en Enseñanza Básica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "D30403",
+      "nombre": "Doctorado en Educación con Especialidad en Educación Superior",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "D30403SP",
+      "nombre": "Doctorado en Educación con Especialidad en Educación Superior",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "D30404",
+      "nombre": "Doctorado en Educación con Especialidad en Atención Integral a la Primera Infancia",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "E30101",
+      "nombre": "Especialidad Médica en Cirugía General",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "E30102",
+      "nombre": "Especialidad Médica en Ginecología y Obstetricia",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "E30103",
+      "nombre": "Especialidad Médica en Medicina Interna",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "E30104",
+      "nombre": "Especialidad Médica en Medicina Pediátrica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "E30118P",
+      "nombre": "Especialidad Médica en Medicina Neonatal",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I00501",
+      "nombre": "Ingeniería Civil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I00503",
+      "nombre": "Ingeniería Mecánica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I00504",
+      "nombre": "Ingeniería Eléctrica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I00506",
+      "nombre": "Ingeniería Química",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I00515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I00518",
+      "nombre": "Ingeniería en Desarrollo de Software",
+      "grado": "GRADO",
+      "modalidad": "ED"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I30501",
+      "nombre": "Ingeniería Civil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I30502",
+      "nombre": "Ingeniería Industrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I30503",
+      "nombre": "Ingenieria Mecánica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I30504",
+      "nombre": "Ingeniería Eléctrica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I30506",
+      "nombre": "Ingenieria Química",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "I30515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00157",
+      "nombre": "Licenciatura en Enfermería",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00201",
+      "nombre": "Licenciatura en Ciencias Jurídicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00406",
+      "nombre": "Licenciatura en Sociología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00450",
+      "nombre": "Licenciatura en Educación con Especialidad en Administración y Gestión Educativa",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00942",
+      "nombre": "Licenciatura en Ciencias Químicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00944",
+      "nombre": "Licenciatura en Biología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L00945",
+      "nombre": "Licenciatura en Estadística y Ciencia de Datos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30112",
+      "nombre": "Licenciatura en Anestesiología y Medicina Perioperatoria",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30201",
+      "nombre": "Licenciatura en Ciencias Jurídicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30402",
+      "nombre": "Licenciatura en Ciencias de la Educación en la Especialidad de Primero y Segundo Ciclo de Educación Básica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30406",
+      "nombre": "Licenciatura en Sociología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30407",
+      "nombre": "Licenciatura en Psicología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30411",
+      "nombre": "Licenciatura en Idioma Inglés: Opción Enseñanza",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30414",
+      "nombre": "Licenciatura en Ciencias del Lenguaje y Literatura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30429",
+      "nombre": "Licenciatura en Ciencias de la Educacion, Especialidad en Lenguaje y Literatura",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30444",
+      "nombre": "Licenciatura en Educación, Especialidad Lenguaje y Literatura",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30445",
+      "nombre": "Licenciatura en Educación, Especialidad Matemática",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30447",
+      "nombre": "Licenciatura en Educación, Especialidad Primero y Segundo Ciclo de Educación Básica",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30448",
+      "nombre": "Licenciatura en Educación, Especialidad Administración Escolar",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30601",
+      "nombre": "Licenciatura en Química y Farmacia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30802",
+      "nombre": "Licenciatura en Contaduría Pública",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30803",
+      "nombre": "Licenciatura en Administración de Empresas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30901",
+      "nombre": "Licenciatura en Geofísica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30903",
+      "nombre": "Licenciatura en Biología",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30941",
+      "nombre": "Licenciatura en Estadística",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30942",
+      "nombre": "Licenciatura en Ciencias Químicas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "L30943",
+      "nombre": "Licenciatura en Química",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30101",
+      "nombre": "Maestría en Salud Pública",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30106",
+      "nombre": "Maestría en Gestión Hospitalaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30204",
+      "nombre": "Maestría en Derecho Penal Económico",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30301",
+      "nombre": "Maestría en Desarrollo Local Sostenible",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30461",
+      "nombre": "Maestría en Derechos Humanos y Educación para la Paz",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30462",
+      "nombre": "Maestría en Métodos y Técnicas de Investigación Social",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30463",
+      "nombre": "Maestría en Psicología con Especialidad Jurídico Forense",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30464",
+      "nombre": "Maestría en Profesionalización de la Docencia Superior",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30468",
+      "nombre": "Maestría en Formación para la Docencia Universitaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30470",
+      "nombre": "Maestría en Estudios de Cultura Centroamericana, Opción Literatura",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30807",
+      "nombre": "Maestría en Administración Financiera",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30809",
+      "nombre": "Maestría en Consultoría Empresarial",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30811",
+      "nombre": "Maestría en Sistemas Integrados de Gestión de Calidad",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "M30924",
+      "nombre": "Maestría en Gestión Ambiental",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "P30402",
+      "nombre": "Profesorado en Educación Básica para Primero y Segundo Ciclos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "P30404",
+      "nombre": "Profesorado en Educación Física y Deportes",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "P30429",
+      "nombre": "Profesorado en Lenguaje y Literatura para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "P30430",
+      "nombre": "Profesorado en Idioma Inglés para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "P30923",
+      "nombre": "Profesorado en Matemática para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "T30157SP",
+      "nombre": "Técnico en Enfermería",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMOCC",
+      "codigo": "T30306SP",
+      "nombre": "Técnico en Veterinaria y Zootecnia",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "C30001",
+      "nombre": "Cursos de Inglés",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "D70401SP",
+      "nombre": "Doctorado en Educación con Especialidad en Cultura de Paz y Derechos Humanos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "I00305",
+      "nombre": "Ingeniería Agroindustrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "I00515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "I70304",
+      "nombre": "Ingeniería Agronómica",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "I70305",
+      "nombre": "Ingeniería Agroindustrial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "I70515",
+      "nombre": "Ingeniería de Sistemas Informáticos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L00439",
+      "nombre": "Licenciatura en Trabajo Social",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L00804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70416",
+      "nombre": "Licenciatura en Enseñanza de Idiomas Extranjeros, Especialidad Inglés-Francés",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70439",
+      "nombre": "Licenciatura en Trabajo Social",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70444C",
+      "nombre": "Licenciatura en Educación, Especialidad Lenguaje y Literatura",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70445C",
+      "nombre": "Licenciatura en Educación, Especialidad Matemática",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70448C",
+      "nombre": "Licenciatura en Educación, Especialidad Administración Escolar",
+      "grado": "GRADO_PAE",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70802",
+      "nombre": "Licenciatura en Contaduría Pública",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70803",
+      "nombre": "Licenciatura en Administración de Empresas",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "L70804",
+      "nombre": "Licenciatura en Mercadeo Internacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "M70301",
+      "nombre": "Maestría en Desarrollo Local Sostenible",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "M70468",
+      "nombre": "Maestría en Formación para la Docencia Universitaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "M70803SP",
+      "nombre": "(M70803SP) Maestría en Administración de Empresas",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "M70807",
+      "nombre": "Maestría en Administración Financiera",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "P70402",
+      "nombre": "Profesorado en Educación Básica para Primero y Segundo Ciclos",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "P70403",
+      "nombre": "Profesorado en Educación Inicial y Parvularia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "P70430",
+      "nombre": "Profesorado en Idioma Inglés para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "P70923",
+      "nombre": "Profesorado en Matemática para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FMPC",
+      "codigo": "P70932",
+      "nombre": "Profesorado en Biología para Tercer Ciclo de Educación Básica y Educación Media",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FOD",
+      "codigo": "D10701",
+      "nombre": "Doctorado en Cirugía Dental",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FOD",
+      "codigo": "E10701",
+      "nombre": "Especialización en Cirugía Oral y Maxilofacial",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FOD",
+      "codigo": "E10701P",
+      "nombre": "Especialidad en Cirugía Oral y Maxilofacial",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FOD",
+      "codigo": "M10701P",
+      "nombre": "Maestría en Odontopediatría",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FQF",
+      "codigo": "L10601",
+      "nombre": "Licenciatura en Química y Farmacia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FQF",
+      "codigo": "M10601",
+      "nombre": "Maestría en Microbiología e Inocuidad de Alimentos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FQF",
+      "codigo": "M10604",
+      "nombre": "Maestría en Farmacia Clínica y Atención Farmacéutica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "FQF",
+      "codigo": "T10601",
+      "nombre": "Técnico en Farmacia Asistencial",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "D00101",
+      "nombre": "Doctorado en Medicina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "D10101",
+      "nombre": "Doctorado en Medicina",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "D10102",
+      "nombre": "Doctorado en Ciencias de la Salud",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10101",
+      "nombre": "Especialidad Médica en Cirugía General",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10101P",
+      "nombre": "Especialidad Médica en Cirugía General",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10102",
+      "nombre": "Especialidad Médica en Ginecología y Obstetricia",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10103",
+      "nombre": "Especialidad Médica en Medicina Interna",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10104",
+      "nombre": "Especialidad Médica en Medicina Pediátrica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10105",
+      "nombre": "Especialidad Médica en Psiquiatría y Salud Mental",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10106",
+      "nombre": "Especialidad Médica en Medicina Familiar",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10107",
+      "nombre": "Especialidad Médica en Medicina Legal",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10108",
+      "nombre": "Especialidad Médica en Anestesiología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10109",
+      "nombre": "Especialidad Médica en Neumología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10110",
+      "nombre": "Especialidad Médica en Cirugía Pediátrica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10110SP",
+      "nombre": "Especialidad Médica en Cirugía Pediátrica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10111",
+      "nombre": "Especialidad Médica en Medicina del Trabajo",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10112",
+      "nombre": "Especialidad Médica en Radiología e Imágenes",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10113",
+      "nombre": "Especialidad Médica en Ortopedia y Traumatología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10114",
+      "nombre": "Especialidad Médica en Cardiología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10115",
+      "nombre": "Especialidad Medica en Medicina Critica y Cuidados Intensivos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10116P",
+      "nombre": "Especialidad Médica en Coloproctología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10117P",
+      "nombre": "Especialidad Médica en Oftalmología Pediátrica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10118P",
+      "nombre": "Especialidad Médica en Medicina Neonatal",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10119P",
+      "nombre": "Especialidad Médica en Infectología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10120",
+      "nombre": "Especialidad Médica en Anatomía Patológica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10121",
+      "nombre": "Especialidad Médica en Medicina Materno Fetal",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10122",
+      "nombre": "Especialidad Médica en Cirugía Plástica, Estética y Reconstructiva",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10124",
+      "nombre": "Especialidad Médica en Endocrinología, Diabetes y Metabolismo",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10125",
+      "nombre": "Especialidad Médica en Oftalmología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10126",
+      "nombre": "Especialidad Médica en Nefrología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10127",
+      "nombre": "Especialidad Médica en Ginecología Oncológica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10128",
+      "nombre": "Especialidad Médica en Medicina Física y Rehabilitación",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10130",
+      "nombre": "Especialidad Médica en Cirugía Oncológica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10131",
+      "nombre": "Especialidad Médica en Neurología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10132",
+      "nombre": "Especialidad Médica en Radio-Oncología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "E10133",
+      "nombre": "Especialidad Médica en Oncología Clínica",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00102",
+      "nombre": "Licenciatura en Laboratorio Clínico",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00104",
+      "nombre": "Licenciatura en Radiología e Imágenes",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00105",
+      "nombre": "Licenciatura en Nutrición",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00111",
+      "nombre": "Licenciatura en Optometría",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00113",
+      "nombre": "Licenciatura en Terapia Ocupacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00114",
+      "nombre": "Licenciatura en Anestesiología y Terapia Respiratoria",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L00157",
+      "nombre": "Licenciatura en Enfermería",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10102",
+      "nombre": "Licenciatura en Laboratorio Clínico",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10103",
+      "nombre": "Licenciatura en Anestesiología e Inhaloterapia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10104",
+      "nombre": "Licenciatura en Radiología e Imágenes",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10105",
+      "nombre": "Licenciatura en Nutrición",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10106",
+      "nombre": "Licenciatura en Educación para la Salud",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10108",
+      "nombre": "Licenciatura en Salud Materno Infantil",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10109",
+      "nombre": "Licenciatura en Fisioterapia y Terapia Ocupacional",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10110",
+      "nombre": "Licenciatura en Salud Ambiental",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10111",
+      "nombre": "Licenciatura en Optometría",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10112",
+      "nombre": "Licenciatura en Fisioterapia",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "L10157",
+      "nombre": "Licenciatura en Enfermería",
+      "grado": "GRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M00101",
+      "nombre": "Maestría en Salud Pública",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M00104",
+      "nombre": "Maestría en Gestión Hospitalaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M00107",
+      "nombre": "Maestría en Epidemiología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M10103",
+      "nombre": "Maestría en Educación, en Salud Sexual y Reproductiva",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M10105",
+      "nombre": "Maestría en Salud Pública",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M10106",
+      "nombre": "Maestría en Gestión Hospitalaria",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M10107",
+      "nombre": "Maestría en Epidemiología",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M10108",
+      "nombre": "Maestría en Psicología Clínica de la Comunidad",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    },
+    {
+      "facultad_codigo": "MED",
+      "codigo": "M10157",
+      "nombre": "Maestría en Enfermería con Especialidad en Cuidados Críticos e Intensivos",
+      "grado": "POSTGRADO",
+      "modalidad": "PR"
+    }
+  ]
+}

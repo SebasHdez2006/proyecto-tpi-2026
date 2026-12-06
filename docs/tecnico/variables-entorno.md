@@ -65,8 +65,11 @@ Leído por los contenedores `app1/2/3` (vía `env_file`) y parcialmente por
 | `AUTH_REDIRECT_URI` | `""` | `redirect_uri` registrado en el IdP |
 | `AUTH_ACCESS_TTL_MIN` | `15` | TTL del access token IdP |
 | `AUTH_REFRESH_TTL_HOURS` | `8` | TTL del refresh token |
-| `IDENTIDAD_API_URL` | `""` | Base del IdP (`…/protocol/openid-connect`); vacío → login STUB |
-| `CATALOGOS_API_URL` | `""` | Endpoint del servicio de Catálogos |
+| `IDENTIDAD_API_URL` | `""` | Base OIDC del IdP (`…/protocol/openid-connect`) para el canje `code`→`token`; vacío → login STUB |
+| `IDENTIDAD_CUENTAS_API_URL` | `""` | INT-06: base REST de la API de cuentas del sistema de identidad (POST `/cuentas`, `/cuentas/{sub}/inactivacion`); vacío → sin alta/baja remota |
+| `IDENTIDAD_API_TOKEN` | `""` | **Secreto** — Bearer de servicio saliente hacia la API de cuentas (INT-06) |
+| `CATALOGOS_API_URL` | `""` | Base del servicio de Catálogos (INT-07): `/facultades`, `/escuelas?facultad=`, `/carreras?escuela=` |
+| `CATALOGOS_API_TOKEN` | `""` | **Secreto** — Bearer de servicio saliente hacia Catálogos (INT-07) |
 
 ### 1.5 Sistemas externos
 

@@ -1,0 +1,737 @@
+# Manual de integración con los sistemas de los demás grupos
+
+> Estado: **En revisión**. Explica **qué debe entregar cada grupo**, qué
+> contrato espera este sistema (Grupo 2 — carné institucional) campo por campo
+> y el procedimiento paso a paso para conectar sus sistemas reales en lugar de
+> los STUB.
+>
+> Referencias: técnica [`../tecnico/integraciones.md`](../tecnico/integraciones.md) ·
+> variables [`../tecnico/variables-entorno.md`](../tecnico/variables-entorno.md) ·
+> secretos [`../politicas/credenciales-secretos.md`](../politicas/credenciales-secretos.md).
+
+**Cómo leer este manual**
+
+- **§1** — qué tiene que entregar cada grupo (checklist de insumos).
+- **§3 y §4** — contratos campo por campo. Cada tabla indica **dónde se usa el
+  campo en el código** y **qué tocar si el grupo lo agrega, renombra o quita**.
+  Los campos están todos documentados "por si acaso": si el contrato real del
+  grupo difiere, se ajusta solo el punto indicado, nada más.
+- **§5** — paso a paso de integración (runbook por fases).
+- **§6–§8** — verificación, troubleshooting y reglas.
+
+---
+
+## 1. Qué debe entregar cada grupo
+
+### 1.1 Matriz general
+
+Este sistema consume APIs de otros grupos y a su vez expone APIs que ellos
+consumen. La correspondencia según el diseño (documento de diseño §3.4.1.4):
+
+| Grupo / sistema | Integraciones | Dirección | Estado del código |
+|---|---|---|---|
+| **1 y 3** — Identidad y Catálogos (IdP) | INT-04 login OIDC · INT-06 altas/bajas de cuentas · INT-07 catálogos | Nosotros → ellos; su `sub` identifica a las personas | Implementado (INT-06/07 con contrato supuesto) |
+| 2 (este) — Carné institucional | INT-10 a INT-17 propios | — | — |
+| **Colecturía** | INT-01 solvencia (consumida) · INT-03 cuota mensual (ofrecida) | Ambos sentidos | Implementado |
+| **Biblioteca** | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | Implementado |
+| **Proceso de grado** | INT-05 datos académicos (ofrecida) | Ellos → nosotros | Implementado |
+
+> **Regla de oro**: hay **un solo código**. Toda diferencia entre STUB y REAL,
+> intranet e internet, va en `deploy/env/.env` + overrides de compose
+> (RNF-09, ADR-0006). Nunca se edita código para cambiar de modo.
+
+### 1.2 Entregables del Grupo 1 y 3 — Identidad y Catálogos
+
+Es la integración más crítica: sin ella no hay login real (INT-04/09), no hay
+altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
+
+**A. Proveedor OIDC (INT-04 / INT-09)** — lo que deben entregarnos:
+
+- [ ] **Issuer URL** del realm/tenant OIDC (ej. `https://idp.campus…/realms/ues`).
+- [ ] **URL de claves públicas JWKS** (ej. `…/certs` o `…/jwks.json`). En docker
+      puede ser la URL **interna**; el backend la consulta directo.
+- [ ] **Audience** que deben llevar los access tokens (ej. `carne-api`).
+- [ ] **Cliente OIDC confidencial registrado para esta app**: `client_id` +
+      `client_secret`. El secreto lo generamos/registramos con ellos y viaja
+      solo en `.env`.
+- [ ] **Redirect URIs registradas** en ese cliente: la URL pública de la app
+      (`https://<dominio>/` o `https://10.77.2.100:9443/`).
+- [ ] **URL del endpoint de autorización** completa (la que el frontend abre
+      en el navegador, ej. `…/protocol/openid-connect/auth`).
+- [ ] Confirmación de que el `/token` endpoint responde al grant
+      `authorization_code` con `code_verifier` (PKCE S256) y acepta
+      `client_secret_post` (form params — es lo que enviamos).
+- [ ] **Claims del JWT**: `sub` (obligatorio, estable por persona), `jti`
+      (recomendado, para revocación), `aud`, `iss`, `exp`. `rol`/`role` es
+      **opcional**: si no lo emiten, el rol sale de nuestra tabla `cuentas`
+      (fuente de verdad local). Claim `sid` opcional.
+- [ ] Soporte de **refresh token** (el backend lo guarda en cookie `carne_rt`
+      y lo devuelve al navegador en renovaciones).
+- [ ] **Endpoint de logout** tipo RP-Initiated (`…/logout?client_id=…&
+      id_token_hint=…&post_logout_redirect_uri=…`) — si no existe, el cierre
+      de sesión local funciona igual, solo no cierra la sesión SSO del IdP.
+- [ ] Datos de prueba: al menos un usuario por rol (ESTUDIANTE/DOCENTE/
+      EMPLEADO) con su `sub` conocido.
+
+**B. API REST de cuentas (INT-06)** — contrato en §3.2:
+
+- [ ] URL base de la API de cuentas (distinta del issuer OIDC).
+- [ ] Credencial de servicio (token/API key) que **ellos nos emiten** para
+      autenticarnos ante su API.
+- [ ] Confirmación del contrato `POST /cuentas` (alta idempotente por
+      `identificador`) y `POST /cuentas/{sub}/inactivacion` (baja), o su spec
+      real si difiere — ver §3.2 para el mapa campo por campo.
+- [ ] Política de `sub`: cómo lo asignan y si es estable entre ambientes.
+
+**C. API REST de catálogos (INT-07)** — contrato en §3.3:
+
+- [ ] URL base de la API de catálogos.
+- [ ] Credencial de servicio para autenticarnos.
+- [ ] Endpoints `GET /facultades`, `GET /escuelas?facultad=`,
+      `GET /carreras?escuela=` **o** `?facultad=` con respuesta
+      `{"items": [{"codigo","nombre"}]}` — o su spec real.
+- [ ] **Los códigos oficiales de facultad** (los nombres del anexo no caben en
+      `VARCHAR(20)`; la propuesta del equipo está en
+      [`../anexos/catalogo_ues.json`](../anexos/catalogo_ues.json)).
+- [ ] Confirmar si su catálogo tiene nivel "escuela" o es el oficial UES de
+      2 niveles (facultad → carrera) — ver §3.3.1.
+
+**D. Sincronización de `sub`**: cada `cuentas.sub` local debe coincidir con el
+`sub` que emitirá su IdP. El seed prevé cargar ese mapeo con
+`OIDC_CUENTAS_JSON` (ver `database/seed/seed_data_v2.py`, función
+`cuentas_oidc`) o sincronizando contra su admin API.
+
+### 1.3 Entregables de Colecturía
+
+- [ ] **URL base** de su API (accesible desde el servidor Docker: red VPN
+      `10.77.2.x` en intranet; URL pública en internet).
+- [ ] **Credencial de servicio** (token/API key) para llamarles.
+- [ ] Confirmación del contrato `GET /solvencia` (§3.4): parámetros
+      `identificador`, `rol`, `tipo_tramite` y respuesta
+      `{solvente, rubros[]}`.
+- [ ] Los valores de `tipo_tramite` que entienden (`EMISION` / `RENOVACION` —
+      si usan otros, se mapea en `externals.solvencia_colecturia`).
+- [ ] Ejemplo de respuesta real + un identificador de prueba solvente y otro
+      con deuda.
+
+### 1.4 Entregables de Biblioteca
+
+- [ ] **URL base** + **credencial de servicio**.
+- [ ] Confirmación del contrato `GET /multas` (§3.5): parámetro `identificador`
+      y respuesta `{solvente, multas[]}`.
+- [ ] Ejemplo de respuesta real + identificador de prueba con y sin multas.
+
+### 1.5 Entregables de Proceso de grado
+
+- Solo **consume** nuestras APIs ofrecidas (INT-05). Lo que necesitan de
+  nosotros está en §1.6 — no hay contrato saliente hacia ellos.
+- Pedirles: confirmar que su sistema puede llamar `GET
+  /api/v1/estudiantes/{identificador}/datos-academicos` con `Bearer svc_...` y
+  que el formato de respuesta de §4.2 les sirve (si no, ajustar
+  `ofrecidas.datos_academicos`).
+
+### 1.6 Lo que nosotros entregamos a los demás grupos
+
+A **todos** los grupos que consumen nuestras APIs ofrecidas (Colecturía,
+Biblioteca, Proceso de grado) hay que entregarles:
+
+- [ ] **URL base** del sistema: `https://<dominio>/api/v1` (o `https://10.77.2.100:9443/api/v1` en intranet).
+- [ ] **Su credencial `svc_<nombre>_<sufijo>`** — el procedimiento completo
+      de creación/entrega/revocación está en
+      [`api-keys-servicio.md`](api-keys-servicio.md); las claves las genera el
+      seed en `database/secrets/service_credentials.local.txt` (gitignored).
+      Va en `Authorization: Bearer <svc_...>`; nunca en la URL ni en logs.
+      El seed crea `COLECTURIA_TEST`, `BIBLIOTECA_TEST` y
+      `PROCESO_GRADO_TEST` (ver `seed_data_v2.py`).
+- [ ] El contrato de respuesta de la(s) integración(es) que consumen — §4,
+      o el documento entregable [`apis-ofrecidas.md`](apis-ofrecidas.md)
+      listo para compartirles.
+- [ ] Cómo revocar: `activo=false` en `clientes_servicio` (monitor CRUD) o
+      reejecutar el seed (rota todas las claves).
+
+---
+
+## 2. El interruptor: `INTEGRACION_MODO`
+
+| Variable | Efecto |
+|---|---|
+| `INTEGRACION_MODO=STUB` + `APP_ENTORNO≠PRODUCCION` | Las llamadas externas se responden localmente (fixtures / `stubs_map.json` / JWT de desarrollo). **Nada sale del sistema.** |
+| `INTEGRACION_MODO=REAL` (obligatorio con `APP_ENTORNO=PRODUCCION`) | Llamadas HTTP reales con timeout 5 s; GET reintenta (`INTEGRACION_REINTENTOS_GET`), POST nunca. Si falta URL/token → `503 ERR_*_NO_DISPONIBLE`. |
+
+El modo es **global por sistema**, no por integración: al pasar a `REAL` hay
+que tener **todas** las URLs reales configuradas o los endpoints que las usan
+dar `503`. Mientras tanto, se puede ensayar cada integración por separado
+apuntando solo las variables del grupo ya entregado (las demás seguirán dando
+503 si se les llama, lo cual es el comportamiento correcto EF-04/05/12).
+
+Cambiar de modo = editar `deploy/env/.env` y `docker compose up -d`
+(las apps leen la config al arrancar). No hay rebuild ni cambio de código —
+**excepto** las `VITE_IDP_*` del frontend (§3.1), que son build args.
+
+---
+
+## 3. Contratos que consumimos (nosotros → ellos)
+
+Todos los campos documentados. La columna **"dónde se usa"** indica el punto
+del código que lee/escribe cada campo; la columna **"si cambia"** dice qué
+tocar. Referencias: `backend/app/services/externals.py` (`externals`),
+`backend/app/api/v1/routers/titulares.py` (`titulares`),
+`backend/app/api/v1/routers/sesion.py` (`sesion`),
+`backend/app/core/deps.py` (`deps`),
+`backend/app/core/config.py` (`config`).
+
+### 3.1 Login OIDC (INT-04 / INT-09) — implementado
+
+El flujo BFF completo ya está construido y probado contra el Keycloak local
+(perfil `idp` del compose intranet). Para conectar el IdP de los grupos 1 y 3
+solo hacen falta sus datos en `.env` — **no hay cambios de código**.
+
+**Paso A — autorización (navegador → IdP)**, en `frontend/src/views/Login.jsx`:
+
+| Campo | Valor | Origen |
+|---|---|---|
+| `response_type` | `code` | fijo en el código |
+| `client_id` | `VITE_IDP_CLIENT_ID` | `.env` (build arg) |
+| `redirect_uri` | `VITE_IDP_REDIRECT_URI` o `location.origin` | `.env` (build arg) |
+| `scope` | `openid profile` | fijo |
+| `state` | aleatorio | generado en Login.jsx (anti-CSRF) |
+| `code_challenge` / `code_challenge_method` | PKCE S256 | generado en Login.jsx |
+
+**Paso B — canje (backend → IdP)**, `sesion._canjear_en_idp` →
+`POST {IDENTIDAD_API_URL}/token` (form params):
+
+| Campo enviado | Valor | Si el grupo lo cambia |
+|---|---|---|
+| `grant_type` | `authorization_code` | Estándar OIDC; si su IdP usa otro grant, ajustar `sesion.py` |
+| `code` | el `code` del callback | Proviene del redirect del IdP |
+| `code_verifier` | el generado en Login.jsx | PKCE S256 obligatorio |
+| `client_id` | `AUTH_CLIENT_ID` | `.env` |
+| `client_secret` | `AUTH_CLIENT_SECRET` | `.env` — nunca llega al navegador |
+| `redirect_uri` | `CanjeIn.redirect_uri` o `AUTH_REDIRECT_URI` | El IdP lo valida contra sus URIs registradas |
+
+Respuesta que leemos (`sesion.crear_sesion`):
+
+| Campo respuesta | Dónde se usa | Si falta |
+|---|---|---|
+| `access_token` | Se decodifica para `sub`/`jti`; no se reenvía al front | Requerido — sin él no hay sesión |
+| `refresh_token` | Cookie `carne_rt` HttpOnly | Sin él no hay renovación (`/sesion/renovar`) |
+| `id_token` | Se guarda en Redis y se usa como `id_token_hint` en el logout | Opcional — sin él el logout no cierra SSO |
+
+**Paso C — validación del JWT en cada request**, `deps._validar_jwt` +
+`deps._claims_a_actor`:
+
+| Claim | Uso | Config que lo gobierna |
+|---|---|---|
+| `sub` | Identifica la cuenta (`cuentas.sub`) | Debe coincidir con lo que devuelve INT-06 |
+| `jti` | Revocación (`revocado:{jti}` en Redis) | Si el IdP no lo emite, se genera uno local |
+| `sid` (opcional) | Atar JWT a la sesión Redis | Si falta, se usa la cookie |
+| `rol` o `role` | Rol del actor; **si falta, se usa `cuentas.rol`** | `deps.py:77` ya acepta ambos nombres |
+| `aud` | Validado contra | `AUTH_AUDIENCE` |
+| `iss` | Validado contra | `AUTH_ISSUER` (si se configura) |
+| `exp` | Expiración | `AUTH_ACCESS_TTL_MIN` es solo la sesión local |
+
+**Paso D — logout**, `sesion.cerrar_sesion` →
+`GET {AUTH_ISSUER}/protocol/openid-connect/logout` con `client_id`,
+`id_token_hint` y `post_logout_redirect_uri` (opcionales). Si su IdP usa otra
+ruta de logout, ajustar la URL hardcodeada en `sesion.py` (~línea 169).
+
+**Variables `.env` del backend** (`deploy/env/.env`):
+
+| Variable | Qué pedir al grupo |
+|---|---|
+| `AUTH_ISSUER` | Issuer del realm OIDC |
+| `AUTH_JWKS_URL` | URL de claves públicas (`…/certs`) — puede ser la URL interna en docker |
+| `AUTH_AUDIENCE` | `aud` esperado (`carne-api`) |
+| `AUTH_CLIENT_ID` / `AUTH_CLIENT_SECRET` | Cliente confidencial registrado para esta app |
+| `AUTH_REDIRECT_URI` | Redirect registrada (vacío = el frontend envía `location.origin`) |
+| `IDENTIDAD_API_URL` | Base OIDC para el canje `code`→`token` (la ruta que contiene `/token`) |
+
+**Variables del frontend** — ojo, son **dos `.env` distintos**:
+
+- `AUTH_*`/`IDENTIDAD_*`/`CATALOGOS_*`/`*_API_*` van en `deploy/env/.env`
+  (env_file de los contenedores app; ver `env/.env.example`).
+- `VITE_IDP_*` van en **`deploy/.env`** (raíz de compose): son variables de
+  **interpolación** `${VITE_*}` de docker-compose, build args del nginx
+  (líneas 8–10 del yml; plantilla en `deploy/.env.example`). Requieren
+  `docker compose up -d --build` porque van horneadas en la imagen.
+
+| Variable | Valor |
+|---|---|
+| `VITE_IDP_AUTHORIZE_URL` | URL `/authorize` completa del IdP |
+| `VITE_IDP_CLIENT_ID` | Mismo `client_id` (es público por naturaleza) |
+| `VITE_IDP_REDIRECT_URI` | Redirect del frontend (vacío = `location.origin` dinámico) |
+
+Si el IdP de los grupos 1 y 3 no está listo, el **Keycloak local** (perfil
+`idp`) hace las veces de IdP real mientras tanto:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
+python scripts/oidc/keycloak_setup.py     # realm tpi115 + cliente carne-pwa + usuarios
+python scripts/oidc/test_oidc_e2e.py      # prueba E2E del flujo
+```
+
+### 3.2 API de cuentas (INT-06) — implementada, contrato supuesto
+
+Cuando el Encargado crea un titular (`POST /api/v1/titulares`) o lo inactiva
+(`POST /api/v1/titulares/{id}/inactivacion`), este sistema llama a la API de
+cuentas del sistema de identidad. Es lo que permite que la persona **cree su
+login** en el IdP de los grupos 1 y 3.
+
+**Llamada 1 — alta de cuenta**, `externals.crear_cuenta_identidad`,
+invocada desde `titulares.crear_titular` (~línea 102):
+
+`POST {IDENTIDAD_CUENTAS_API_URL}/cuentas`
+
+| Campo body | Valor que enviamos | Origen del dato | Si el grupo lo cambia |
+|---|---|---|---|
+| `identificador` | `titulares.identificador` | Columna del titular recién insertado | Renombrar la clave del JSON en `externals.py` (~línea 254) |
+| `nombre` | `titulares.nombre_completo` | Columna `nombre_completo` | Ídem |
+| `correo` | `titulares.correo` | Columna `correo` (puede ser `null`) | Ídem; si lo requieren obligatorio, validar en `TitularIn` |
+| `rol` | `TitularIn.tipo` | `ESTUDIANTE`/`DOCENTE`/`EMPLEADO` | Si su API usa otros valores de rol, mapear en la llamada (~línea 104 de titulares) |
+
+Respuesta que leemos (`externals.py` ~línea 258):
+
+| Campo respuesta | Uso | Si difiere |
+|---|---|---|
+| `sub` | Se guarda en `cuentas.sub`; es la llave que casa con el JWT del IdP | Aceptamos también `id` como fallback; otro nombre → ajustar el `data.get(...)` |
+| (ausente) | → `503 ERR_IDENTIDAD_NO_DISPONIBLE` | — |
+
+**Llamada 2 — baja de cuenta**, `externals.inactivar_cuenta_identidad`,
+invocada desde `titulares.inactivar_titular` (~línea 197):
+
+`POST {IDENTIDAD_CUENTAS_API_URL}/cuentas/{sub}/inactivacion` — sin cuerpo;
+`{sub}` = `cuentas.sub` del titular (URL-encoded con `quote`).
+
+| Elemento | Detalle | Si difiere |
+|---|---|---|
+| Path param `sub` | El `sub` devuelto en el alta | Si su API usa otro identificador (email, id interno), cambiar lo que se pasa en `titulares.py:197` |
+| Código HTTP | `2xx` = ok; `409` con `{"sub"}` = "ya existe" (idempotente) | Si usan otro código para "ya inactiva", ajustar `_post` en `externals.py` |
+| Body | Ninguno | Si requieren motivo/actor, agregarlo al dict de `_post` |
+
+**Transversal INT-06**: `Authorization: Bearer <IDENTIDAD_API_TOKEN>` +
+`X-Request-Id` (cabecera `_headers`, `externals.py` ~línea 56). Timeout 5 s
+(`INTEGRACION_TIMEOUT_MS`); **POST nunca reintenta**.
+
+**Semántica de fallo implementada**:
+
+- Alta remota falla → **rollback total**: no queda titular ni cuenta local
+  (EF-05) y el usuario recibe `503 ERR_IDENTIDAD_NO_DISPONIBLE`.
+- Baja remota falla → la inactivación **local se conserva** (somos la fuente
+  de verdad del expediente) y el evento `CUENTA_INACTIVACION_FALLIDA` queda
+  en `bitacora_auditoria` con `resultado=ERROR` para reconciliación manual.
+- En STUB no hay llamada remota: el `sub` es determinista
+  (`stub_<identificador>`) y la cuenta local se crea igual — el flujo completo
+  es ejercitable sin IdP.
+
+**Variables**: `IDENTIDAD_CUENTAS_API_URL` (base REST de cuentas),
+`IDENTIDAD_API_TOKEN` (credencial de servicio que **ellos nos entregan**).
+
+### 3.3 Catálogos de adscripción (INT-07) — implementada, contrato supuesto
+
+Las facultades/escuelas/carreras se **validan contra la API del grupo** en
+modo REAL (RN-24: la API guarda códigos, nunca el catálogo). Tres funciones
+en `externals.py`:
+
+- `catalogos()` (~línea 162) — proxy para la PWA: devuelve el JSON del grupo
+  tal cual (`{"items": [...]}`).
+- `_codigos_catalogo()` (~línea 188) — pide el mismo endpoint pero devuelve
+  solo el set de códigos en mayúsculas para validar.
+- `validar_adscripcion()` (~línea 215) — la lógica jerárquica que llama
+  `_validar_adscripcion` en `titulares.py` (~línea 77), usada al **crear**
+  (~línea 93) y **editar** (~línea 163) titulares.
+
+**Endpoints que llamamos** (todos `GET`, `Authorization: Bearer
+<CATALOGOS_API_TOKEN>` + `X-Request-Id`):
+
+| Llamada | Cuándo | Respuesta esperada |
+|---|---|---|
+| `GET {CATALOGOS_API_URL}/facultades` | Listar facultades / validar facultad | `{"items": [{"codigo": "FIA", "nombre": "..."}]}` |
+| `GET {CATALOGOS_API_URL}/escuelas?facultad=FIA` | Listar escuelas de una facultad / validar escuela | ídem |
+| `GET {CATALOGOS_API_URL}/carreras?escuela=ESFIA` **o** `?facultad=FIA` | Listar/validar carreras — bajo escuela en catálogo de 3 niveles, bajo facultad en el oficial UES de 2 niveles | ídem |
+
+**Campos de cada item** que leemos:
+
+| Campo item | Uso | Si difiere |
+|---|---|---|
+| `codigo` | Validación (`_codigos_catalogo` línea ~212: `it.get("codigo")`) y la PWA lo guarda en `titulares.*_codigo` | Si usan otra clave (`code`, `id`), cambiar el `it.get("codigo")` en `externals.py` |
+| `nombre` | Solo descriptivo en el listado para formularios | Si falta, la PWA muestra el código |
+| `grado`, `modalidad` | **No se leen** — disponibles en `catalogo_ues.json` por si la API los expone en el futuro | Para usarlos habría que ampliar `_items_stub`/`catalogos` y el frontend |
+
+**Endpoint propio que lo expone a la PWA**:
+`GET /api/v1/catalogos/adscripciones` (`titulares.catalogos_adscripciones`):
+
+| Query param | Devuelve | Si el catálogo es 2 niveles |
+|---|---|---|
+| (ninguno) | Facultades | Igual |
+| `?facultad=FIA` | Escuelas de FIA | Devuelve `[]` o 404 — usar `?facultad=FIA&carreras=true` para obtener las **carreras** directo |
+| `?escuela=X` | Carreras de la escuela | No aplica (no hay escuelas) |
+| `?carreras=true` (+`facultad=`) | Carreras de la facultad | **Este es el modo correcto para el catálogo oficial UES** |
+
+**Semántica de validación** (`validar_adscripcion`):
+
+- STUB: solo exige que la facultad exista en el fixture del seed (no hay
+  jerarquía real que validar).
+- REAL: facultad debe existir en `/facultades`; si hay escuela debe existir
+  en `/escuelas?facultad=`; la carrera se valida bajo la escuela si la hay,
+  o **directo bajo la facultad** si `escuela` es `null`
+  (`_codigos_catalogo("carreras", facultad=…, escuela=…)` elige
+  `?escuela=` o `?facultad=` según corresponda).
+- API no responde → `503 ERR_CATALOGOS_NO_DISPONIBLE` (EF-12).
+- Código inexistente → `422 ERR_ADSCRIPCION_INVALIDA` (RN-24).
+
+#### 3.3.1 El catálogo oficial real (anexo del docente)
+
+El docente compartió [`../anexos/catalogo_ues_completo.xlsx`](../anexos/catalogo_ues_completo.xlsx)
+(planilla con 470 planes de estudio, 17k materias y 24k requisitos, extraída
+de `academica.ues.edu.sv` el 2026-11-21). Del anexo se derivó
+[`../anexos/catalogo_ues.json`](../anexos/catalogo_ues.json): **12 facultades
+y 428 códigos de carrera** deduplicados — es el formato de referencia para
+que el grupo de catálogos construya su API.
+
+Hechos del catálogo real que **condicionan el contrato**:
+
+1. **No existe nivel "escuela"**: la jerarquía oficial es
+   *facultad → carrera/plan*. Nuestro `titulares.escuela_codigo` quedará
+   `NULL` en la práctica (sigue existiendo por compatibilidad del esquema).
+2. **Los códigos deben caber en `VARCHAR(20)`**: las columnas
+   `facultad_codigo`/`escuela_codigo`/`carrera_codigo` son `String(20)`. El
+   anexo solo trae el **nombre** de la facultad — los códigos propuestos en
+   el JSON (`FIA`, `MED`, `FMO`…) son **propuesta del equipo**; el grupo de
+   catálogos debe publicar los definitivos y, si difieren, se migran los
+   códigos en `titulares`.
+3. **El código de carrera no es único global**: `I00515`
+   (Ing. de Sistemas Informáticos) se ofrece en 4 facultades — por eso la
+   validación siempre es bajo su facultad (ya implementado).
+4. **Una carrera tiene varios planes** (años/modalidades): p.ej. Ing. de
+   Sistemas Informáticos en FIA tiene `I00515`/`I00516`/`I10515`/`I10515EL`.
+   El JSON incluye **todos** los códigos válidos; si el grupo prefiere un
+   código canónico por carrera, el endpoint puede devolver solo ese — ambas
+   opciones validan.
+5. **Los datos semilla no coinciden con el catálogo real**: los titulares
+   sembrados usan códigos ficticios (`FING`, `ISC`, `EISI`…) que **no
+   existirán** en la API real. Al pasar a REAL hay dos caminos: migrar los
+   códigos de `titulares` al catálogo oficial, o pedir al grupo que la API
+   acepte alias. Decisión pendiente — documentarla antes del corte.
+
+`materias`/`requisitos` del anexo quedan como referencia para datos
+académicos futuros (no forman parte de INT-07).
+
+### 3.4 Solvencia Colecturía (INT-01) — implementada
+
+`externals.solvencia_colecturia` (~línea 130). Llamada GET:
+
+`GET {COLECTURIA_API_URL}/solvencia?identificador=…&rol=…&tipo_tramite=…`
+
+| Campo | Valor que enviamos | Origen | Si difiere |
+|---|---|---|---|
+| `identificador` | `titulares.identificador` | Del titular evaluado | — |
+| `rol` | `titulares.tipo` | `ESTUDIANTE`/`DOCENTE`/`EMPLEADO` | Si su API usa otros valores, mapear en la llamada |
+| `tipo_tramite` | `"EMISION"` o `"RENOVACION"` | `titulares.elegibilidad` (~línea 260): `RENOVACION` si ya tiene carné EMITIDO, si no `EMISION` | Si usan otros literales (ej. `EMISION_CARNE`), cambiar las dos cadenas en `titulares.py` |
+
+Respuesta que leemos (se propaga tal cual a la PWA envuelta en
+`{"disponible": true, ...}` por `_externo`):
+
+| Campo respuesta | Uso | Si difiere |
+|---|---|---|
+| `solvente` | La PWA muestra solvencia/alertas | Renombrar en el frontend o mapear en `externals` |
+| `rubros[].concepto` | Texto del rubro adeudado | — |
+| `rubros[].monto` | Monto del rubro | — |
+
+Errores: timeout/caída/JSON inválido → `503 ERR_COLECTURIA_NO_DISPONIBLE`
+(equivalente al escenario `timeout` del stub). En la pantalla de elegibilidad
+un 503 se muestra como `disponible: false`, no tumba la vista (RN-08).
+
+### 3.5 Multas Biblioteca (INT-02) — implementada
+
+`externals.multas_biblioteca` (~línea 147). Llamada GET:
+
+`GET {BIBLIOTECA_API_URL}/multas?identificador=…`
+
+| Campo | Valor | Si difiere |
+|---|---|---|
+| `identificador` | `titulares.identificador` | — |
+
+Respuesta:
+
+| Campo respuesta | Uso | Si difiere |
+|---|---|---|
+| `solvente` | Ídem INT-01 | Ídem |
+| `multas[].concepto` | Texto de la multa | — |
+| `multas[].monto` | Monto | — |
+
+Mismo manejo de errores que INT-01 (`ERR_BIBLIOTECA_NO_DISPONIBLE`).
+
+---
+
+## 4. APIs que ofrecemos (ellos → nosotros)
+
+Estos grupos consumen **nuestras** APIs con credenciales `svc_...` (ver §1.6).
+El código está en `backend/app/api/v1/routers/ofrecidas.py`; la autenticación
+en `deps.servicio_actual` (~línea 120): `Authorization: Bearer <svc_...>` se
+verifica con Argon2id contra `clientes_servicio.credencial_hash`.
+
+### 4.1 Cuota mensual (INT-03) — Colecturía
+
+`GET /api/v1/estudiantes/{identificador}/cuota-mensual`
+
+| Elemento | Detalle | Si el consumidor lo necesita distinto |
+|---|---|---|
+| Path `{identificador}` | `titulares.identificador` | — |
+| Auth | `Bearer svc_<nombre>_<sufijo>` | Su nombre queda en bitácora (`actor.servicio_nombre`) |
+| Respuesta `identificador` | Eco del identificador | — |
+| Respuesta `cuota_mensual` | `datos_academicos.cuota_mensual` (float) | Si necesitan más campos de `datos_academicos`, agregarlos al dict de retorno (~línea 34) |
+| Respuesta `calidad` | `ESTUDIANTE`/`EGRESADO`/`GRADUADO` | — |
+| Respuesta `cum` | `datos_academicos.cum` o `null` | — |
+| Errores | `404` sin titular · `422 ERR_DATOS_ACADEMICOS_INCOMPLETOS` sin datos · `401/403` sin credencial válida | — |
+
+### 4.2 Datos académicos (INT-05) — Proceso de grado
+
+`GET /api/v1/estudiantes/{identificador}/datos-academicos`
+
+| Campo respuesta | Origen | Si difiere |
+|---|---|---|
+| `identificador` | Eco | — |
+| `calidad` | `datos_academicos.calidad` | — |
+| `cum` | `datos_academicos.cum` o `null` | — |
+| `carrera_finalizada` | `datos_academicos.carrera_finalizada` (bool) | Si necesitan más campos (promedio por periodo, materias, etc.), ampliar `DatosAcademicos` en el modelo + este retorno |
+
+Mismos errores que INT-03.
+
+### 4.3 Vigencia de carné (INT-08) — Biblioteca
+
+`GET /api/v1/carnes/{codigo}/vigencia`
+
+| Campo | Origen | Si difiere |
+|---|---|---|
+| Path `{codigo}` | `carnes.codigo` (el código impreso/QR del carné) | — |
+| `codigo` | Eco | — |
+| `estado` | `EMITIDO`/`ANULADO`/etc. | Si su lógica de "vigente" difiere, revisar `vigente` |
+| `fecha_emision` | `carnes.fecha_emision` (date) | — |
+| `fecha_vencimiento` | `carnes.fecha_vencimiento` (date) | — |
+| `vigente` | `estado == "EMITIDO" && fecha_vencimiento >= hoy` (misma regla que `/verificacion` público, RN-16) | Si su lógica de "vigente" difiere (ej. solo EMITIDO), cambiar la expresión (~línea 68) |
+
+### 4.4 Credenciales de servicio (`svc_*`)
+
+| Aspecto | Detalle | Dónde tocar si cambia |
+|---|---|---|
+| Formato | `svc_<nombre>_<sufijo_aleatorio>` | `seed_data_v2.py` (SERVICIOS + `CLAVE_SERVICIO`) |
+| Almacenamiento | Solo hash Argon2id en `clientes_servicio.credencial_hash`; el claro solo en `database/secrets/service_credentials.local.txt` | Nunca en código ni docs |
+| Validación | `deps.servicio_actual` itera clientes activos y verifica con `PasswordHasher.verify` | Agregar un nuevo servicio = fila en `clientes_servicio` + entregar su `svc_` |
+| Revocación | `activo=false` en `clientes_servicio` | Monitor CRUD / proc. 16 |
+| Nombres seed | `COLECTURIA_TEST`, `BIBLIOTECA_TEST`, `PROCESO_GRADO_TEST` (+ `servicio_revocado_test` inactivo, para pruebas) | Renombrar en `SERVICIOS` del seed si se quiere otro nombre |
+
+---
+
+## 5. Paso a paso de integración (runbook)
+
+Repetir **por cada sistema externo**. Las fases 1–4 son independientes: se
+puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
+
+### Fase 0 — Preparación
+
+1. Verificar que el stack STUB funciona: `bash tests/e2e/smoke_e2e.sh` en verde.
+2. Tener a mano `secrets/credenciales.md` (gitignored) para anotar cada
+   entrega: URL, token, fecha, contacto.
+3. Tener este manual abierto en §3/§4 — es la lista de lo que hay que pedir.
+
+### Fase 1 — Identidad OIDC (Grupo 1 y 3)
+
+1. **Pedir al grupo** la lista A de §1.2: issuer, JWKS, audience, cliente
+   confidencial (o que lo registren), redirect URIs, URL de autorización,
+   confirmación de claims y logout.
+2. **Anotar en `secrets/credenciales.md`**: issuer, JWKS, client_id (el secret
+   también, marcado como secreto).
+3. **Llenar `deploy/env/.env`** (backend):
+   ```
+   AUTH_ISSUER=https://idp.campus…/realms/ues
+   AUTH_JWKS_URL=https://idp.campus…/protocol/openid-connect/certs
+   AUTH_AUDIENCE=carne-api
+   AUTH_CLIENT_ID=carne-pwa
+   AUTH_CLIENT_SECRET=<secreto que nos dieron>
+   AUTH_REDIRECT_URI=            # vacío = location.origin
+   IDENTIDAD_API_URL=https://idp.campus…/realms/ues/protocol/openid-connect
+   ```
+   > `IDENTIDAD_API_URL` es la **base que contiene `/token`**: el backend hace
+   > `POST {IDENTIDAD_API_URL}/token`. Para Keycloak es
+   > `…/protocol/openid-connect`; para otro IdP, la ruta equivalente.
+4. **Llenar las `VITE_IDP_*`** en **`deploy/.env`** (el de interpolación de
+   compose, NO `env/.env` — ese es el env_file de los contenedores):
+   ```
+   VITE_IDP_AUTHORIZE_URL=https://idp.campus…/protocol/openid-connect/auth
+   VITE_IDP_CLIENT_ID=carne-pwa
+   VITE_IDP_REDIRECT_URI=        # vacío = location.origin
+   ```
+5. **Levantar con rebuild del frontend** (los `VITE_*` van horneados):
+   ```bash
+   cd deploy && docker compose up -d --build
+   ```
+6. **Verificar**: login real desde la PWA → `GET /api/v1/sesion/actual` debe
+   responder con el `sub` del IdP; logout debe devolver `idp_logout_url`.
+7. **Sincronizar `sub`s**: si sus `sub` no coinciden con `cuentas.sub`
+   sembrados, cargar el mapeo con `OIDC_CUENTAS_JSON` al re-sembrar, o crear
+   las cuentas por el flujo INT-06 (que ya las registra con el `sub` real).
+
+### Fase 2 — Cuentas en el IdP (INT-06, Grupo 1 y 3)
+
+1. **Pedir** lista B de §1.2: URL base de la API de cuentas + token de
+   servicio + confirmación del contrato §3.2.
+2. **Anotar** en `secrets/credenciales.md`.
+3. **Llenar `.env`**:
+   ```
+   IDENTIDAD_CUENTAS_API_URL=https://idp.campus…/api/cuentas   # base que contiene /cuentas
+   IDENTIDAD_API_TOKEN=<token que nos dieron>
+   ```
+   > `IDENTIDAD_CUENTAS_API_URL` es la base que contiene `/cuentas`: el código
+   > hace `POST {base}/cuentas` y `POST {base}/cuentas/{sub}/inactivacion`.
+4. **Reiniciar**: `docker compose up -d` (sin rebuild).
+5. **Verificar**: crear un titular de prueba como Encargado (§6) → la cuenta
+   debe aparecer en su sistema de identidad con el `sub` devuelto; luego
+   inactivarlo → la cuenta debe quedar inactiva allá también.
+6. **Si su contrato difiere**: ajustar `externals.crear_cuenta_identidad` /
+   `inactivar_cuenta_identidad` según la tabla "si difiere" de §3.2 y
+   actualizar este manual.
+
+### Fase 3 — Catálogos (INT-07, Grupo 1 y 3)
+
+1. **Pedir** lista C de §1.2: URL base + token + endpoints §3.3 + códigos
+   oficiales de facultad.
+2. **Anotar** en `secrets/credenciales.md`.
+3. **Decidir el nivel**: ¿su catálogo tiene escuelas o es el oficial UES de
+   2 niveles? Si es 2 niveles, la PWA usará
+   `GET /api/v1/catalogos/adscripciones?facultad=X&carreras=true`.
+4. **Llenar `.env`**:
+   ```
+   CATALOGOS_API_URL=https://catalogos.campus…/api    # base que contiene /facultades
+   CATALOGOS_API_TOKEN=<token que nos dieron>
+   ```
+5. **Reiniciar**: `docker compose up -d`.
+6. **Verificar**: `GET /api/v1/catalogos/adscripciones` debe devolver las
+   facultades reales; crear un titular con una facultad/carrera reales debe
+   pasar la validación (422 solo si el código no existe).
+7. **Migrar códigos semilla** (pendiente, §3.3.1 punto 5): decidir entre
+   migrar `titulares.*_codigo` al catálogo oficial o pedir alias — **antes**
+   de dar de alta titulares reales en REAL.
+8. **Si su contrato difiere**: ajustar `catalogos()`/`_codigos_catalogo()`/
+   `validar_adscripcion()` según §3.3 y actualizar este manual.
+
+### Fase 4 — Colecturía y Biblioteca (INT-01/02)
+
+1. **Pedir** listas de §1.3 y §1.4: URLs + tokens + confirmación de contratos
+   §3.4/§3.5 + identificadores de prueba.
+2. **Anotar** en `secrets/credenciales.md`.
+3. **Llenar `.env`**:
+   ```
+   COLECTURIA_API_URL=https://colecturia.campus…/api
+   COLECTURIA_API_TOKEN=<token>
+   BIBLIOTECA_API_URL=https://biblioteca.campus…/api
+   BIBLIOTECA_API_TOKEN=<token>
+   ```
+   > Las URLs son la base que contiene `/solvencia` y `/multas`
+   > respectivamente.
+4. **Reiniciar**: `docker compose up -d`.
+5. **Verificar**: `GET /api/v1/titulares/{id}/elegibilidad` (como Encargado)
+   y `GET /api/v1/mi-solvencia` (como titular) deben mostrar solvencia y
+   multas reales; `disponible: false` indica que el sistema no respondió.
+6. **Si su contrato difiere**: ajustar `solvencia_colecturia()` /
+   `multas_biblioteca()` según §3.4/§3.5.
+
+### Fase 5 — Entregar nuestras APIs a los grupos (INT-03/05/08)
+
+1. **Generar/verificar credenciales**: las 3 estándar las crea el seed
+   (`svc_<nombre>_<sufijo>` en `database/secrets/service_credentials.local.txt`).
+   Para credenciales extra o de producción seguir
+   [`api-keys-servicio.md`](api-keys-servicio.md) (vías monitor/SQL).
+2. **Entregar a cada grupo**: URL base (§1.6), su `svc_...`, el documento
+   [`apis-ofrecidas.md`](apis-ofrecidas.md) (contrato listo para compartir) y
+   un identificador/código de prueba.
+3. **Verificar desde su lado**: ellos llaman con `Bearer svc_...`; nosotros
+   registramos cada consulta en `bitacora_auditoria`
+   (`CUOTA_CONSULTADA`, `DATOS_ACADEMICOS_CONSULTADOS`, `VIGENCIA_CONSULTADA`)
+   con `servicio_nombre`.
+4. **Probar revocación**: `activo=false` en `clientes_servicio` → su token
+   debe empezar a dar `401 ERR_CREDENCIAL_SERVICIO_INVALIDA`.
+
+### Fase 6 — Paso a producción
+
+1. `INTEGRACION_MODO=REAL` en `deploy/env/.env` (obligatorio con
+   `APP_ENTORNO=PRODUCCION`).
+2. `docker compose up -d` (+ `--build` si cambiaron `VITE_*`).
+3. Correr §6 completo + el caso negativo de §5.7 de cada sistema.
+4. Documentar en `docs/procedimientos/` la decisión de migración de códigos
+   semilla (si aplica, §3.3.1 punto 5).
+
+---
+
+## 6. Verificación
+
+Con el stack arriba (`https://localhost:9443` o `https://10.77.2.100:9443`):
+
+```bash
+# --- INT-07 catálogos (proxy a la API del grupo) ---
+curl -k -b cookies.txt "https://localhost:9443/api/v1/catalogos/adscripciones"
+curl -k -b cookies.txt "https://localhost:9443/api/v1/catalogos/adscripciones?facultad=FIA"
+curl -k -b cookies.txt "https://localhost:9443/api/v1/catalogos/adscripciones?facultad=FIA&carreras=true"
+
+# --- INT-06 alta/baja: crear un titular de prueba como Encargado ---
+curl -k -b cookies_admin.txt -X POST "https://localhost:9443/api/v1/titulares" \
+  -H 'Content-Type: application/json' \
+  -d '{"identificador":"PRUEBA01","tipo":"ESTUDIANTE","nombre_completo":"Prueba Integración",
+       "facultad_codigo":"FIA","carrera_codigo":"I00515","tipo_carta":"NUEVO_INGRESO",
+       "carta_referencia":"TEST"}'
+# → 201 y en la BD: titulares + datos_academicos + cuentas (sub devuelto por el IdP)
+
+# --- INT-01/02 solvencia y multas (vista del titular) ---
+curl -k -b cookies.txt "https://localhost:9443/api/v1/mi-solvencia"
+curl -k -b cookies_admin.txt "https://localhost:9443/api/v1/titulares/1/elegibilidad"
+
+# --- INT-03/05/08 ofrecidas (Bearer svc_...) ---
+SVC=$(grep '^colecturia_test=' database/secrets/service_credentials.local.txt | cut -d= -f2)
+curl -k -H "Authorization: Bearer $SVC" \
+  "https://localhost:9443/api/v1/estudiantes/ST24001/cuota-mensual"
+SVC2=$(grep '^proceso_grado_test=' database/secrets/service_credentials.local.txt | cut -d= -f2)
+curl -k -H "Authorization: Bearer $SVC2" \
+  "https://localhost:9443/api/v1/estudiantes/ST24001/datos-academicos"
+SVC3=$(grep '^biblioteca_test=' database/secrets/service_credentials.local.txt | cut -d= -f2)
+curl -k -H "Authorization: Bearer $SVC3" \
+  "https://localhost:9443/api/v1/carnes/<CODIGO_CARNE>/vigencia"
+
+# --- Caso negativo: API caída o token malo → 503/401 esperado ---
+
+# --- Regresión completa en STUB ---
+bash tests/e2e/smoke_e2e.sh
+```
+
+---
+
+## 7. Troubleshooting
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| `503 ERR_IDENTIDAD_NO_DISPONIBLE` al crear titular | `IDENTIDAD_CUENTAS_API_URL`/`_TOKEN` vacíos en REAL, o el IdP no responde | Verificar URL/token en `.env`; el titular **no** quedó creado (rollback) — reintentar tras corregir |
+| `422 ERR_ADSCRIPCION_INVALIDA` con código válido | El catálogo del grupo no tiene ese código, o jerarquía incorrecta | Probar `GET /catalogos/adscripciones?facultad=…` para ver qué devuelve su API; pedirles que publiquen los códigos oficiales |
+| `503 ERR_CATALOGOS_NO_DISPONIBLE` | Catálogos caído o sin `CATALOGOS_API_TOKEN` | Ídem; en STUB no aplica |
+| Login OIDC falla tras cambio de `.env` | `VITE_IDP_*` son **build args**: falta `--build` del frontend | `docker compose up -d --build` |
+| `sub` del IdP no coincide con `cuentas.sub` | El grupo emite subs distintos a los sembrados | Sincronizar `cuentas.sub` (`OIDC_CUENTAS_JSON` en el seed) o pedirles el mapeo |
+| baja de cuenta no llega al IdP | `CUENTA_INACTIVACION_FALLIDA` en `/api/v1/bitacora` | La baja local ya se aplicó; reconciliar a mano o reintentar la inactivación |
+| Todo da 503 tras pasar a REAL | Alguna `*_API_URL` quedó vacía | El modo es global: REAL exige **todas** las integraciones configuradas |
+| `401 ERR_CREDENCIAL_SERVICIO_INVALIDA` a un grupo | `svc_` mal copiada, revocada, o seed re-ejecutado (rota claves) | Verificar en `service_credentials.local.txt` y `clientes_servicio.activo` |
+| `vigente: true` en carné vencido | Corregido: INT-08 ahora usa la misma regla que `/verificacion` (`EMITIDO` + `fecha_vencimiento >= hoy`) | Si persiste, el backend corre código viejo — rebuild/redeploy |
+
+---
+
+## 8. Lo que no se hace
+
+- No versionar secretos ni URLs con tokens (política de credenciales).
+- No usar `INTEGRACION_MODO=STUB` con `APP_ENTORNO=PRODUCCION` — el código lo
+  rechaza y responde 503.
+- No pedir a los grupos que "se adapten" sin revisar el contrato: las rutas
+  son **supuestas**; si su API difiere, se ajusta `externals.py` / `ofrecidas.py`
+  (un solo lugar por integración) y se actualiza la tabla "si difiere" de
+  este manual.
+- No crear cuentas de servicio en `clientes_servicio` para llamar **a** los
+  grupos: esa tabla es para los que **nos** llaman (sentido inverso). Las
+  credenciales salientes (`*_API_TOKEN`, `IDENTIDAD_API_TOKEN`,
+  `CATALOGOS_API_TOKEN`) viven solo en `.env`.
+- No quitar campos "por si acaso" del contrato: si el grupo entrega un campo
+  de más, se documenta en la tabla y se decide si se usa o se ignora — el
+  código tolera campos extra en respuestas JSON.

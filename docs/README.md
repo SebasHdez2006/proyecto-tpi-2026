@@ -17,6 +17,7 @@
 | [`diagrams/`](diagrams/README.md) | Diagramas del sistema tal como está construido (Mermaid/UML) |
 | [`politicas/`](politicas/README.md) | Políticas ligeras: privacidad de datos, credenciales, respaldos |
 | [`img/`](img/) | Capturas de pantalla usadas por los manuales |
+| [`anexos/`](anexos/) | Anexos del docente: catálogo UES oficial (xlsx) y su derivado JSON para INT-07 |
 
 ## tecnico/ — referencia del sistema
 
@@ -48,6 +49,9 @@
 | [`despliegue.md`](manuales/despliegue.md) | Manual de despliegue y operación: compose, variables de entorno, puertos, VPN, actualizaciones y troubleshooting. |
 | [`riesgos.md`](manuales/riesgos.md) | Manual de riesgos: qué puede fallar (servidor apagado, VPN caída, dominio/DNS, IdP, TLS…) y cómo prevenirlo y mitigarlo. |
 | [`faq.md`](manuales/faq.md) | Preguntas frecuentes consolidadas: acceso, uso de la app, trámites y operación. |
+| [`integracion-sistemas-externos.md`](manuales/integracion-sistemas-externos.md) | Manual de integración con los sistemas de los demás grupos: contratos INT-01 a INT-09, checklist de conexión STUB→REAL y verificación. |
+| [`api-keys-servicio.md`](manuales/api-keys-servicio.md) | Crear, entregar, rotar y revocar las credenciales `svc_*` de `clientes_servicio` (seed, monitor CRUD, SQL). |
+| [`apis-ofrecidas.md`](manuales/apis-ofrecidas.md) | Entregable para los grupos consumidores: URL base, auth `Bearer svc_*`, contratos INT-03/05/08 y datos de prueba. |
 | [`demo/`](manuales/demo/) | Secuencias de demostración: guion de defensa, recorridos por rol con cuentas OIDC y plan B. |
 
 ## procedimientos/ — runbooks por caso
