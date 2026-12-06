@@ -73,6 +73,7 @@ def test_ds_36_02_titulares_frontera(semilla):
 ])
 def test_ds_36_03_datos_academicos_frontera(semilla, ident, calidad, cum,
                                             finalizada, cuota):
+    """Dataset DS-17.3: calidad/CUM/carrera_finalizada/cuota de cada titular."""
     semilla.execute(
         "SELECT da.calidad, da.cum, da.carrera_finalizada, da.cuota_mensual "
         "FROM datos_academicos da JOIN titulares t ON t.id=da.titular_id "
@@ -122,6 +123,7 @@ def test_ds_36_05_citas_franjas_fijas(semilla):
     ("ST26082", "ANULADO", "futuro"),    # documento anulado (historial)
 ])
 def test_ds_36_06_carnes_fijos(semilla, codigo, estado, venc_relativo):
+    """Dataset DS-17.6: carnés fijos del seed (vigente/vencido/anulado)."""
     semilla.execute(
         "SELECT c.estado, c.fecha_vencimiento, c.tipo_tramite, c.monto_derecho "
         "FROM carnes c WHERE c.codigo=%s", (codigo,))

@@ -14,6 +14,7 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const css = readFileSync(join(raiz, 'frontend/src/styles/tokens.css'), 'utf8')
 
 // ---------- Parser mínimo de custom properties ----------
+// Extrae el contenido {...} del primer bloque que empieza con `selector`.
 function bloque(selector) {
   const i = css.indexOf(selector)
   if (i < 0) throw new Error(`No se encontró el bloque ${selector}`)
@@ -29,6 +30,7 @@ function bloque(selector) {
   throw new Error(`Bloque sin cerrar: ${selector}`)
 }
 
+// {--token: valor} de un bloque CSS.
 function tokensDe(selector) {
   const out = {}
   for (const m of bloque(selector).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
@@ -49,6 +51,7 @@ function fusionar(...bloques) {
 const claro = fusionar(':root,', ":root[data-theme='light']")
 const oscuro = { ...claro, ...tokensDe(":root[data-theme='dark']") }
 
+// Resuelve var(--x) anidadas hasta llegar a un literal (con guarda anti-ciclos).
 function resolver(tokens, nombre, vistos = new Set()) {
   const v = tokens[nombre]
   if (v == null) throw new Error(`Token no definido: ${nombre}`)
@@ -61,6 +64,7 @@ function resolver(tokens, nombre, vistos = new Set()) {
   return v
 }
 
+// Token -> #RRGGBB (expande #RGB si hace falta).
 function aHex(tokens, nombre) {
   const v = resolver(tokens, nombre)
   const hex = v.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
@@ -71,11 +75,13 @@ function aHex(tokens, nombre) {
 }
 
 // ---------- Contraste WCAG ----------
+// Luminancia relativa (WCAG 2.x) de un color #RRGGBB.
 const lum = (hex) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)))
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
+// Ratio de contraste (L1+0.05)/(L2+0.05), siempre ≥ 1.
 const ratio = (a, b) => {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
@@ -83,6 +89,7 @@ const ratio = (a, b) => {
 
 // ---------- Casos ----------
 const TEXTO = 4.5, CONTROL = 3.0
+// [tema, frente, fondo, umbral, descripción] — cubre texto, controles y estados.
 const casos = [
   // [tema, frente, fondo, umbral, descripción]
   ['claro', '--text', '--bg', TEXTO, 'texto principal / mesa'],

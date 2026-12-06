@@ -35,6 +35,7 @@ from app.services import session_store  # noqa: E402
 
 @pytest.fixture()
 def client():
+    """TestClient de la app real (sin levantar uvicorn)."""
     return TestClient(app)
 
 
@@ -48,12 +49,14 @@ def db_mock():
 
 
 def _actor(rol="ESTUDIANTE", sub="sub_test", cuenta_id=1):
+    """Actor de sesión simulado para dependency_overrides[usuario_actual]."""
     return Actor(kind="usuario", sub=sub, rol=rol, cuenta_id=cuenta_id,
                  request_id=uuid.uuid4())
 
 
 @contextmanager
 def _auth(rol="ESTUDIANTE"):
+    """Contexto que simula un usuario autenticado con el rol dado."""
     app.dependency_overrides[usuario_actual] = lambda: _actor(rol=rol)
     try:
         yield
@@ -66,6 +69,7 @@ def _auth(rol="ESTUDIANTE"):
 # ---------------------------------------------------------------------------
 
 def test_info_publico(client):
+    """GET /info es público y expone identidad del nodo (rotación LB)."""
     r = client.get("/api/v1/info")
     assert r.status_code == 200
     body = r.json()
@@ -84,6 +88,7 @@ def test_health_forma_y_checks(client):
 
 
 def test_404_formato_error_uniforme(client):
+    """Las rutas inexistentes devuelven el sobre de error estándar."""
     r = client.get("/api/v1/esto-no-existe")
     assert r.status_code == 404
     body = r.json()
@@ -93,11 +98,13 @@ def test_404_formato_error_uniforme(client):
 
 
 def test_request_id_se_propaga(client):
+    """El X-Request-Id entrante se refleja en la respuesta (trazabilidad)."""
     r = client.get("/api/v1/info", headers={"X-Request-Id": "test-rid-123"})
     assert r.headers["X-Request-ID"] == "test-rid-123"
 
 
 def test_cabeceras_seguridad(client):
+    """Cabeceras de seguridad mínimas en toda respuesta."""
     r = client.get("/api/v1/info")
     assert r.headers["X-Content-Type-Options"] == "nosniff"
     assert r.headers["X-Frame-Options"] == "DENY"
@@ -108,6 +115,7 @@ def test_cabeceras_seguridad(client):
 # ---------------------------------------------------------------------------
 
 def test_sin_credenciales_401(client):
+    """Endpoint protegido sin sesión -> 401 ERR_NO_AUTENTICADO."""
     r = client.get("/api/v1/mi-expediente")
     assert r.status_code == 401
     assert r.json()["error_code"] == "ERR_NO_AUTENTICADO"
@@ -128,6 +136,7 @@ def test_sesion_actual_con_actor(client, db_mock):
 
 
 def test_salud_con_db_mock(client, db_mock):
+    """GET /salud (solo personal) responde OK con la sesión simulada."""
     r = client.get("/api/v1/salud")
     assert r.status_code == 200
     assert r.json()["estado"] == "OK"
@@ -151,6 +160,7 @@ def sesion_store_fake(monkeypatch):
 
 
 def _cuenta_mock(sub="ST24001", rol="ESTUDIANTE", cuenta_id=7):
+    """Fila de cuentas simulada para el canje STUB."""
     return SimpleNamespace(id=cuenta_id, sub=sub, rol=rol, activa=True,
                            titular_id=99, ultimo_acceso_en=None)
 
@@ -174,6 +184,7 @@ def test_sesion_stub_crea_sesion_y_cookies(client, db_mock, sesion_store_fake):
 
 
 def test_sesion_stub_cuenta_inexistente_403(client, db_mock, sesion_store_fake):
+    """Sub que no existe en cuentas -> 403 ERR_ACCESO_DENEGADO."""
     db_mock.query.return_value.filter.return_value.first.return_value = None
     r = client.post("/api/v1/sesion", json={"code": "NOEXISTE99|v",
                                             "code_verifier": "v"})

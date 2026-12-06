@@ -21,6 +21,8 @@ import pytest
 
 
 def _url() -> str | None:
+    """URL de la base de pruebas (TEST_DATABASE_URL o DATABASE_URL),
+    normalizada al esquema postgresql:// que entiende psycopg."""
     url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
         return None
@@ -29,6 +31,7 @@ def _url() -> str | None:
 
 @pytest.fixture(scope="session")
 def db_url():
+    """URL de conexión validada una vez por sesión; skip si no hay base."""
     url = _url()
     if not url:
         pytest.skip("TEST_DATABASE_URL no definida: las suites de capa de datos "
@@ -51,6 +54,7 @@ def conn(db_url):
 
 @pytest.fixture()
 def cur(conn):
+    """Cursor del test; rollback defensivo por si el test no lo hizo."""
     with conn.cursor() as c:
         yield c
         conn.rollback()
@@ -69,6 +73,7 @@ def admin_url():
 
 @pytest.fixture()
 def conn_admin(admin_url):
+    """Conexión por test como usuario migrador; siempre ROLLBACK."""
     with psycopg.connect(admin_url, autocommit=False) as c:
         yield c
         c.rollback()
@@ -76,6 +81,7 @@ def conn_admin(admin_url):
 
 @pytest.fixture()
 def cur_admin(conn_admin):
+    """Cursor del usuario migrador."""
     with conn_admin.cursor() as c:
         yield c
         conn_admin.rollback()
@@ -99,6 +105,7 @@ def mk_titular(cur, tipo="ESTUDIANTE", **kw) -> int:
         tipo_carta=kw.pop("tipo_carta", "NUEVO_INGRESO" if tipo == "ESTUDIANTE" else "CONTRATACION"),
         carta_referencia=kw.pop("carta_referencia", "CNI-TEST-0001"),
     )
+    # ck_titular_adscripcion: estudiante exige escuela O carrera; el resto exige escuela.
     if tipo == "ESTUDIANTE":
         base.setdefault("escuela_codigo", None)
         base.setdefault("carrera_codigo", "ISC")

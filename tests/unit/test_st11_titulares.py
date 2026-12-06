@@ -24,6 +24,7 @@ def _base(tipo="ESTUDIANTE", **kw):
              nombre= "Titular Prueba", fac="FING", esc=None, car=None,
              tcarta="NUEVO_INGRESO" if tipo == "ESTUDIANTE" else "CONTRATACION",
              carta="CNI-TEST-0001")
+    # ck_titular_adscripcion: estudiante con carrera O escuela; personal con escuela.
     if tipo == "ESTUDIANTE":
         d["car"] = "ISC"
     else:
@@ -65,6 +66,7 @@ def _base(tipo="ESTUDIANTE", **kw):
     ("DS-11.13", _base("ESTUDIANTE", carta=None), "NOTNULL"),
 ])
 def test_ds_titular(cur, conn, ds, args, esperado):
+    """Ejecuta el dataset DS-11.n y verifica la restricción esperada."""
     if esperado == "OK":
         cur.execute(INS, args)          # sin excepción = restricción satisfecha
         conn.rollback()

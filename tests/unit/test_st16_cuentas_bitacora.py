@@ -29,6 +29,7 @@ INS_B = ("INSERT INTO bitacora_auditoria (actor_cuenta_id, actor_servicio_id, "
     ("DS-16.7", "admin", "23514"),          # minúsculas no valen
 ])
 def test_ds_cuenta_roles(cur, conn, ds, rol, sqlstate):
+    """Dataset DS-16.1–16.7 sobre el dominio de roles de cuentas."""
     tid = mk_titular(cur, "EMPLEADO" if rol in ("ENCARGADO", "ADMINISTRADOR")
                      else ("DOCENTE" if rol == "DOCENTE" else "ESTUDIANTE"))
     if sqlstate is None:
@@ -65,6 +66,7 @@ def test_ds_35_9_titular_unico_en_cuentas(cur, conn):
     ("DS-16.13", None, True, "23502"),                # nombre NOT NULL
 ])
 def test_ds_cliente_servicio(cur_admin, conn_admin, ds, nombre, activo, sqlstate):
+    """Dataset DS-16.10–16.13 sobre clientes_servicio (conexión migrador)."""
     if sqlstate is None:
         cur_admin.execute(INS_S, (nombre, "hash_falso_de_prueba", activo))
         conn_admin.rollback()

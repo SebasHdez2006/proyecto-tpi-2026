@@ -48,6 +48,7 @@ def _setup_carne(cur):
     ("DS-15.12", "AB26100", "EMISION", "EMITIDO", 0.00, None),    # monto 0 válido
 ])
 def test_ds_carne_dominios(cur, conn, ds, codigo, tram, estado, monto, sqlstate):
+    """Dataset DS-15.1–15.12 sobre código/trámite/estado/monto del carné."""
     tid, fid, emisor = _setup_carne(cur)
     hoy = datetime.now(timezone.utc)
     if sqlstate is None:
@@ -104,6 +105,7 @@ def test_ds_34_14_un_emitido_por_titular(cur, conn):
     ("DS-15.19", "GRADUADO", 8.0, "23514"),  # graduado no es egresado
 ])
 def test_ds_carta_dominios(cur, conn, ds, calidad, cum, sqlstate):
+    """Dataset DS-15.15–15.19 sobre las reglas de la carta de egresado."""
     tid = mk_titular(cur, "ESTUDIANTE")
     cuenta = mk_cuenta(cur, tid, rol="ENCARGADO")
     if sqlstate is None:

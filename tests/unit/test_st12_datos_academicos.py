@@ -15,6 +15,7 @@ INS = ("INSERT INTO datos_academicos (titular_id, calidad, cum, "
 
 
 def _mk_estudiante(cur):
+    """Titular ESTUDIANTE válido (adscripción por carrera)."""
     return mk_titular(cur, "ESTUDIANTE")
 
 
@@ -35,6 +36,7 @@ def _mk_estudiante(cur):
     ("DS-12.11", "ESTUDIANTE", 8.0, False, 0.00, "OK", None),      # cuota cero es válida (RN-04)
 ])
 def test_ds_datos_academicos(cur, conn, ds, calidad, cum, finalizada, cuota, esperado, sqlstate):
+    """Dataset DS-12.n sobre calidad/CUM/cuota de datos_academicos."""
     tid = _mk_estudiante(cur)
     if esperado == "OK":
         cur.execute(INS, (tid, calidad, cum, finalizada, cuota))

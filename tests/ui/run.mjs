@@ -25,6 +25,8 @@ const FRONTEND = join(ROOT, 'frontend')
 const SALIDA = join(AQUI, '.salida')
 const PUERTO = 4173
 const BASE = `http://localhost:${PUERTO}/`
+// axe-core se inyecta por CDN en las suites; aquí se intercepta esa URL y se
+// sirve la copia local de node_modules (la regresión no depende de internet).
 const AXE_CDN = /cdnjs\.cloudflare\.com\/ajax\/libs\/axe-core\/.*\/axe\.min\.js/
 const POR_DEFECTO = ['e2e-vistas', 'nav-movil', 'axe-vistas', 'axe-movil']
 const GRAVES = new Set(['critical', 'serious'])
@@ -34,6 +36,7 @@ const headed = args.includes('--headed')
 const todas = args.includes('--todas')
 const pedidas = args.filter((a) => !a.startsWith('--')).map((a) => a.replace(/\.func\.js$/, ''))
 
+// Playwright se resuelve desde frontend/node_modules (dependencia del proyecto).
 const require = createRequire(join(FRONTEND, 'package.json'))
 let chromium, axeSrc
 try {
@@ -57,10 +60,14 @@ for (const s of suites) {
   }
 }
 
+// ¿El preview de vite ya responde? Permite reutilizar uno que el dev haya
+// levantado a mano en vez de arrancar otro.
 async function responde() {
   try { return (await fetch(BASE)).ok } catch { return false }
 }
 
+// Levanta `vite preview` en :4173 (sirve frontend/dist como lo haría nginx).
+// Devuelve el proceso hijo para matarlo al final, o null si ya había uno.
 async function levantarPreview() {
   if (await responde()) return null          // ya hay un preview: se reutiliza
   const vite = join(FRONTEND, 'node_modules', 'vite', 'bin', 'vite.js')
@@ -75,6 +82,8 @@ async function levantarPreview() {
 }
 
 // Problemas que hacen fallar una suite, a partir del resumen que devuelve.
+// Cada .func.js devuelve un objeto libre; aquí se buscan `errores` (array de
+// strings) y violaciones axe con impact critical/serious en cualquier nivel.
 function problemas(resumen) {
   const out = []
   if (Array.isArray(resumen?.errores)) out.push(...resumen.errores)
@@ -94,7 +103,7 @@ function problemas(resumen) {
 mkdirSync(SALIDA, { recursive: true })
 const preview = await levantarPreview()
 const browser = await chromium.launch({ headless: !headed })
-// axe-core se sirve desde node_modules: la regresión no depende del CDN.
+// Intercepta la URL del CDN de axe en cada contexto nuevo y sirve la copia local.
 const newContext = browser.newContext.bind(browser)
 browser.newContext = async (opts) => {
   const ctx = await newContext(opts)
@@ -119,6 +128,7 @@ for (const nombre of suites) {
   const page = await ctx.newPage()
   let resumen, fallos
   try {
+    // El .func.js es una expresión `async (page) => {...}`: se evalúa y se invoca.
     const fn = (0, eval)(`(${readFileSync(join(AQUI, `${nombre}.func.js`), 'utf8')}\n)`)
     resumen = await fn(page)
     fallos = problemas(resumen)

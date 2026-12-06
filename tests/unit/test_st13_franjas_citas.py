@@ -20,7 +20,10 @@ INS_C = ("INSERT INTO citas_foto (titular_id, franja_id, estado, solicitada_en) 
 
 
 def _mk_franja(cur, **kw):
-    # fecha fuera de la ventana sembrada (hoy-20..hoy+30) para no chocar uq_franja
+    """Inserta una franja de atención y devuelve su id.
+
+    La fecha base es hoy+60: fuera de la ventana sembrada (hoy-20..hoy+30)
+    para no chocar con uq_franja sobre las franjas del seed."""
     base = dict(fecha=date.today() + timedelta(days=60), hi=time(8, 0), hf=time(10, 0),
                 cupo=5, ocup=0, activo=True)
     base.update(kw)
@@ -30,6 +33,7 @@ def _mk_franja(cur, **kw):
 
 
 def _mk_cita(cur, tid, fid, estado="CONFIRMADA"):
+    """Inserta una cita en estado dado y devuelve su id."""
     cur.execute(INS_C, (tid, fid, estado))
     return cur.fetchone()[0]
 
@@ -53,6 +57,7 @@ def test_ds_32_1_franja_valida(cur, conn):
     ("DS-13.8", {"hi": time(8, 0), "hf": time(8, 0)}, "23514"),   # horarios iguales
 ])
 def test_ds_franja_limites(cur, conn, ds, kw, sqlstate):
+    """Dataset DS-13.2–13.8 sobre límites de cupo y horario de la franja."""
     if sqlstate is None:
         _mk_franja(cur, **kw)
         conn.rollback()
@@ -93,6 +98,7 @@ def test_ds_32_10_cita_valida(cur, conn):
     ("DS-13.16", "confirmada", "23514"), # minúsculas no valen (dominio exacto)
 ])
 def test_ds_cita_estados(cur, conn, ds, estado, sqlstate):
+    """Dataset DS-13.11–13.16 sobre el dominio de estados de la cita."""
     tid = mk_titular(cur, "ESTUDIANTE")
     fid = _mk_franja(cur)
     if sqlstate is None:

@@ -17,16 +17,20 @@ INS_F = ("INSERT INTO fotografias (titular_id, formato, tamano_bytes, origen, "
 INS_A = ("INSERT INTO fotografia_archivos (fotografia_id, contenido, checksum_sha256) "
          "VALUES (%s,%s,%s)")
 
-BLOB = b"\x89PNG\r\n\x1a\n" + b"0" * 64          # pseudo-PNG válido para el DDL
+# Pseudo-PNG válido para el DDL (la firma real no se valida en la capa de datos).
+BLOB = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 SHA = hashlib.sha256(BLOB).hexdigest()
 
 
 def _conf_en(estado):
+    """confirmada_en solo tiene sentido cuando el estado es CONFIRMADA."""
     from datetime import datetime, timezone
     return datetime.now(timezone.utc) if estado == "CONFIRMADA" else None
 
 
 def _mk_foto(cur, tid, **kw):
+    """Inserta una fotografía con defaults válidos; kw sobreescribe columnas.
+    Devuelve el id de la fila."""
     base = dict(formato="PNG", tam=1024, origen="CARGA_PREVIA",
                 estado="CARGADA", activa=True)
     base.update(kw)
@@ -53,6 +57,7 @@ def _mk_foto(cur, tid, **kw):
     ("DS-14.12", {"estado": "RECHAZADA"}, "23514"),               # estado fuera de dominio
 ])
 def test_ds_foto_dominios(cur, conn, ds, kw, sqlstate):
+    """Dataset DS-14.1–14.12 sobre dominio de formato/tamaño/origen/estado."""
     tid = mk_titular(cur, "ESTUDIANTE")
     if sqlstate is None:
         _mk_foto(cur, tid, **kw)

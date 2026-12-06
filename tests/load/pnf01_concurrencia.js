@@ -68,6 +68,8 @@ function cargarTokens() {
 }
 const TOKENS = new SharedArray('tokens', cargarTokens);
 
+// Cabeceras por petición: X-Request-Id único + credencial BFF (cookie si es
+// sid, Bearer si es JWT).
 function headers(cred) {
   const h = {
     'Content-Type': 'application/json',
@@ -79,6 +81,7 @@ function headers(cred) {
   return { headers: h };
 }
 
+// Token por VU: round-robin sobre el pool (cada VU actúa como un usuario).
 function tokenDe(vu) {
   if (TOKENS.length === 0 || !TOKENS[0].token) return '';
   return TOKENS[vu.idInTest % TOKENS.length].token;
@@ -135,6 +138,8 @@ function esErrorCupo(res) {
 }
 
 // --- escenario A: carrera por el cupo (RN-15) --------------------------------
+// Cada VU intenta reservar en la MISMA franja; el servidor debe aceptar solo
+// los cupos restantes y rechazar el resto con 409 ERR_SIN_CUPO (RN-15).
 export function carreraCupo() {
   const token = tokenDe(__VU);
   if (!token) {
@@ -154,6 +159,7 @@ export function carreraCupo() {
 }
 
 // --- escenario B: carga mixta -------------------------------------------------
+// ~80 % lecturas (miden latencia) y ~20 % escrituras (misma carrera de cupo).
 const LECTURAS = [
   '/api/v1/citas/franjas',
   '/api/v1/mi-expediente',
@@ -166,7 +172,6 @@ export function mixto() {
   const token = tokenDe(__VU);
   if (!token) { sleep(1); return; }
 
-  // ~80 % lecturas, ~20 % escrituras (POST /citas en la franja con cupo).
   if (Math.random() < 0.8) {
     const ruta = LECTURAS[Math.floor(Math.random() * LECTURAS.length)];
     const t0 = Date.now();
