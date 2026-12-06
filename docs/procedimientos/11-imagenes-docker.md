@@ -171,14 +171,14 @@ docker images -f "dangling=true"
 docker compose -f deploy/docker-compose.yml ps
 
 # Balanceo: debe rotar app1/app2/app3
-curl -k https://10.77.2.100:9443/api/v1/info
+curl -k https://10.77.2.10:9443/api/v1/info
 
 # Salud
-curl -k https://10.77.2.100:9443/api/v1/health
+curl -k https://10.77.2.10:9443/api/v1/health
 
 # El frontend nuevo se está sirviendo:
 # el hash del asset en index.html debe coincidir con dist/ local
-curl -k https://10.77.2.100:9443/ | grep -o 'index-[^"]*\.js'
+curl -k https://10.77.2.10:9443/ | grep -o 'index-[^"]*\.js'
 ls frontend/dist/assets/index-*.js
 ```
 

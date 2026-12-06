@@ -161,7 +161,7 @@ Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
 | Validación JWT por JWKS / issuer / audience | Implementado en `deps.py` (camino Bearer; la app usa cookies) |
 | Sesión centralizada en Redis + revocación | Implementado |
 | Mapeo `sub` → `cuentas` → titular/rol | Implementado |
-| **IdP local Keycloak 26** (`perfil idp`, `http://10.77.2.100:8081`) | **Funcionando** — realm `tpi115`, cliente `carne-pwa`, usuarios `oidc.estudiante/encargado/admin` |
+| **IdP local Keycloak 26** (`perfil idp`, `http://10.77.2.10:8081`) | **Funcionando** — realm `tpi115`, cliente `carne-pwa`, usuarios `oidc.estudiante/encargado/admin` |
 | IdP institucional `idp.campus.dpdns.org:8443` realm `campus` | **Pendiente del docente** — falta `client_id`/`secret`; los cambios de código ya están hechos, solo cambia `.env` |
 
 ### 6.1 IdP local (Keycloak en Docker)
@@ -172,9 +172,9 @@ Se levanta con el perfil `idp` del override intranet:
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
 ```
 
-- `KC_HOSTNAME=http://10.77.2.100:8081` → el `iss` de los tokens es estable.
+- `KC_HOSTNAME=http://10.77.2.10:8081` → el `iss` de los tokens es estable.
 - Puerto **8081** (8080 es nginx). Admin: credenciales en
-  `secrets/credenciales.md` §4 en `http://10.77.2.100:8081/admin`.
+  `secrets/credenciales.md` §4 en `http://10.77.2.10:8081/admin`.
 - Realm `tpi115`, cliente confidencial `carne-pwa` (secret en `env/.env`).
 - Aprovisionamiento repetible: `python scripts/oidc/keycloak_setup.py`.
 - Prueba E2E del flujo: `python scripts/oidc/test_oidc_e2e.py [usuario] [clave]`.

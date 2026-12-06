@@ -176,7 +176,7 @@ flowchart TB
     subgraph SoftEther["vpn-ues.vpnazure.net (140.84.162.54:443)"]
         HUB[HUB_GRUPO2<br/>SecureNAT DHCP 10.77.2.100-200]
     end
-    subgraph PCCoord["Equipo coordinador (10.77.2.100)"]
+    subgraph PCCoord["Equipo coordinador (10.77.2.10)"]
         direction TB
         subgraph Docker["Docker Desktop"]
             NG2[Nginx :8080/:9443]
@@ -186,7 +186,7 @@ flowchart TB
     end
     PC -->|SoftEther client| HUB
     HUB -->|L3| PCCoord
-    PC -->|https://10.77.2.100:9443| NG2
+    PC -->|https://10.77.2.10:9443| NG2
 ```
 
 - El **servidor VPN del aula** (`vpn-ues.vpnazure.net`) es infraestructura de

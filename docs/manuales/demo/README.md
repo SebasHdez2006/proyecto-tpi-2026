@@ -2,7 +2,7 @@
 
 > Secuencias listas para mostrar el sistema en la defensa o una demo.
 > Todo lo de aquí está verificado contra el despliegue real en
-> `https://10.77.2.100:9443` (VPN `HUB_GRUPO2`).
+> `https://10.77.2.10:9443` (VPN `HUB_GRUPO2`).
 
 ## Archivos
 
@@ -20,12 +20,12 @@
 
 1. Conectar la **VPN SoftEther**: servidor `vpn-ues.vpnazure.net:443`,
    hub `HUB_GRUPO2`, usuario `g2_*` del grupo.
-2. Abrir `https://10.77.2.100:9443` (aceptar el cert mkcert una vez por
+2. Abrir `https://10.77.2.10:9443` (aceptar el cert mkcert una vez por
    dispositivo, o instalar la CA `deploy/certs/mkcert-rootCA.pem`).
    Alternativas: `https://registro-g2.duckdns.org:9443`,
-   `https://10.77.2.100.nip.io:9443`.
+   `https://10.77.2.10.nip.io:9443`.
 3. Tocar **"Iniciar sesión con tu cuenta institucional"** → Keycloak local
-   (`10.77.2.100:8081`) → usuario y clave → vuelve autenticado.
+   (`10.77.2.10:8081`) → usuario y clave → vuelve autenticado.
 
 ## Cuentas OIDC de prueba (realm `tpi115`)
 
@@ -77,8 +77,8 @@ ejemplo de renovación.
 ```sh
 ipconfig | findstr "10.77"                                    # VPN conectada
 cd deploy && docker compose -f docker-compose.yml ps           # todo healthy
-curl -k https://10.77.2.100:9443/api/v1/health                 # {"status":"ok"}
-curl -k https://10.77.2.100:9443/api/v1/info                   # rota app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/health                 # {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/info                   # rota app1/2/3
 # Keycloak arriba (login OIDC):
 docker compose ps | findstr keycloak
 ```
@@ -90,7 +90,7 @@ Mapa de activos para la demo:
 ```mermaid
 flowchart LR
     subgraph acceso["Acceso"]
-        VPN["VPN HUB_GRUPO2<br/>g2_*"] --> URL["https://10.77.2.100:9443"]
+        VPN["VPN HUB_GRUPO2<br/>g2_*"] --> URL["https://10.77.2.10:9443"]
     end
     subgraph oidc["Cuentas OIDC (realm tpi115)"]
         OE["oidc.estudiante"] --> RO1["ESTUDIANTE → OIDCEST01"]

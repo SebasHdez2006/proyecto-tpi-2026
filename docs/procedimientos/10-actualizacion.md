@@ -9,7 +9,7 @@
 ```mermaid
 flowchart LR
     DEV["Tu máquina (dev)<br/>git commit + push"] --> GH["GitHub<br/>origin/main"]
-    GH -->|"git pull"| SRV["Servidor VPN 10.77.2.100<br/>git pull + compose up -d --build"]
+    GH -->|"git pull"| SRV["Servidor VPN 10.77.2.10<br/>git pull + compose up -d --build"]
     SRV --> VOL[("volúmenes Postgres/Redis<br/>persisten — rebuild no los toca")]
     SRV -.->|"rollback: git revert<br/>+ compose up -d --build (§5)"| GH
 ```
@@ -73,16 +73,16 @@ Esto:
 docker compose -f deploy/docker-compose.yml ps          # todo running/healthy
 
 # Balanceo
-curl -k https://10.77.2.100:9443/api/v1/info            # rota app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/info            # rota app1/2/3
 
 # Salud
-curl -k https://10.77.2.100:9443/api/v1/health          # {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/health          # {"status":"ok"}
 
 # El cambio específico
-curl -k https://10.77.2.100:9443/api/v1/<lo-que-cambiaste>
+curl -k https://10.77.2.10:9443/api/v1/<lo-que-cambiaste>
 
 # En el navegador
-https://10.77.2.100:9443                                  # la app + el cambio
+https://10.77.2.10:9443                                  # la app + el cambio
 ```
 
 ## 5. Casos según qué cambió

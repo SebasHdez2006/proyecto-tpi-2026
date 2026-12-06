@@ -43,8 +43,8 @@ Los `.env` **no se versionan** (secretos). Hay que crearlos a mano:
 ```ini
 HTTP_PORT=8080
 HTTPS_PORT=9443
-DOMAIN=10.77.2.100.nip.io
-VITE_IDP_AUTHORIZE_URL=http://10.77.2.100:8081/realms/tpi115/protocol/openid-connect/auth
+DOMAIN=10.77.2.10.nip.io
+VITE_IDP_AUTHORIZE_URL=http://10.77.2.10:8081/realms/tpi115/protocol/openid-connect/auth
 VITE_IDP_CLIENT_ID=carne-pwa
 VITE_IDP_REDIRECT_URI=
 ```

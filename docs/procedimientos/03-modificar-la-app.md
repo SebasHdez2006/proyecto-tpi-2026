@@ -204,12 +204,12 @@ docker compose ps                  # verificar healthy
 
 ```sh
 # Balanceo intacto
-curl -k https://10.77.2.100:9443/api/v1/info      # rota app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/info      # rota app1/2/3
 # Salud
-curl -k https://10.77.2.100:9443/api/v1/health    # ok
+curl -k https://10.77.2.10:9443/api/v1/health    # ok
 # El cambio específico (ej. nuevo endpoint)
-curl -k https://10.77.2.100:9443/api/v1/<ruta>    # con cookie de sesión
-# En el navegador: https://10.77.2.100:9443
+curl -k https://10.77.2.10:9443/api/v1/<ruta>    # con cookie de sesión
+# En el navegador: https://10.77.2.10:9443
 ```
 
 ## 7. Errores comunes al modificar

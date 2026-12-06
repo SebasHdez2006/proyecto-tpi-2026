@@ -124,7 +124,7 @@ Leído por el CLI de compose para `${VAR}` en `docker-compose*.yml`.
 | `VITE_IDP_AUTHORIZE_URL` | `""` | URL `/authorize` del IdP para el frontend (build arg) |
 | `VITE_IDP_CLIENT_ID` | `""` | client_id OIDC visible en el frontend |
 | `VITE_IDP_REDIRECT_URI` | `""` | redirect OIDC; vacío = `location.origin` |
-| `KC_HOSTNAME` | `http://10.77.2.100:8081` | Hostname del Keycloak (perfil `idp`) |
+| `KC_HOSTNAME` | `http://10.77.2.10:8081` | Hostname del Keycloak (perfil `idp`) |
 | `KC_ADMIN` / `KC_ADMIN_PASSWORD` | `admin`/`admin` | Bootstrap admin de Keycloak — **cambiar en uso real** |
 
 ---
@@ -147,7 +147,7 @@ Definido en `docker-compose.intranet.yml`; consumido por la imagen oficial.
 
 | Variable | Default | Efecto |
 |---|---|---|
-| `KC_HOSTNAME` | `http://10.77.2.100:8081` | Issuer/URLs públicas del IdP |
+| `KC_HOSTNAME` | `http://10.77.2.10:8081` | Issuer/URLs públicas del IdP |
 | `KC_HOSTNAME_STRICT` | `"false"` | No exigir hostname estricto |
 | `KC_HTTP_ENABLED` | `"true"` | HTTP interno (TLS lo da nginx si aplica) |
 | `KC_BOOTSTRAP_ADMIN_USERNAME` / `_PASSWORD` | `admin`/`admin` | Admin inicial del realm |

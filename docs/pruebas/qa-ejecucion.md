@@ -9,7 +9,7 @@
 | Entorno | URL | Qué es | Cuándo usarlo |
 |---|---|---|---|
 | **Dev local** | `https://localhost:9443` (equipo servidor) | Stack Docker completo en la misma PC | Día a día, regresión rápida |
-| **VPN grupo** | `https://10.77.2.100:9443` | El despliegue real que ve el grupo | Pruebas "de usuario real", defensa |
+| **VPN grupo** | `https://10.77.2.10:9443` | El despliegue real que ve el grupo | Pruebas "de usuario real", defensa |
 | **API cruda** | `http://localhost:8001` (solo `.dev.yml`) | FastAPI sin nginx | Pruebas de contrato/rendimiento |
 | **Internet (futuro)** | `https://<dominio>/` | Producción pública | Aún no existe (proc. 05) |
 
@@ -35,8 +35,8 @@
 ### Fase A — Humo (5 min, tras cada deploy)
 
 ```sh
-curl -k https://10.77.2.100:9443/api/v1/health    # {"status":"ok"}
-curl -k https://10.77.2.100:9443/api/v1/info      # rota app1/app2/app3
+curl -k https://10.77.2.10:9443/api/v1/health    # {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/info      # rota app1/app2/app3
 ```
 
 - [ ] Login con `estudiante_test` → Inicio carga
@@ -95,7 +95,7 @@ Un cambio se acepta cuando:
 - **Severidad**: 🔴 bloqueante / 🟠 mayor / 🟡 menor / ⚪ cosmético
 - **Rol/cuenta**: ej. `estudiante_test` (USUARIO)
 - **Vista/sección**: ej. Citas → reserva de franja
-- **Entorno**: localhost:9443 / 10.77.2.100:9443 / dev :5173
+- **Entorno**: localhost:9443 / 10.77.2.10:9443 / dev :5173
 - **Pasos**: 1. … 2. … 3. …
 - **Esperado**: …
 - **Obtenido**: …

@@ -31,7 +31,7 @@ Marca cada pieza conforme llegue:
       dominio — emitido por la CA del ecosistema
 - [ ] **Cliente OIDC**: `client_id` (esperado `registro-g2`), `client_secret`
 - [ ] **Usuarios de prueba**: ≥2 cuentas con su `sub` de Keycloak
-- [ ] **Confirmación** de si `10.77.2.100` es estable (si no, hay paso extra)
+- [ ] **Confirmación** de si `10.77.2.10` es estable (si no, hay paso extra)
 
 Si falta alguna pieza, salta al procedimiento parcial correspondiente
 (§8).
@@ -47,7 +47,7 @@ flowchart LR
         OIDC["client_id + secret<br/>client 'registro-g2'"]
         USR["Usuarios de prueba<br/>(≥2 cuentas)"]
     end
-    DOM --> R1["Registro A → 10.77.2.100"]
+    DOM --> R1["Registro A → 10.77.2.10"]
     TEC --> R1
     TLS --> R2["deploy/certs/ → nginx"]
     OIDC --> R3["deploy/env/.env AUTH_CLIENT_*<br/>+ rebuild con VITE_IDP_*"]
@@ -59,7 +59,7 @@ flowchart LR
 
 ## 1. DNS — crear el registro A
 
-**Objetivo**: `registro-g2.campus.dpdns.org` → `10.77.2.100`.
+**Objetivo**: `registro-g2.campus.dpdns.org` → `10.77.2.10`.
 
 ### Opción A — Panel web (si te dieron usuario/clave)
 
@@ -68,7 +68,7 @@ flowchart LR
 3. Ir a la zona `campus.dpdns.org` → **Add Record**:
    - Type: `A`
    - Name: `registro-g2` (o el FQDN completo si lo pide)
-   - Value/IP: `10.77.2.100`
+   - Value/IP: `10.77.2.10`
    - TTL: default
 4. Guardar.
 
@@ -80,7 +80,7 @@ flowchart LR
 curl -X POST "http://dns.campus.dpdns.org:5380/api/zones/records/add" \
   -H "Authorization: Bearer <API_TOKEN>" \
   -H "Content-Type: application/json" \
-  -d '{"zone":"campus.dpdns.org","domain":"registro-g2","type":1,"ipAddress":"10.77.2.100","ttl":3600}'
+  -d '{"zone":"campus.dpdns.org","domain":"registro-g2","type":1,"ipAddress":"10.77.2.10","ttl":3600}'
 ```
 
 > El `type:1` es A en Technitium. Si el panel no te deja crear en la zona
@@ -91,7 +91,7 @@ curl -X POST "http://dns.campus.dpdns.org:5380/api/zones/records/add" \
 
 ```sh
 nslookup registro-g2.campus.dpdns.org
-# Debe responder 10.77.2.100 (el DNS de la VPN lo resuelve)
+# Debe responder 10.77.2.10 (el DNS de la VPN lo resuelve)
 ```
 
 ## 2. Certificado TLS — instalar
@@ -138,7 +138,7 @@ admin al realm `campus` (`https://idp.campus.dpdns.org:8443/admin/master/console
    - Valid redirect URIs:
      - `https://registro-g2.campus.dpdns.org/`
      - `https://registro-g2.campus.dpdns.org:9443/`
-     - `https://10.77.2.100:9443/` (acceso directo por IP)
+     - `https://10.77.2.10:9443/` (acceso directo por IP)
 2. Copiar el **client_secret** de la pestaña Credentials.
 3. Anotar el `aud` por defecto del access token (suele ser `account`).
 
@@ -233,7 +233,7 @@ Actualizar las de identidad (los `AUTH_*`/`IDENTIDAD_*` hoy están vacíos/dev):
 
 ```ini
 APP_FQDN=registro-g2.campus.dpdns.org
-CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org,https://10.77.2.100:9443
+CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org,https://10.77.2.10:9443
 
 # Identidad OIDC real
 IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect
@@ -304,7 +304,7 @@ curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-confi
 |---|---|
 | Solo DNS, sin cert | Dominio resuelve pero cert sigue autofirmado → la URL bonita funciona con advertencia |
 | DNS + cert, sin OIDC | URL limpia con candado válido + login STUB → gran mejora para la defensa |
-| OIDC, sin DNS/cert | Login real pero URL sigue `10.77.2.100:9443` — depende del orden |
+| OIDC, sin DNS/cert | Login real pero URL sigue `10.77.2.10:9443` — depende del orden |
 | Solo usuarios de prueba | Útil solo junto con el client OIDC |
 
 **Prioridad si el docente da algo parcial**: cert+DNS primero (elimina la
@@ -312,11 +312,11 @@ advertencia, más visible en la defensa), luego OIDC.
 
 ## 9. Después de integrar — checklist final
 
-- [ ] `nslookup registro-g2.campus.dpdns.org` → `10.77.2.100`
+- [ ] `nslookup registro-g2.campus.dpdns.org` → `10.77.2.10`
 - [ ] `curl -v https://registro-g2.campus.dpdns.org:9443/...` → cert válido
 - [ ] Login con cuenta institucional real funciona de punta a punta
 - [ ] `cuentas` tiene los `sub` de los usuarios de prueba
 - [ ] Las 3 redirect URIs registradas coinciden con la URL real
-- [ ] La app sigue accesible por `https://10.77.2.100:9443` (fallback)
+- [ ] La app sigue accesible por `https://10.77.2.10:9443` (fallback)
 - [ ] Otros grupos pueden entrar por el dominio nuevo
 - [ ] Actualizar `docs/vpn/DESPLIEGUE-VPN.md` con el estado final

@@ -47,7 +47,7 @@ MODE_FILES = {
 # Campos por modo: (clave_config, etiqueta, default)
 FIELDS = {
     "intranet": [
-        ("ip_vpn",        "IP VPN del equipo",            "10.77.2.100"),
+        ("ip_vpn",        "IP VPN del equipo",            "10.77.2.10"),
         ("dominio",       "Dominio (vacío = {ip}.nip.io)", ""),
         ("puerto_http",   "Puerto HTTP",                  "8080"),
         ("puerto_https",  "Puerto HTTPS",                 "9443"),
@@ -389,6 +389,13 @@ def flow_intranet(cfg, log):
     else:
         log("  ⚠ no se detectó IP 10.77.x — ¿VPN conectada? Se usa la del campo")
 
+    # Esquema docente: 2-99 = IPs fijas de servidores, 100-253 = clientes DHCP
+    ultimo_octeto = ip.rsplit(".", 1)[-1]
+    if ultimo_octeto.isdigit() and int(ultimo_octeto) >= 100:
+        log("  ⚠ IP del rango DINÁMICO de clientes (100-253). El docente"
+            " recomienda IP fija 2-99 para servidores — ver"
+            " docs/vpn/PLAN-IP-FIJAS-GRUPO2.md y scripts/vpn/")
+
     # 4) .env
     log("[4/5] Actualizando .env…")
     issuer = f"http://{ip}:{kc_p}/realms/tpi115"
@@ -405,6 +412,9 @@ def flow_intranet(cfg, log):
         "AUTH_ISSUER": issuer,
         "HTTP_PORT": http_p,
         "HTTPS_PORT": https_p,
+        "CORS_ALLOWED_ORIGINS": (
+            f"https://{ip}:{https_p},https://{dominio}:{https_p},"
+            f"https://localhost:{https_p},http://localhost:5173"),
     })
     for c in cambios:
         log(f"  ~ {c}")
@@ -441,11 +451,14 @@ def flow_intranet(cfg, log):
                         retries=5, delay=4)
         log(f"  keycloak :{kc_p} → {'✓' if ok_kc else '✗'}")
 
-    # avisos si la IP cambió
+    # avisos si la IP no está cubierta por el cert
     sans = cert_sans()
-    if ip != "10.77.2.100" or (sans and ip not in sans):
-        log("⚠ La IP/domino puede no estar cubierto por el cert — "
-            "usa 'Regenerar cert' y 'Actualizar Keycloak' si hace falta")
+    if sans is not None and ip not in sans:
+        log("⚠ el cert NO cubre la IP actual — usa 'Regenerar cert' "
+            "(y 'Actualizar Keycloak' si aplica)")
+    elif sans is None:
+        log("⚠ no se pudo leer deploy/certs/server.crt — verifica el cert "
+            "con 'Regenerar cert' si el navegador marca error")
     return ok_local or ok_ip
 
 
@@ -682,7 +695,7 @@ class App(tk.Tk):
             self._log("El modo internet usa cert real — no mkcert")
             return
         cfg = self._cfg()
-        ip = cfg.get("ip_vpn") or "10.77.2.100"
+        ip = cfg.get("ip_vpn") or "10.77.2.10"
         dominio = cfg.get("dominio") or ""
         threading.Thread(target=regen_cert,
                          args=(ip, dominio, log), daemon=True).start()
@@ -692,7 +705,7 @@ class App(tk.Tk):
             self._log("Keycloak local solo aplica a intranet")
             return
         cfg = self._cfg()
-        ip = cfg.get("ip_vpn") or "10.77.2.100"
+        ip = cfg.get("ip_vpn") or "10.77.2.10"
         https_p = cfg.get("puerto_https") or "9443"
         dominio = cfg.get("dominio") or f"{ip}.nip.io"
         uris = [f"https://{ip}:{https_p}/*",
@@ -710,7 +723,7 @@ class App(tk.Tk):
         if self.mode.get() == "intranet":
             dominio = (cfg.get("dominio") or "").strip()
             https_p = cfg.get("puerto_https") or "9443"
-            host = dominio or (cfg.get("ip_vpn") or "10.77.2.100")
+            host = dominio or (cfg.get("ip_vpn") or "10.77.2.10")
             if ":" not in host:
                 host = f"{host}:{https_p}"
         else:

@@ -15,7 +15,7 @@
 
 ```
                         ┌─────────────────────────────────────┐
-                        │   PC coordinador 10.77.2.100        │
+                        │   PC coordinador 10.77.2.10        │
                         │   (servidor Docker)                 │
                         │                                     │
   Internet público ────►│  ❌ NO HAY RUTA (modo INTRANET)     │
@@ -56,7 +56,7 @@ flowchart LR
 
 | Quién se conecta | Desde dónde | Vía | Estado |
 |---|---|---|---|
-| Integrante del grupo | Su PC / laptop | VPN SoftEther → `https://10.77.2.100:9443` | ✅ hoy |
+| Integrante del grupo | Su PC / laptop | VPN SoftEther → `https://10.77.2.10:9443` | ✅ hoy |
 | Integrante del grupo | Su teléfono | VPN SoftEther móvil → misma URL → PWA | ✅ hoy |
 | Coordinador / admin | El propio PC servidor | `https://localhost:9443` (sin VPN) | ✅ hoy |
 | Otro sistema (Colecturía…) | Dentro de la red campus | API `Bearer svc_…` | ✅ hoy |
@@ -112,17 +112,17 @@ En SoftEther VPN Client: **Add VPN Connection** (doble clic) y llenar:
 ### Paso 4 — Abrir la app
 
 ```
-https://10.77.2.100:9443
+https://10.77.2.10:9443
 ```
 
 - El navegador mostrará **"No es seguro"** por el certificado autofirmado
   (el cert cubre `localhost`, no la IP). Es normal: **Avanzado →
   Continuar** una vez por dispositivo.
-- Alternativas equivalentes: `https://10.77.2.100.nip.io:9443`,
+- Alternativas equivalentes: `https://10.77.2.10.nip.io:9443`,
   `https://registro-g2.duckdns.org:9443`.
-- `http://10.77.2.100:8080` también funciona — nginx redirige a :9443.
+- `http://10.77.2.10:8080` también funciona — nginx redirige a :9443.
 
-> **Si `10.77.2.100` no responde**: el PC del coordinador reconectó la VPN
+> **Si `10.77.2.10` no responde**: el PC del coordinador reconectó la VPN
 > y el DHCP le dio otra IP. La URL nueva es `https://10.77.2.<nueva>:9443`
 > — se verifica con `ipconfig` en el equipo servidor y se avisa al grupo
 > (`../manuales/riesgos.md` §2.4).
@@ -130,7 +130,7 @@ https://10.77.2.100:9443
 ### Paso 5 — Iniciar sesión (OIDC)
 
 1. Botón **"Iniciar sesión con tu cuenta institucional"**.
-2. El navegador salta al **Keycloak local** (`http://10.77.2.100:8081`,
+2. El navegador salta al **Keycloak local** (`http://10.77.2.10:8081`,
    realm `tpi115`) — pides usuario y clave del realm.
 3. Keycloak devuelve a la app ya autenticado.
 4. Tu rol decide qué ves: ESTUDIANTE ve solo su expediente; ENCARGADO y
@@ -149,15 +149,15 @@ https://10.77.2.100:9443
 ipconfig | findstr "10.77.2"
 
 :: 2. La app responde? (desde el mismo equipo, con VPN)
-curl -k https://10.77.2.100:9443/api/v1/health     :: {"status":"ok"}
-curl -k https://10.77.2.100:9443/api/v1/info       :: node_id app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/health     :: {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/info       :: node_id app1/2/3
 ```
 
 ---
 
 ## 2. INTRANET — desde el PC del coordinador (el servidor mismo)
 
-El equipo `10.77.2.100` **es la máquina donde corre Docker**. No necesita
+El equipo `10.77.2.10` **es la máquina donde corre Docker**. No necesita
 VPN para entrar a sí mismo:
 
 | URL | Notas |
@@ -175,7 +175,7 @@ En este equipo también corre el **Keycloak** del login OIDC:
 
 | URL | Qué es |
 |---|---|
-| `http://10.77.2.100:8081` | Consola admin de Keycloak (`/admin`) — realm `tpi115` |
+| `http://10.77.2.10:8081` | Consola admin de Keycloak (`/admin`) — realm `tpi115` |
 | `http://localhost:8081` | Ídem desde el propio servidor |
 
 La consola admin pide `admin` + la clave bootstrap
@@ -190,7 +190,7 @@ La consola admin pide `admin` + la clave bootstrap
    App Store) y crear la misma conexión: `vpn-ues.vpnazure.net:443`,
    hub `HUB_GRUPO2`, tu `g2_*`.
 2. Conectar la VPN en el teléfono.
-3. Abrir `https://10.77.2.100:9443` en el navegador → aceptar el cert.
+3. Abrir `https://10.77.2.10:9443` en el navegador → aceptar el cert.
 4. **Instalar la PWA**: "Agregar a pantalla de inicio" / "Instalar app" →
    ícono **"Carné UES"** que abre a pantalla completa.
 5. La PWA funciona **offline para lecturas** (caché NetworkFirst ~5 min);
@@ -209,7 +209,7 @@ Sistemas como Colecturía/Biblioteca consultan la app **sin sesión de
 usuario**, con credencial de servicio:
 
 ```sh
-curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual \
+curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
   -H "Authorization: Bearer svc_<servicio>_<sufijo>"
 ```
 
@@ -283,7 +283,7 @@ La migración es **100% configuración, cero código**:
 | Aspecto | INTRANET (hoy) | INTERNET (futuro) |
 |---|---|---|
 | Alcance | Solo dentro de `HUB_GRUPO2` / localhost | Cualquier internet |
-| URL | `https://10.77.2.100:9443` (IP) | `https://registro-g2.campus.dpdns.org` |
+| URL | `https://10.77.2.10:9443` (IP) | `https://registro-g2.campus.dpdns.org` |
 | Certificado | Autofirmado/mkcert (advertencia) | Válido (Let's Encrypt / CA campus) |
 | Login | Keycloak local `tpi115` (STUB de respaldo) | IdP institucional `campus` |
 | Integraciones | `STUB` (`stubs_map.json`) | `REAL` (APIs del campus) |
@@ -297,7 +297,7 @@ La migración es **100% configuración, cero código**:
 | Síntoma | Causa probable | Dónde está el detalle |
 |---|---|---|
 | VPN conecta pero no hay IP `10.77.x.x` | Virtual Hub mal elegido o adaptador no creado | §1 paso 2–3 |
-| `10.77.2.100` no responde para todos | IP del servidor cambió / PC apagado / Docker caído | `riesgos.md` §1, §2.4 |
+| `10.77.2.10` no responde para todos | IP del servidor cambió / PC apagado / Docker caído | `riesgos.md` §1, §2.4 |
 | "No seguro" en el navegador | Cert autofirmado (no cubre la IP) | §1 paso 4 — normal, aceptar una vez |
 | En `localhost:9443` no hay advertencia | El cert sí cubre localhost | §2 |
 | Login OIDC no vuelve a la app | Redirect URI no registrada / Keycloak caído | `riesgos.md` §4; `proc. 12` §6 |

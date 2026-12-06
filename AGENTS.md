@@ -13,6 +13,10 @@
   `database/seed/seed_data_v2.py`, escenarios STUB en
   `database/stubs/stubs_map.json`, credenciales generadas en
   `database/secrets/` (gitignored).
+- VPN UES: red plana `10.77.0.0/16` (toda `10.77.x.x` se ve entre grupos).
+  Esquema docente: servidores con IP fija `10.77.2.2–99`, clientes DHCP
+  `100–253`. Plan del grupo en `docs/vpn/PLAN-IP-FIJAS-GRUPO2.md`
+  (servidor `10.77.2.10`; script `scripts/vpn/Fijar-IP-VPN.bat`).
 - Despliegue: `deploy/docker-compose.yml` + overrides por entorno. Nginx sirve
   estáticos y balancea a app1/2/3 (round-robin). Certificados en `deploy/certs/`
   (autofirmado si faltan; mkcert recomendado).

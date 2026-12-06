@@ -17,7 +17,7 @@ flowchart LR
         SRV["VPN Server SoftEther"]
         G2["HUB_GRUPO2<br/>SecureNAT"]
     end
-    subgraph Equipo["Equipo coordinador 10.77.2.100"]
+    subgraph Equipo["Equipo coordinador 10.77.2.10"]
         HOST["Host Windows<br/>vpnserver_x64 :443"]
         DK["Docker Desktop"]
     end
@@ -30,10 +30,10 @@ flowchart LR
 | Componente | Detalle | Referencia |
 |---|---|---|
 | VPN Server UES | `vpn-ues.vpnazure.net:443` (140.84.162.54) — infraestructura del aula | `../vpn/` |
-| Hub del grupo | `HUB_GRUPO2`, usuario `g2_david_hernandez`, SecureNAT DHCP `10.77.2.100–200` | `../vpn/DESPLIEGUE-VPN.md` |
+| Hub del grupo | `HUB_GRUPO2`, usuario `g2_david_hernandez`, SecureNAT DHCP `10.77.2.100–200` (servidor con IP fija `10.77.2.10` — `../vpn/PLAN-IP-FIJAS-GRUPO2.md`) | `../vpn/DESPLIEGUE-VPN.md` |
 | Servidor SoftEther local | `vpnserver_x64` en el host — ocupa el **:443**, por eso nginx usa 9443 | riesgos.md §7 |
 | Docker Desktop | Redes `frontend`/`backend`, volúmenes, healthchecks | `inventario.md` |
-| DNS | IP directa `10.77.2.100`; `10.77.2.100.nip.io` (wildcard); DuckDNS opcional; `KC_HOSTNAME` para el IdP | `../manuales/riesgos.md` §3 |
+| DNS | IP directa `10.77.2.10`; `10.77.2.10.nip.io` (wildcard); DuckDNS opcional; `KC_HOSTNAME` para el IdP | `../manuales/riesgos.md` §3 |
 
 ## 3. Matriz de puertos
 
@@ -74,11 +74,11 @@ flowchart LR
 
 | Nombre | Resuelve a | Uso |
 |---|---|---|
-| `10.77.2.100` | IP VPN del servidor | URL directa del grupo |
-| `10.77.2.100.nip.io` | misma IP (wildcard DNS público) | Dominio provisional sin registro |
+| `10.77.2.10` | IP VPN del servidor | URL directa del grupo |
+| `10.77.2.10.nip.io` | misma IP (wildcard DNS público) | Dominio provisional sin registro |
 | `*.duckdns.org` | IP dinámica | Alternativa si nip.io falla |
 | `app.intranet.local` / `app.ejemplo.com` | — | Defaults de los overrides compose |
-| `KC_HOSTNAME` | `http://10.77.2.100:8081` | Issuer OIDC del Keycloak local |
+| `KC_HOSTNAME` | `http://10.77.2.10:8081` | Issuer OIDC del Keycloak local |
 
 ## 6. Qué cambiar si…
 

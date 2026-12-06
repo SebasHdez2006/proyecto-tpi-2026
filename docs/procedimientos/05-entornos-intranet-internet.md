@@ -28,7 +28,7 @@ Los dos modos de despliegue lado a lado:
 ```mermaid
 flowchart LR
     subgraph intranet["INTRANET — activo hoy"]
-        I1["VPN 10.77.2.100<br/>HTTPS :9443"]
+        I1["VPN 10.77.2.10<br/>HTTPS :9443"]
         I2["cert autofirmado / CA interna"]
         I3["IdP: Keycloak local :8081<br/>(campus pendiente)"]
         I4["APP_ENV_MODE=INTRANET<br/>APP_ENTORNO=DESARROLLO/PRUEBAS<br/>INTEGRACION_MODO=STUB"]
@@ -44,7 +44,7 @@ flowchart LR
 
 ## 1. Modo INTRANET (el que usamos hoy)
 
-**Contexto**: la app corre en la VPN del aula (`10.77.2.100`), dentro de la
+**Contexto**: la app corre en la VPN del aula (`10.77.2.10`), dentro de la
 red del campus. Identidad prevista: Keycloak propio del ecosistema
 `idp.campus.dpdns.org` (aún pendiente del docente).
 
@@ -56,7 +56,7 @@ APP_ENTORNO=DESARROLLO          # o PRUEBAS para la defensa
 INTEGRACION_MODO=STUB
 IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
-AUTH_ISSUER=http://10.77.2.100:8081/realms/tpi115   # = KC_HOSTNAME del IdP local
+AUTH_ISSUER=http://10.77.2.10:8081/realms/tpi115   # = KC_HOSTNAME del IdP local
 ```
 
 > El IdP es el **Keycloak local** (perfil `idp`, `:8081`); el campus
@@ -108,7 +108,7 @@ CORS_ALLOWED_ORIGINS=https://<dominio>
 
 | Aspecto | INTRANET (hoy) | INTERNET (futuro) |
 |---|---|---|
-| URL | `https://10.77.2.100:9443` | `https://<dominio>/` |
+| URL | `https://10.77.2.10:9443` | `https://<dominio>/` |
 | Cert | autofirmado / mkcert / CA interna | Let's Encrypt válido |
 | Login | STUB (identificador) → OIDC campus pendiente | OIDC real obligatorio |
 | Cookies `Secure` | off | on |
@@ -159,10 +159,10 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
 ```
 
 - Levanta Keycloak 26 (`quay.io/keycloak/keycloak`) en `keycloak:8080`
-  (interno) → publicado en **`http://10.77.2.100:8081`** del host.
-- `KC_HOSTNAME=http://10.77.2.100:8081` → el `iss` de los tokens usa esa
+  (interno) → publicado en **`http://10.77.2.10:8081`** del host.
+- `KC_HOSTNAME=http://10.77.2.10:8081` → el `iss` de los tokens usa esa
   dirección (estable para validar `AUTH_ISSUER`).
-- Admin: `http://10.77.2.100:8081/admin` (credenciales en
+- Admin: `http://10.77.2.10:8081/admin` (credenciales en
   `secrets/credenciales.md` §4, ajustables con `KC_ADMIN`/`KC_ADMIN_PASSWORD`).
 - Puerto **8081** elegido porque `HTTP_PORT=8080` es de nginx (resuelto).
 - Sirve para probar el flujo OIDC **real** (no STUB) en local antes de

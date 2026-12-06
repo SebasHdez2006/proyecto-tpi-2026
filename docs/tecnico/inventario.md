@@ -38,7 +38,7 @@
 
 | Acceso | URL | Notas |
 |---|---|---|
-| App (grupo, VPN) | `https://10.77.2.100:9443` | IP VPN del servidor; cert autofirmado |
+| App (grupo, VPN) | `https://10.77.2.10:9443` | IP VPN del servidor; cert autofirmado |
 | App (localhost servidor) | `https://localhost:9443` | Desde el propio equipo |
 | App (dev local) | `https://localhost` / `:8443` según compose | Override `dev` |
 | Redirect HTTP | `http://…:8080` → 301 a `:9443` | — |
@@ -46,7 +46,7 @@
 | Health | `/api/v1/health` · `/api/v1/info` · `/nginx-health` | Verificación |
 | Keycloak | `http://<IP-VPN>:8081` (admin `/admin`) | Solo perfil `idp` |
 | Monitor CRUD | `http://localhost:8090` | Solo host |
-| Dominios alternos | `10.77.2.100.nip.io`, DuckDNS | DNS wildcard / dinámico |
+| Dominios alternos | `10.77.2.10.nip.io`, DuckDNS | DNS wildcard / dinámico |
 
 ## 5. Versiones clave del stack
 

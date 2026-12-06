@@ -110,7 +110,7 @@ docker compose restart app1 app2 app3
 
 ```sh
 docker compose exec postgres psql -U tpi115 -d tpi115 -c "SELECT count(*) FROM titulares; SELECT count(*) FROM cuentas;"
-curl -k https://10.77.2.100:9443/api/v1/health
+curl -k https://10.77.2.10:9443/api/v1/health
 ```
 
 ## 4. Restaurar todo desde cero (desastre total)

@@ -15,7 +15,7 @@ flowchart LR
     subgraph B["B. Nuevo integrante"]
         B1["Instala SoftEther VPN Client"] --> B2["Conexión:<br/>vpn-ues.vpnazure.net:443<br/>hub HUB_GRUPO2"]
         B2 --> B3["Login VPN con g2_*"]
-        B3 --> B4["Abre https://10.77.2.100:9443<br/>(acepta cert autofirmado)"]
+        B3 --> B4["Abre https://10.77.2.10:9443<br/>(acepta cert autofirmado)"]
         B4 --> B5["Login app: ST24xxx<br/>u OIDC si aplica"]
     end
     A2 -.->|"datos de acceso"| B2
@@ -45,7 +45,7 @@ UserPasswordSet g2_nombre_apellido # asigna clave
 | Hub | `HUB_GRUPO2` |
 | Usuario VPN | `g2_<su_nombre>` (el que creaste) |
 | Clave VPN | la que asignaste |
-| URL de la app | `https://10.77.2.100:9443` |
+| URL de la app | `https://10.77.2.10:9443` |
 | Login de prueba | `estudiante_test` / `encargado_test` / `admin_test` o cualquier `ST24xxx` |
 
 ### 3. Verificar que quedó bien
@@ -83,7 +83,7 @@ ipconfig | findstr "10.77"     # debe mostrar 10.77.2.x
 
 ### 4. Abrir la app
 
-1. Navegador → `https://10.77.2.100:9443`
+1. Navegador → `https://10.77.2.10:9443`
 2. **Aceptar la advertencia del certificado** (es autofirmado — una vez por
    dispositivo; opción "Avanzado → Continuar").
 3. Login con el identificador de prueba que te dieron.
@@ -99,7 +99,7 @@ ipconfig | findstr "10.77"     # debe mostrar 10.77.2.x
 |---|---|
 | No conecta a la VPN | Verificar servidor `vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`, usuario/clave correctos |
 | Conecta pero `ipconfig` no muestra 10.77 | Reconectar; revisar que el adaptador SoftEther esté activo |
-| La app no carga | Verificar VPN activa + URL `https://10.77.2.100:9443` exacta |
+| La app no carga | Verificar VPN activa + URL `https://10.77.2.10:9443` exacta |
 | "Certificado no seguro" | Es autofirmado → Avanzado → Continuar (normal en la PoC) |
 | Login rechazado | Usar un identificador del seed (`estudiante_test`, `ST24001`…) |
 | Otro grupo no lo ve | Debe estar en `HUB_GRUPO2` — no en `VPNTests` ni otro hub |
@@ -112,13 +112,13 @@ Para la prueba formal de la guía (otro equipo consume tu API):
    (o el docente le da acceso).
 2. Desde su equipo:
    ```sh
-   curl -k https://10.77.2.100:9443/api/v1/info      # debe rotar nodos
-   curl -k https://10.77.2.100:9443/api/v1/health    # ok
-   curl -k -X POST https://10.77.2.100:9443/api/v1/sesion \
+   curl -k https://10.77.2.10:9443/api/v1/info      # debe rotar nodos
+   curl -k https://10.77.2.10:9443/api/v1/health    # ok
+   curl -k -X POST https://10.77.2.10:9443/api/v1/sesion \
      -H "Content-Type: application/json" \
      -d '{"code":"estudiante_test","code_verifier":"v"}'   # cookies
    # API de servicio (Bearer): la clave está en database/secrets/service_credentials.local.txt
-   #   → curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual \
+   #   → curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
    #        -H "Authorization: Bearer $(grep '^colecturia_test=' ../../database/secrets/service_credentials.local.txt | cut -d= -f2)"
    ```
 3. Documentar la evidencia (capturas) para la defensa.

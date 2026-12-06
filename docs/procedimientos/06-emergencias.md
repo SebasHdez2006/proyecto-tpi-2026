@@ -22,7 +22,7 @@ docker compose -f deploy/docker-compose.yml ps
 curl -k https://localhost:9443/api/v1/health
 
 # 4. ¿Responde por la IP VPN?
-curl -k https://10.77.2.100:9443/api/v1/health
+curl -k https://10.77.2.10:9443/api/v1/health
 ```
 
 | Resultado | Significado | Ir a |
@@ -42,7 +42,7 @@ flowchart TD
     Q2 -->|"no"| S2["§2 Contenedores caídos<br/>logs + compose up -d"]
     Q2 -->|"sí"| Q3{"curl :9443/api/v1/health<br/>local responde?"}
     Q3 -->|"no"| S3["§2 App/puerto<br/>HTTPS_PORT=9443 si 443 ocupado"]
-    Q3 -->|"sí"| Q4{"curl por 10.77.2.100<br/>responde?"}
+    Q3 -->|"sí"| Q4{"curl por 10.77.2.10<br/>responde?"}
     Q4 -->|"no"| S4["§3 Red/firewall<br/>o DHCP cambió la IP"]
     Q4 -->|"sí"| S5["§4 Login/sesión/IdP<br/>AUTH_* + cuentas"]
 ```
@@ -92,7 +92,7 @@ docker compose up -d --build # levanta de nuevo
 
 | Síntoma | Causa | Solución |
 |---|---|---|
-| `curl localhost:9443` OK, `curl 10.77.2.100:9443` falla | nginx no bindea la IP VPN | Docker publica en `0.0.0.0` → debería funcionar; revisar firewall |
+| `curl localhost:9443` OK, `curl 10.77.2.10:9443` falla | nginx no bindea la IP VPN | Docker publica en `0.0.0.0` → debería funcionar; revisar firewall |
 | Otros equipos no abren la URL | Firewall Windows bloquea 9443 | Regla inbound para 9443 (proc.04 §4) |
 | "Connection refused" desde otro equipo | VPN no enruta a tu IP | Verificar que el otro equipo está en `HUB_GRUPO2` y su IP es `10.77.2.x` |
 | Timeout | Red VPN lenta o servidor caído | Probar `ping 10.77.2.1` (gateway) — si no responde, problema de la VPN de la UES |
@@ -187,7 +187,7 @@ Antes de pedir ayuda, junta esta info:
 ```sh
 docker compose -f deploy/docker-compose.yml ps
 docker compose logs --tail=30 app1 nginx postgres redis
-curl -k https://10.77.2.100:9443/api/v1/health
+curl -k https://10.77.2.10:9443/api/v1/health
 ipconfig | findstr "10.77"
 git log --oneline -5
 ```

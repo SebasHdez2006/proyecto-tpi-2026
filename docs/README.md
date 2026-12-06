@@ -98,7 +98,7 @@
 |---|---|
 | [`curso/fase0/`](curso/fase0/) | Diseño de referencia: selección tecnológica, herramientas, arquitectura objetivo y reporte de la PoC. |
 | [`curso/etapas/`](curso/etapas/) | Informes por etapa del curso (requisitos, análisis, diseño, pruebas, instalación). |
-| [`vpn/`](vpn/) | Documentos del entorno VPN SoftEther de la UES y del ecosistema `campus.dpdns.org`, más el registro del despliegue realizado. |
+| [`vpn/`](vpn/) | Documentos del entorno VPN SoftEther de la UES y del ecosistema `campus.dpdns.org`, más el registro del despliegue realizado y el plan de IPs fijas del grupo. |
 
 ## Lectura sugerida
 

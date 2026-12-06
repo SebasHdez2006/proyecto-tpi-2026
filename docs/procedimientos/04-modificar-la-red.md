@@ -71,10 +71,17 @@ Manager si es el cliente) → conectar al servidor → hub `HUB_GRUPO2` →
    su usuario y clave.
 3. Él instala SoftEther Client, crea la conexión y conecta → recibe IP
    `10.77.2.x` por DHCP.
-4. Entra a `https://10.77.2.100:9443` (acepta cert autofirmado una vez).
+4. Entra a `https://10.77.2.10:9443` (acepta cert autofirmado una vez).
 5. Login STUB con un identificador de prueba o su cuenta.
 
-## 2. La IP del equipo (10.77.2.100) — qué pasa si cambia
+## 2. La IP del equipo (10.77.2.10) — qué pasa si cambia
+
+> **Actualización dic-2026**: el docente definió el esquema de IPs — los
+> **servidores deben usar IP fija** del rango `10.77.2.2–99` asignada al
+> adaptador VPN (el DHCP `100–253` es para clientes). Plan y procedimiento:
+> [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md)
+> (servidor `10.77.2.10`). Esta sección queda como referencia del
+> comportamiento con IP dinámica.
 
 La IP la asigna el **SecureNAT del hub** por DHCP en el rango
 `10.77.2.100–200`. Al reconectar la VPN puede cambiar.
@@ -96,12 +103,10 @@ La URL de la app cambia con ella. Opciones:
 # https://10.77.2.X:9443  (donde X es la nueva)
 ```
 
-**b) Pedir IP fija al admin del hub** — en vpncmd como admin del hub:
-```
-# Listar/ajustar el DHCP del SecureNAT virtual hub
-# (los comandos exactos dependen de la config del hub —
-#  ver Guia_Prueba_VPN_SoftEther_UES.md sección de administración)
-```
+**b) Fijar IP estática en el adaptador VPN** — el docente confirmó que el
+rango `10.77.2.2–99` está reservado para servidores: se asigna directo al
+adaptador virtual desde `ncpa.cpl` o con `scripts/vpn/Fijar-IP-VPN.bat`.
+Ver [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md).
 
 **c) Si hay DNS del grupo** — actualizar el registro A al nuevo valor
 (ver §3).
@@ -115,7 +120,8 @@ docente (ver proc. 01 §1). Mientras tanto, la app se accede por IP.
 ### Crear/actualizar un registro (cuando aplique)
 
 - **Panel web**: `http://dns.campus.dpdns.org:5380` → login → zona →
-  Add/Edit Record → tipo `A`, valor `10.77.2.100`.
+  Add/Edit Record → tipo `A`, valor = IP del servidor (`10.77.2.10` cuando
+  se aplique la IP fija — ver `../vpn/PLAN-IP-FIJAS-GRUPO2.md`).
 - **API** (con token): `POST /api/zones/records/add` (ver proc. 01 §1B).
 
 > Si la IP cambia y ya existe el registro DNS, **actualizarlo** al nuevo
@@ -181,7 +187,7 @@ taskkill /F /IM vpnserver_x64.exe
 ```
 
 Luego `HTTPS_PORT=443` en `deploy/.env` + `docker compose up -d` → la app
-queda en `https://10.77.2.100/` (URL limpia, sin `:9443`).
+queda en `https://10.77.2.10/` (URL limpia, sin `:9443`).
 
 > ⚠️ Solo hazlo si estás seguro de que ese servidor local no lo necesita
 > nadie del equipo — podría ser parte de otra práctica.
@@ -203,8 +209,8 @@ que te conecta a la VPN de la UES). Ocupa el 443.
 | Situación | Acción |
 |---|---|
 | Compañero no conecta a la VPN | Verificar usuario existe en hub (`UserList`), clave correcta, servidor `vpn-ues.vpnazure.net:443` |
-| Compañero conecta pero no abre la app | Verificar que está en `HUB_GRUPO2` (no otro hub), que la IP es `10.77.2.x`, probar `https://10.77.2.100:9443/api/v1/health` |
-| IP del coordinador cambió | Compartir nueva URL; si hay DNS, actualizar registro A |
+| Compañero conecta pero no abre la app | Verificar que está en `HUB_GRUPO2` (no otro hub), que la IP es `10.77.2.x`, probar `https://10.77.2.10:9443/api/v1/health` |
+| IP del coordinador cambió | Compartir nueva URL; si hay DNS, actualizar registro A — o mejor, fijar IP estática (`../vpn/PLAN-IP-FIJAS-GRUPO2.md`) |
 | Nadie entra a la app | `docker compose ps` + `curl localhost:9443` local → si local funciona, es red/firewall; si no, es Docker |
 | Quiero cambiar el puerto | `deploy/.env` + `docker compose up -d` (§4) |
 | Quiero liberar el 443 | Detener `vpnserver_x64` (§4/§5) |

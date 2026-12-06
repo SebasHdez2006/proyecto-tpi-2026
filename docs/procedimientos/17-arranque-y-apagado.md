@@ -3,7 +3,7 @@
 > Caso: **se apagó el PC** (o se va a apagar). Este equipo hospeda TODO el
 > sistema del grupo dentro de la VPN — es un solo punto de fallo. Este
 > manual cubre: (a) el orden exacto de encendido desde que prendes el PC,
-> (b) qué hacer si la IP VPN `10.77.2.100` cambió, y (c) los escenarios
+> (b) qué hacer si la IP VPN `10.77.2.10` cambió, y (c) los escenarios
 > típicos de apagado.
 >
 > Complementa: proc. 04 (red/VPN), proc. 06 (emergencias), proc. 09
@@ -18,7 +18,7 @@ cd deploy
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
   --profile idp up -d                           # 3. levantar TODO
 curl -k https://localhost:9443/api/v1/health    # 4. verificar
-# abrir https://10.77.2.100:9443 y login        # 5. probar + avisar al grupo
+# abrir https://10.77.2.10:9443 y login        # 5. probar + avisar al grupo
 ```
 
 Si la IP ya no es `.100`, **no sigas** — ve a §5 antes de verificar nada.
@@ -45,7 +45,7 @@ flowchart TB
     WIN --> SE --> REM
     WIN --> SV
     EQUIPO["Equipos del grupo<br/>10.77.2.x"] --> SE
-    EQUIPO -->|"https://10.77.2.100:9443"| NGX
+    EQUIPO -->|"https://10.77.2.10:9443"| NGX
 ```
 
 **Consecuencia**: si este PC se apaga, la app, el IdP local, la BD y las
@@ -97,17 +97,17 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml ps   # 7 contenedores Up
 curl -k https://localhost:9443/api/v1/health        # local, sin VPN
-curl -k https://10.77.2.100:9443/api/v1/health      # por la IP VPN
+curl -k https://10.77.2.10:9443/api/v1/health      # por la IP VPN
 ```
 
 - [ ] Todos los contenedores `Up`/`healthy` (nginx, app×3, postgres, redis, keycloak)
 - [ ] Health responde `ok` por ambas vías
-- [ ] Login E2E en `https://10.77.2.100:9443` (usuario de prueba)
+- [ ] Login E2E en `https://10.77.2.10:9443` (usuario de prueba)
 - [ ] Keycloak responde: `http://localhost:8081/realms/tpi115/.well-known/openid-configuration`
 
 ### Paso 4 — Avisar al grupo
 
-Mensaje corto: *"Sistema arriba — https://10.77.2.100:9443"* (o la nueva IP
+Mensaje corto: *"Sistema arriba — https://10.77.2.10:9443"* (o la nueva IP
 si cambió, §5).
 
 ### Qué se auto-arranca y qué no
@@ -175,13 +175,20 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 
 ## 5. Si cambia la IP VPN — mapa de impacto y procedimiento
 
+> **Actualización dic-2026**: el docente aclaró el esquema de IPs de la VPN
+> (red `10.77.0.0/16` plana; `2–99` = IPs **fijas** de servidores,
+> `100–253` = clientes dinámicos). El servidor quedó con IP fija
+> **`10.77.2.10`** — ver
+> [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md).
+> Este § queda como **contingencia** si la IP llegara a cambiar.
+
 ### Por qué pasa
 
 La IP la asigna el **SecureNAT del hub** por DHCP en el rango
 `10.77.2.100–200`. Al desconectar/reconectar la VPN el hub puede asignar
 otra IP del rango — no es un error, es DHCP.
 
-### Mapa de impacto — qué se rompe con `10.77.2.100 → 10.77.2.X`
+### Mapa de impacto — qué se rompe con `10.77.2.10 → 10.77.2.X`
 
 | Elemento | Dónde vive | ¿Rompe? | Acción |
 |---|---|---|---|
@@ -230,8 +237,10 @@ otra IP del rango — no es un error, es DHCP.
 
 ### Cómo evitar que vuelva a pasar
 
-- **IP fija/reserva DHCP** para tu usuario VPN — pedirla al admin del hub
-  `HUB_GRUPO2` (proc. 04 §2b). Es la solución real.
+- **IP fija en el adaptador VPN** — el docente confirmó que el rango
+  `10.77.2.2–99` es para servidores con IP estática asignada al adaptador
+  virtual (ya no hace falta pedírsela al admin del hub). Procedimiento:
+  [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md).
 - **Dominio en vez de IP**: `10.77.2.X.nip.io` ya resuelve solo; si se
   estabiliza una IP, migrar todo a `registro-g2.duckdns.org` (ya está en
   los redirect URIs y SAN del cert) y solo cambiaría el DNS, no la config.
@@ -274,7 +283,7 @@ Configuración manual equivalente (si no usas el launcher):
 [ ] compose up -d con --profile idp ejecutado
 [ ] docker compose ps → nginx + app×3 + postgres + redis + keycloak Up
 [ ] curl -k https://localhost:9443/api/v1/health → ok
-[ ] curl -k https://10.77.2.100:9443/api/v1/health → ok
+[ ] curl -k https://10.77.2.10:9443/api/v1/health → ok
 [ ] Login E2E en la app
 [ ] Avisado al grupo con la URL correcta
 [ ] Si la IP cambió → §5 completo (cert, envs, Keycloak, rebuild, docs)

@@ -13,11 +13,11 @@
 
 | # | URL | Desde dónde | Estado |
 |---|---|---|---|
-| 1 | `https://10.77.2.100:9443` | Cualquier equipo con VPN `HUB_GRUPO2` | ✅ **La oficial** |
-| 2 | `http://10.77.2.100:8080` | Ídem — redirige a :9443 | ✅ |
+| 1 | `https://10.77.2.10:9443` | Cualquier equipo con VPN `HUB_GRUPO2` | ✅ **La oficial** |
+| 2 | `http://10.77.2.10:8080` | Ídem — redirige a :9443 | ✅ |
 | 3 | `https://localhost:9443` | El propio equipo servidor (sin VPN) | ✅ |
 | 4 | `http://localhost:8080` | Ídem — redirige a :9443 | ✅ |
-| 5 | `https://10.77.2.100.nip.io:9443` | VPN (dominio provisional) | ⚠️ evaluado, no oficial |
+| 5 | `https://10.77.2.10.nip.io:9443` | VPN (dominio provisional) | ⚠️ evaluado, no oficial |
 | 6 | PWA instalada | Teléfono con VPN — icono "Carné UES" | ✅ |
 | 7 | `http://localhost:5173` | Dev frontend (Vite) | ✅ dev |
 | 8 | `http://localhost:4173` | Preview del build (`dist/`) | ✅ dev |
@@ -60,14 +60,14 @@ flowchart LR
 
 ### URLs
 
-- **App**: `https://10.77.2.100:9443`
-- **Redirect**: `http://10.77.2.100:8080` → lleva a :9443 automáticamente
-- **Verificar que sigues llegando**: `curl -k https://10.77.2.100:9443/api/v1/health`
+- **App**: `https://10.77.2.10:9443`
+- **Redirect**: `http://10.77.2.10:8080` → lleva a :9443 automáticamente
+- **Verificar que sigues llegando**: `curl -k https://10.77.2.10:9443/api/v1/health`
 
 ### El certificado autofirmado
 
 El cert se generó con `CN=localhost` + SAN `localhost`/`127.0.0.1`
-(**no incluye `10.77.2.100`**) → el navegador avisa "no seguro". Es
+(**no incluye `10.77.2.10`**) → el navegador avisa "no seguro". Es
 esperado y se acepta **una vez por dispositivo**:
 
 - **Chrome/Edge**: click en "Avanzado" → "Continuar a … (no seguro)".
@@ -93,21 +93,21 @@ ser `https://10.77.2.NUEVA:9443` y hay que avisar al grupo.
 
 ### Dominio provisional (evaluado)
 
-`https://10.77.2.100.nip.io:9443` resuelve a la IP (el DNS de la VPN
+`https://10.77.2.10.nip.io:9443` resuelve a la IP (el DNS de la VPN
 resuelve dominios externos) — pero el cert sigue autofirmado, así que
 **no aporta** sobre la IP directa. Queda como opción si se quiere una URL
 "bonita" temporal.
 
 ### Instalar como app (PWA)
 
-En el teléfono con VPN conectada: abrir `https://10.77.2.100:9443` →
+En el teléfono con VPN conectada: abrir `https://10.77.2.10:9443` →
 "Agregar a pantalla de inicio" / "Instalar app". El icono "Carné UES"
 abre la app a pantalla completa; funciona offline para lecturas en caché
 (ver `manuales/usuario.md` §8).
 
 ## 2. Acceso en el propio equipo servidor (sin VPN)
 
-El equipo `10.77.2.100` **es esta misma PC** — con Docker Desktop arriba,
+El equipo `10.77.2.10` **es esta misma PC** — con Docker Desktop arriba,
 el stack responde en localhost sin necesidad de VPN:
 
 | URL | Notas |
@@ -141,7 +141,7 @@ de Vite puede apuntar a la API desplegada (CORS ya permite
 
 ```sh
 cd frontend
-VITE_API_BASE=https://10.77.2.100:9443/api/v1 npm run dev
+VITE_API_BASE=https://10.77.2.10:9443/api/v1 npm run dev
 # → http://localhost:5173  (aceptar el cert autofirmado una vez)
 ```
 
@@ -174,11 +174,11 @@ YA EN USO** (es el IdP real del login actual):
 ```sh
 cd deploy
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
-# → http://10.77.2.100:8081  (credenciales admin en secrets/credenciales.md §4; realm tpi115, cliente carne-pwa)
+# → http://10.77.2.10:8081  (credenciales admin en secrets/credenciales.md §4; realm tpi115, cliente carne-pwa)
 ```
 
 > El Keycloak local mapea **`8081:8080`** (8080 lo ocupa nginx `HTTP_PORT`) y
-> `KC_HOSTNAME=http://10.77.2.100:8081` para que el `iss` sea estable.
+> `KC_HOSTNAME=http://10.77.2.10:8081` para que el `iss` sea estable.
 > Usuarios de prueba: `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
 > (claves en `scripts/oidc/keycloak_setup.py`). Verificación:
 > `python scripts/oidc/test_oidc_e2e.py`.
@@ -214,7 +214,7 @@ en la VPN del grupo y en el localhost del servidor.
 |---|---|---|
 | "No se puede acceder" / timeout | VPN desconectada o usuario `g2_*` inválido | Reconectar SoftEther; verificar usuario/clave (proc. 04) |
 | La IP `.100` ya no responde | El servidor reconectó VPN y cambió de IP | `ipconfig` en el equipo coordinador → nueva URL §1 |
-| Advertencia de cert | Autofirmado (SAN no cubre `10.77.2.100`) | Aceptar una vez por dispositivo (§1) |
+| Advertencia de cert | Autofirmado (SAN no cubre `10.77.2.10`) | Aceptar una vez por dispositivo (§1) |
 | En `localhost:9443` también advierte | Raro — el cert sí cubre localhost | Verificar que `deploy/certs/` tenga el cert generado por el entrypoint |
 | `http://…:8080` no redirige | nginx no levantó o puerto cambiado | `docker compose ps` + `logs nginx`; verificar `HTTP_PORT` en `deploy/.env` |
 | 502 Bad Gateway | Apps arrancando o caídas | Esperar ~30 s tras recreate; `docker compose ps` + `logs app1` |
@@ -224,7 +224,7 @@ en la VPN del grupo y en el localhost del servidor.
 
 ## 7. Checklist "¿por dónde entro?"
 
-- **Soy del grupo, en mi casa/oficina** → VPN `HUB_GRUPO2` → `https://10.77.2.100:9443`
+- **Soy del grupo, en mi casa/oficina** → VPN `HUB_GRUPO2` → `https://10.77.2.10:9443`
 - **Estoy en el PC del coordinador** → `https://localhost:9443` (sin VPN)
 - **Quiero probar la app en mi teléfono** → VPN en el teléfono → misma URL → instalar PWA
 - **Quiero desarrollar el frontend contra datos reales** → `VITE_API_BASE=…:9443/api/v1 npm run dev`

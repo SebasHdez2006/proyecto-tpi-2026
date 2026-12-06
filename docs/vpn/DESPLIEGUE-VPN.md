@@ -13,9 +13,9 @@
 |---|---|
 | Servidor VPN | `vpn-ues.vpnazure.net` / `140.84.162.54:443` (SoftEther) |
 | Hub del grupo | `HUB_GRUPO2` |
-| IP asignada (SecureNAT) | **`10.77.2.100`** (rango DHCP .100–.200) |
-| URL de la app | **`https://10.77.2.100:9443`** |
-| Redirect | `http://10.77.2.100:8080` → `:9443` |
+| IP asignada | **`10.77.2.10` fija** (antes DHCP .100–.200; esquema docente dic-2026 — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md)) |
+| URL de la app | **`https://10.77.2.10:9443`** |
+| Redirect | `http://10.77.2.10:8080` → `:9443` |
 | Certificado | Autofirmado (advertencia aceptable una vez) |
 | Stack | nginx + app1/2/3 + redis + postgres (Docker compose) |
 | Estado | ✅ Desplegado y verificado |
@@ -65,7 +65,7 @@ El ecosistema `campus.dpdns.org` dentro de la VPN:
 ```mermaid
 flowchart LR
     subgraph vpn["VPN HUB_GRUPO2 — 10.77.2.0/24"]
-        GRUPO["Equipo coordinador<br/>10.77.2.100"]
+        GRUPO["Equipo coordinador<br/>10.77.2.10"]
         OTROS["Resto del grupo<br/>.100–.200 DHCP"]
     end
     DNS["dns.campus.dpdns.org:5380<br/>Technitium — DNS interno + externos"]
@@ -75,22 +75,25 @@ flowchart LR
     GRUPO --> DNS
     GRUPO --> IDP
     GRUPO --> REF
-    NUEVO -.->|"A → 10.77.2.100<br/>cuando el docente lo cree"| GRUPO
+    NUEVO -.->|"A → 10.77.2.10<br/>cuando el docente lo cree"| GRUPO
     OTROS --> GRUPO
 ```
 
 ### Pendiente del docente (solicitado)
 
-Para pasar de `10.77.2.100:9443` autofirmado a un dominio real con cert
+Para pasar de `10.77.2.10:9443` autofirmado a un dominio real con cert
 válido e IdP:
 
 1. Dominio `registro-g2.campus.dpdns.org` + credenciales/API token
-   Technitium → registro **A → 10.77.2.100**.
+   Technitium → registro **A → 10.77.2.10**.
 2. Certificado TLS para ese subdominio (emitido por la CA del ecosistema).
 3. Cliente OIDC confidential `registro-g2` en realm `campus` con redirect
-   URIs (`/`, `:9443/`, `https://10.77.2.100:9443/`).
+   URIs (`/`, `:9443/`, `https://10.77.2.10:9443/`).
 4. 2 usuarios de prueba con sus `sub`.
-5. Confirmación de estabilidad de la IP VPN.
+5. ~~Confirmación de estabilidad de la IP VPN~~ → **resuelto por el
+   esquema del docente** (dic-2026): IP fija en el adaptador para
+   servidores (rango `2–99`). Procedimiento:
+   [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md).
 
 Mientras tanto, el sistema funciona completo en modo STUB.
 
@@ -98,9 +101,9 @@ Mientras tanto, el sistema funciona completo en modo STUB.
 
 ```sh
 # Desde el propio equipo (VPN conectada)
-curl -k https://10.77.2.100:9443/api/v1/info     # rota app1/app2/app3
-curl -k https://10.77.2.100:9443/api/v1/health   # {"status":"ok"}
-curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.100:8080/  # -> :9443
+curl -k https://10.77.2.10:9443/api/v1/info     # rota app1/app2/app3
+curl -k https://10.77.2.10:9443/api/v1/health   # {"status":"ok"}
+curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.10:8080/  # -> :9443
 ```
 
 - Balanceo round-robin verificado (4/4/4 en 12 requests).
@@ -114,7 +117,7 @@ curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.100:8080/  # -> :9443
 Cualquier integrante que conecte su cliente SoftEther al hub `HUB_GRUPO2`
 (obtiene IP `10.77.2.x` por DHCP) puede abrir:
 
-- **App**: `https://10.77.2.100:9443` → aceptar advertencia del cert una vez.
+- **App**: `https://10.77.2.10:9443` → aceptar advertencia del cert una vez.
 - **Login STUB**: identificador (`estudiante_test`, `admin_test`, `ST24001`…).
 
 > Si la IP del coordinador cambia al reconectar la VPN, la URL cambia —
@@ -131,8 +134,8 @@ Todo el trabajo está commiteado y pusheado a `origin/main`:
 ## 8. Si el docente no responde a tiempo
 
 Evaluado: se puede usar un **dominio externo provisional** (nip.io/sslip.io
-o DuckDNS) que resuelva a `10.77.2.100` — el DNS de la VPN resuelve dominios
-externos (verificado: `10.77.2.100.nip.io` → `10.77.2.100`).
+o DuckDNS) que resuelva a `10.77.2.10` — el DNS de la VPN resuelve dominios
+externos (verificado: `10.77.2.10.nip.io` → `10.77.2.10`).
 
 **Pero**: el certificado seguiría siendo autofirmado (el obstáculo real es
 el cert, no el DNS) y el login seguiría en STUB. Por eso se decidió

@@ -12,7 +12,7 @@
 
 | Entorno | URL base de la API |
 |---|---|
-| **Intranet (VPN UES)** | `https://10.77.2.100:9443/api/v1` |
+| **Intranet (VPN UES)** | `https://10.77.2.10:9443/api/v1` |
 | Internet (cuando se habilite) | `https://<dominio-del-campus>/api/v1` — se notificará |
 
 - TLS: en la PoC el certificado es **autofirmado/mkcert** — el cliente debe
@@ -173,15 +173,15 @@ En el ambiente de pruebas estos registros siempre existen:
 ```bash
 # INT-03 cuota mensual
 curl -k -H "Authorization: Bearer $SVC_COLECTURIA" \
-  "https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual"
+  "https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual"
 
 # INT-05 datos académicos
 curl -k -H "Authorization: Bearer $SVC_PROCESO" \
-  "https://10.77.2.100:9443/api/v1/estudiantes/ST24001/datos-academicos"
+  "https://10.77.2.10:9443/api/v1/estudiantes/ST24001/datos-academicos"
 
 # INT-08 vigencia de carné
 curl -k -H "Authorization: Bearer $SVC_BIBLIOTECA" \
-  "https://10.77.2.100:9443/api/v1/carnes/EM26001/vigencia"
+  "https://10.77.2.10:9443/api/v1/carnes/EM26001/vigencia"
 ```
 
 En código (cualquier lenguaje): header `Authorization: Bearer <svc_...>`,

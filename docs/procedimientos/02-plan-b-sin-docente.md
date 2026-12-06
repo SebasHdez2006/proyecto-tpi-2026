@@ -6,7 +6,7 @@
 
 ## 0. Qué ya funciona sin nada del docente
 
-El sistema **ya está desplegado y funcional** en `https://10.77.2.100:9443`:
+El sistema **ya está desplegado y funcional** en `https://10.77.2.10:9443`:
 
 - Balanceo app1/2/3, Redis+Postgres, PWA instalable.
 - Login STUB completo (todo el flujo real menos la firma del IdP).
@@ -19,7 +19,7 @@ del navegador), dominio `campus.dpdns.org`, y login con el IdP institucional.
 > **✅ ESTADO (ejecutado):** las 3 opciones ya están aplicadas —
 > **Opción 1** mkcert (cert en `deploy/certs/`, CA pública en
 > `mkcert-rootCA.pem` para instalar en otros equipos), **Opción 2** dominios
-> `10.77.2.100.nip.io` y `registro-g2.duckdns.org` (ambos → `10.77.2.100`),
+> `10.77.2.10.nip.io` y `registro-g2.duckdns.org` (ambos → `10.77.2.10`),
 > **Opción 3** Keycloak local con login OIDC real probado (3 roles). Los
 > pasos de abajo quedan como referencia de cómo se hizo y cómo repetirlo.
 > Detalle en `docs/tecnico/integraciones.md` §5.
@@ -42,7 +42,7 @@ flowchart TD
 **Qué logra**: certificado **sin advertencia** en los dispositivos del
 equipo, sin depender del docente. Es la mejora más barata.
 
-**Qué NO logra**: sigue siendo IP `10.77.2.100:9443`, no es dominio
+**Qué NO logra**: sigue siendo IP `10.77.2.10:9443`, no es dominio
 `campus.dpdns.org`, no es el IdP institucional.
 
 ### Pasos
@@ -56,18 +56,18 @@ mkcert -install
 
 # 3. Generar cert para la IP y localhost
 cd deploy/certs
-mkcert 10.77.2.100 localhost 127.0.0.1
-# Genera: 10.77.2.100+2.pem (cert) y 10.77.2.100+2-key.pem (key)
+mkcert 10.77.2.10 localhost 127.0.0.1
+# Genera: 10.77.2.10+2.pem (cert) y 10.77.2.10+2-key.pem (key)
 
 # 4. Renombrar a lo que nginx espera
-mv "10.77.2.100+2.pem" server.crt
-mv "10.77.2.100+2-key.pem" server.key
+mv "10.77.2.10+2.pem" server.crt
+mv "10.77.2.10+2-key.pem" server.key
 
 # 5. Reiniciar nginx
 cd .. && docker compose restart nginx
 
 # 6. Verificar — ya NO debe advertir
-curl -v https://10.77.2.100:9443/api/v1/health
+curl -v https://10.77.2.10:9443/api/v1/health
 ```
 
 > **Limitación**: solo los dispositivos donde instalaste la CA mkcert
@@ -87,23 +87,23 @@ problema del cert). Sirve para tener una URL presentable.
 
 ```sh
 # nip.io resuelve <IP>.nip.io -> <IP>. No hay que registrar nada.
-# La URL queda: https://10.77.2.100.nip.io:9443
+# La URL queda: https://10.77.2.10.nip.io:9443
 # Si la IP cambia a 10.77.2.105 -> https://10.77.2.105.nip.io:9443
 ```
 
 Para que nginx genere cert con ese nombre, actualizar `deploy/.env`:
 ```ini
-DOMAIN=10.77.2.100.nip.io
+DOMAIN=10.77.2.10.nip.io
 ```
 y reiniciar nginx (el autofirmado se regenera con ese CN/SAN).
 
 > El DNS de la VPN **sí resuelve** dominios externos (verificado:
-> `10.77.2.100.nip.io` → `10.77.2.100`).
+> `10.77.2.10.nip.io` → `10.77.2.10`).
 
 ### Opción 2b — DuckDNS (nombre presentable)
 
 1. Crear cuenta gratis en `https://www.duckdns.org` (login con Google/GitHub).
-2. Crear subdominio `registro-g2` → IP `10.77.2.100`.
+2. Crear subdominio `registro-g2` → IP `10.77.2.10`.
 3. Si la IP cambia, actualizarla en el panel o vía su API:
    `https://www.duckdns.org/update?domains=registro-g2&token=<TOKEN>&ip=10.77.2.x`
 4. `DOMAIN=registro-g2.duckdns.org` en `deploy/.env` + restart nginx.
@@ -122,21 +122,21 @@ de pruebas) ni el dominio/cert del ecosistema.
 # 1. Levantar el perfil idp (Keycloak) — ya mapea 8081:8080 (sin conflicto)
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.intranet.yml --profile idp up -d
 
-# 2. Keycloak admin: http://10.77.2.100:8081/admin
+# 2. Keycloak admin: http://10.77.2.10:8081/admin
 #    (credenciales admin en secrets/credenciales.md §4 — no van en el repo)
 #    Aprovisionar realm 'tpi115' + cliente 'carne-pwa' + usuarios:
 python scripts/oidc/keycloak_setup.py
 
 # 3. Apuntar el backend al Keycloak local en deploy/env/.env:
 IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
-AUTH_ISSUER=http://10.77.2.100:8081/realms/tpi115   # = KC_HOSTNAME (iss real)
+AUTH_ISSUER=http://10.77.2.10:8081/realms/tpi115   # = KC_HOSTNAME (iss real)
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
 AUTH_CLIENT_ID=carne-pwa
 AUTH_CLIENT_SECRET=<el generado por scripts/oidc/keycloak_setup.py — guardar en secrets/credenciales.md>
 AUTH_AUDIENCE=account
 
 # 4. Frontend (build args en deploy/.env → Dockerfile nginx):
-VITE_IDP_AUTHORIZE_URL=http://10.77.2.100:8081/realms/tpi115/protocol/openid-connect/auth
+VITE_IDP_AUTHORIZE_URL=http://10.77.2.10:8081/realms/tpi115/protocol/openid-connect/auth
 VITE_IDP_CLIENT_ID=carne-pwa
 VITE_IDP_REDIRECT_URI=            # vacío = location.origin (IP/nip.io/duckdns)
 
@@ -180,8 +180,8 @@ responda: se cambian valores, no arquitectura.
 ## 4. Checklist plan B
 
 - [ ] Decidir combinación de opciones (sugerido: mkcert + nip.io)
-- [ ] Si mkcert: `mkcert -install` + cert para `10.77.2.100` + reiniciar nginx
-- [ ] Si nip.io: `DOMAIN=10.77.2.100.nip.io` en `deploy/.env` + restart
+- [ ] Si mkcert: `mkcert -install` + cert para `10.77.2.10` + reiniciar nginx
+- [ ] Si nip.io: `DOMAIN=10.77.2.10.nip.io` en `deploy/.env` + restart
 - [ ] Documentar la URL final elegida en `docs/vpn/DESPLIEGUE-VPN.md`
 - [ ] Compartir con el grupo: URL + "aceptar cert" (o CA mkcert si aplica)
 - [ ] Tener listo el guion de defensa (`07-defensa.md`) con la URL real

@@ -7,7 +7,7 @@
 ## 0. Antes de empezar
 
 1. Conecta la **VPN** (`HUB_GRUPO2`) — ver `procedimientos/12-acceso-app.md`.
-2. Abre `https://10.77.2.100:9443` y acepta el certificado una vez.
+2. Abre `https://10.77.2.10:9443` y acepta el certificado una vez.
 3. Ten a la mano las **cuentas de prueba** (`manuales/usuario.md` §1):
    `estudiante_test`, `encargado_test`, `admin_test`…
 4. Para probar en teléfono: misma URL en el navegador móvil (idealmente
@@ -111,7 +111,7 @@ flowchart LR
 | TRA-03 | Error con request_id | Provocar un error (ej. reserva duplicada ERR_CITA_DUPLICADA) | Mensaje claro + `request_id` visible para reportar |
 | TRA-04 | PWA instala | Teléfono → menú navegador → "Agregar a pantalla de inicio" | Icono "Carné UES" abre standalone |
 | TRA-05 | PWA offline lectura | Con PWA instalada y sin red → abrir | El shell carga; lecturas desde caché ≤5 min |
-| TRA-06 | Catálogo /ui | `https://10.77.2.100:9443/?vista=ui` | Página de componentes (colores, botones, iconos, carné) — herramienta interna |
+| TRA-06 | Catálogo /ui | `https://10.77.2.10:9443/?vista=ui` | Página de componentes (colores, botones, iconos, carné) — herramienta interna |
 | TRA-07 | Datos actualizados | Editar contacto en Expediente → volver a Inicio | Los cambios se reflejan sin recargar manual |
 | TRA-08 | Sesión expira | Dejar la app >8h o cerrar sesión del todo | Pide login de nuevo limpiamente |
 

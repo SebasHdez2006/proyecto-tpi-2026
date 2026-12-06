@@ -20,7 +20,7 @@ flowchart TB
         HUB["HUB_GRUPO2<br/>SecureNAT DHCP"]
     end
 
-    subgraph Servidor["Equipo coordinador — 10.77.2.100 (Windows)"]
+    subgraph Servidor["Equipo coordinador — 10.77.2.10 (Windows)"]
         direction TB
         subgraph HostProc["Procesos del host"]
             VSS["vpnserver_x64<br/>SoftEther local :443"]
@@ -43,8 +43,8 @@ flowchart TB
     MB1 -->|"SoftEther client"| VPN
     VPN --> HUB
     HUB -->|"IP 10.77.2.x"| Servidor
-    PC1 -->|"https://10.77.2.100:9443"| NGINX_P
-    MB1 -->|"https://10.77.2.100:9443"| NGINX_P
+    PC1 -->|"https://10.77.2.10:9443"| NGINX_P
+    MB1 -->|"https://10.77.2.10:9443"| NGINX_P
     NGINX_P --> APP_P
     APP_P --> DATA_P
     APP_P -.->|"OIDC"| KC_P

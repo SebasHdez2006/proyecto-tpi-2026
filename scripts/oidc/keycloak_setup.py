@@ -26,11 +26,16 @@ ADMIN_PASS = os.environ.get("KC_ADMIN_PASSWORD", "admin")
 CLIENT_ID = "carne-pwa"
 CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET") or _secrets.token_urlsafe(24)
 
-REDIRECT_URIS = [
-    "https://10.77.2.100:9443/*",
-    "https://10.77.2.100.nip.io:9443/*",
+# Redirect URIs del client carne-pwa. La IP/dominio de la app se pueden
+# sobreescribir por entorno (el launcher las actualiza en caliente vía Admin
+# API); los defaults son la IP fija del servidor G2 (ver
+# docs/vpn/PLAN-IP-FIJAS-GRUPO2.md).
+APP_IP = os.environ.get("APP_IP", "10.77.2.10")
+APP_DOMAIN = os.environ.get("APP_DOMAIN", "")          # vacío = {APP_IP}.nip.io
+APP_HTTPS_PORT = os.environ.get("APP_HTTPS_PORT", "9443")
+_HOSTS = [APP_IP, APP_DOMAIN or f"{APP_IP}.nip.io", "localhost"]
+REDIRECT_URIS = [f"https://{h}:{APP_HTTPS_PORT}/*" for h in _HOSTS] + [
     "https://registro-g2.duckdns.org:9443/*",
-    "https://localhost:9443/*",
     "http://localhost:5173/*",   # vite dev
 ]
 

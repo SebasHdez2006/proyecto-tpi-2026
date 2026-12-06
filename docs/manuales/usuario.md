@@ -3,7 +3,7 @@
 > Guía de uso de la aplicación para cada rol.
 > URLs de acceso (VPN del grupo `HUB_GRUPO2` conectada):
 > `https://registro-g2.duckdns.org:9443` (recomendada),
-> `https://10.77.2.100.nip.io:9443` o `https://10.77.2.100:9443`.
+> `https://10.77.2.10.nip.io:9443` o `https://10.77.2.10:9443`.
 > El certificado es mkcert: en equipos con la CA instalada
 > (`deploy/certs/mkcert-rootCA.pem`) no hay advertencia; en los demás se
 > acepta una vez por dispositivo.
@@ -15,7 +15,7 @@
 
 1. Abrir la URL con la **VPN conectada** (hub `HUB_GRUPO2`).
 2. Tocar **"Iniciar sesión con tu cuenta institucional"** → te lleva al
-   **Keycloak local** (`10.77.2.100:8081`), donde ingresas usuario y
+   **Keycloak local** (`10.77.2.10:8081`), donde ingresas usuario y
    contraseña del realm `tpi115`.
 3. Al validar, Keycloak te regresa a la app ya autenticado.
 4. Arriba a la derecha hay un botón **"Claro/Oscuro"** para cambiar el tema

@@ -104,8 +104,11 @@ python monitor/app.py
 ## Despliegue en el servidor VPN del grupo (HUB_GRUPO2)
 
 La app se sirve desde el equipo del coordinador conectado a la VPN
-SoftEther (`vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`, IP asignada por
-SecureNAT en `10.77.2.100–200`). Requisitos en el equipo: Docker Desktop
+SoftEther (`vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`). La IP sale del
+SecureNAT en `10.77.2.100–200` (dinámica); el docente definió que los
+servidores usen IP **fija** del rango `10.77.2.2–99` — plan del grupo en
+[`docs/vpn/PLAN-IP-FIJAS-GRUPO2.md`](docs/vpn/PLAN-IP-FIJAS-GRUPO2.md)
+(`10.77.2.10`). Requisitos en el equipo: Docker Desktop
 en ejecución y el adaptador VPN conectado.
 
 ```sh

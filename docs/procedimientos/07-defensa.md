@@ -21,8 +21,8 @@
 ipconfig | findstr "10.77"                                   # VPN conectada, IP 10.77.2.x
 cd deploy && docker compose -f docker-compose.yml ps          # 6 contenedores
 docker compose ps | findstr keycloak                          # IdP arriba (perfil idp)
-curl -k https://10.77.2.100:9443/api/v1/health                # {"status":"ok"}
-curl -k https://10.77.2.100:9443/api/v1/info                  # node_id app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/health                # {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/info                  # node_id app1/2/3
 ```
 
 Ten a la mano:
@@ -33,9 +33,9 @@ Ten a la mano:
 
 ## 1. Guion resumido (~15–20 min)
 
-1. **Login OIDC** — `oidc.estudiante` salta a Keycloak (`10.77.2.100:8081`) y vuelve. *"Login real con PKCE + canje BFF; el client_secret nunca toca el navegador."*
+1. **Login OIDC** — `oidc.estudiante` salta a Keycloak (`10.77.2.10:8081`) y vuelve. *"Login real con PKCE + canje BFF; el client_secret nunca toca el navegador."*
 2. **Arquitectura** — 3 nodos stateless + nginx + Postgres + Redis; un solo código internet/intranet. `docs/tecnico/arquitectura.md`.
-3. **Balanceo** — `for i in 1 2 3 4 5 6; do curl -k https://10.77.2.100:9443/api/v1/info; echo; done` → rota app1/2/3; opcional `docker compose stop app2` para ver resiliencia.
+3. **Balanceo** — `for i in 1 2 3 4 5 6; do curl -k https://10.77.2.10:9443/api/v1/info; echo; done` → rota app1/2/3; opcional `docker compose stop app2` para ver resiliencia.
 4. **Sesión en Redis** — `docker compose exec redis redis-cli keys "sesion:*"`; cualquier nodo atiende cualquier sesión.
 5. **Flujo funcional** — estudiante (`OIDCEST01`): expediente, foto, citas, carné. Encargado (`oidc.encargado`): Titulares/elegibilidad, Gestionar foto (`ST24079`), Generar carné (`ST24080`), carta (`EG24070`). Admin (`oidc.admin`): Entorno + Bitácora.
 6. **PWA** — instalable; modo avión muestra caché.

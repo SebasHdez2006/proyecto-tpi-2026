@@ -10,7 +10,7 @@
 | Requisito | Detalle |
 |---|---|
 | Docker Desktop | En ejecución (engine + compose v2) |
-| VPN conectada | Para acceso del grupo: hub `HUB_GRUPO2` → IP `10.77.2.100` |
+| VPN conectada | Para acceso del grupo: hub `HUB_GRUPO2` → IP `10.77.2.10` |
 | Puerto 443 del host | **Ocupado por `vpnserver_x64` local** → usar 9443 (ver §4) |
 | Puertos a publicar | `HTTP_PORT` (8080) y `HTTPS_PORT` (9443) |
 
@@ -177,9 +177,9 @@ docker compose up -d --build        # reconstruye y recrea en ~1-3 min
 Una vez arriba, cualquier equipo conectado a `HUB_GRUPO2` (o con ruta a
 `10.77.2.x`) entra por:
 
-- **App**: `https://10.77.2.100:9443` (aceptar cert autofirmado una vez)
-- **HTTP→HTTPS**: `http://10.77.2.100:8080` redirige a `:9443`
-- **Health**: `https://10.77.2.100:9443/api/v1/health`
+- **App**: `https://10.77.2.10:9443` (aceptar cert autofirmado una vez)
+- **HTTP→HTTPS**: `http://10.77.2.10:8080` redirige a `:9443`
+- **Health**: `https://10.77.2.10:9443/api/v1/health`
 
 Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
 `ipconfig` (adaptador SoftEther) y compartir la nueva.
@@ -206,4 +206,4 @@ Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
 - [ ] `curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/` → `:9443`
 - [ ] Login OIDC funciona (`oidc.estudiante` → expediente OIDCEST01; claves en `secrets/credenciales.md` §4); STUB solo si `IDENTIDAD_API_URL` vacío
 - [ ] PWA instala y `sw.js`/`manifest` responden 200
-- [ ] Desde otro equipo VPN: `https://10.77.2.100:9443` (o nip.io/duckdns) accesible
+- [ ] Desde otro equipo VPN: `https://10.77.2.10:9443` (o nip.io/duckdns) accesible

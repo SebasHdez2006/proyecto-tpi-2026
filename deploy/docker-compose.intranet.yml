@@ -17,7 +17,7 @@ services:
     environment:
       # Hostname fijo: el iss de los tokens y las URLs generadas usan esta
       # dirección (accesible desde el navegador vía la IP VPN).
-      KC_HOSTNAME: ${KC_HOSTNAME:-http://10.77.2.100:8081}
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://10.77.2.10:8081}
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN:-admin}

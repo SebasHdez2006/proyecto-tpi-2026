@@ -136,7 +136,7 @@ Por **canal privado del equipo** (nunca repo, issues ni docs):
 1. La clave `svc_...` en claro (una sola vez — no se puede regenerar, solo
    rotar).
 2. La URL base de la API: `https://<dominio>/api/v1` o
-   `https://10.77.2.100:9443/api/v1` (intranet).
+   `https://10.77.2.10:9443/api/v1` (intranet).
 3. El contrato de lo que consumen — manual
    [`apis-ofrecidas.md`](apis-ofrecidas.md) (se les puede entregar impreso
    o por el canal privado).

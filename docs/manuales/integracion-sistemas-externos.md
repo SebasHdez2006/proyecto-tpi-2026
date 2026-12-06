@@ -55,7 +55,7 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
       `client_secret`. El secreto lo generamos/registramos con ellos y viaja
       solo en `.env`.
 - [ ] **Redirect URIs registradas** en ese cliente: la URL pública de la app
-      (`https://<dominio>/` o `https://10.77.2.100:9443/`).
+      (`https://<dominio>/` o `https://10.77.2.10:9443/`).
 - [ ] **URL del endpoint de autorización** completa (la que el frontend abre
       en el navegador, ej. `…/protocol/openid-connect/auth`).
 - [ ] Confirmación de que el `/token` endpoint responde al grant
@@ -135,7 +135,7 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
 A **todos** los grupos que consumen nuestras APIs ofrecidas (Colecturía,
 Biblioteca, Proceso de grado) hay que entregarles:
 
-- [ ] **URL base** del sistema: `https://<dominio>/api/v1` (o `https://10.77.2.100:9443/api/v1` en intranet).
+- [ ] **URL base** del sistema: `https://<dominio>/api/v1` (o `https://10.77.2.10:9443/api/v1` en intranet).
 - [ ] **Su credencial `svc_<nombre>_<sufijo>`** — el procedimiento completo
       de creación/entrega/revocación está en
       [`api-keys-servicio.md`](api-keys-servicio.md); las claves las genera el
@@ -664,7 +664,7 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 
 ## 6. Verificación
 
-Con el stack arriba (`https://localhost:9443` o `https://10.77.2.100:9443`):
+Con el stack arriba (`https://localhost:9443` o `https://10.77.2.10:9443`):
 
 ```bash
 # --- INT-07 catálogos (proxy a la API del grupo) ---

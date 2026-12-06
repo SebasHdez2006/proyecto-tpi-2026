@@ -1,6 +1,6 @@
 # Guion de la defensa (~15–20 min)
 
-> Demo en vivo del sistema desplegado en `https://10.77.2.100:9443`.
+> Demo en vivo del sistema desplegado en `https://10.77.2.10:9443`.
 > Las cuentas OIDC y sus claves están en [`README.md`](README.md) §Cuentas
 > (las claves reales en `secrets/credenciales.md` §4). Si el IdP falla, ver
 > [`03-plan-b.md`](03-plan-b.md).
@@ -11,8 +11,8 @@
 ipconfig | findstr "10.77"                                   # VPN conectada
 cd deploy && docker compose -f docker-compose.yml ps          # 6 contenedores
 docker compose ps | findstr keycloak                          # IdP arriba
-curl -k https://10.77.2.100:9443/api/v1/health                # {"status":"ok"}
-curl -k https://10.77.2.100:9443/api/v1/info                  # node_id app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/health                # {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/info                  # node_id app1/2/3
 ```
 
 Ten a la mano:
@@ -42,7 +42,7 @@ flowchart LR
 1. Cerrar sesión → mostrar el botón **"Iniciar sesión con tu cuenta
    institucional"**.
 2. Login con `oidc.estudiante` → el navegador salta al **Keycloak local**
-   (`10.77.2.100:8081`) → vuelve autenticado.
+   (`10.77.2.10:8081`) → vuelve autenticado.
 3. Frase: *"Login OIDC real con PKCE + canje BFF en el backend — el
    client_secret nunca toca el navegador. La sesión vive en Redis, no en
    el IdP: cerrar sesión revoca en Redis y en el IdP."*
@@ -65,14 +65,14 @@ Mostrar `docs/tecnico/arquitectura.md` o el diagrama:
 
 ```sh
 # Repetir varias veces — node_id rota app1/app2/app3
-for i in 1 2 3 4 5 6; do curl -k https://10.77.2.100:9443/api/v1/info; echo; done
+for i in 1 2 3 4 5 6; do curl -k https://10.77.2.10:9443/api/v1/info; echo; done
 ```
 
 Luego (impacto alto, opcional):
 ```sh
 cd deploy
 docker compose stop app2
-curl -k https://10.77.2.100:9443/api/v1/info   # sigue app1/app3
+curl -k https://10.77.2.10:9443/api/v1/info   # sigue app1/app3
 docker compose start app2
 ```
 
@@ -130,12 +130,12 @@ Recorrer el ciclo del carné (detalle por rol en
 
 ```sh
 # Verificación pública del carné (sin auth) — si hay uno emitido:
-curl -k https://10.77.2.100:9443/api/v1/carnes/<CODIGO>/verificacion
+curl -k https://10.77.2.10:9443/api/v1/carnes/<CODIGO>/verificacion
 ```
 
 ## Acto 8 — Despliegue real en la VPN (2 min)
 
-- Corre en `https://10.77.2.100:9443` dentro de la VPN del aula — no es localhost.
+- Corre en `https://10.77.2.10:9443` dentro de la VPN del aula — no es localhost.
 - Que **otro equipo** (celular del compañero) entre con su usuario VPN.
 - Mencionar el ecosistema `campus.dpdns.org` (Keycloak institucional +
   DNS Technitium + cert) ya solicitado al docente — el código soporta

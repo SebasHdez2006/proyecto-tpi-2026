@@ -260,7 +260,7 @@ y escribe `tests/load/tokens.json` para k6:
    archivo.
 4. Ejecutar la prueba:
    ```sh
-   k6 run -e BASE_URL=https://10.77.2.100:9443 tests/load/pnf01_concurrencia.js
+   k6 run -e BASE_URL=https://10.77.2.10:9443 tests/load/pnf01_concurrencia.js
    # o contra el dominio cuando exista:
    k6 run -e BASE_URL=https://registro-g2.campus.dpdns.org:9443 tests/load/pnf01_concurrencia.js
    ```

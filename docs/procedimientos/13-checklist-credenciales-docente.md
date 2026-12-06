@@ -6,7 +6,7 @@
 > [`01-integracion-docente.md`](01-integracion-docente.md); aquí solo está
 > el **qué hacer, en orden, con su verificación**.
 >
-> **Dónde**: todo se ejecuta en el equipo del coordinador (`10.77.2.100`)
+> **Dónde**: todo se ejecuta en el equipo del coordinador (`10.77.2.10`)
 > con la VPN conectada y Docker Desktop encendido. `cd deploy` salvo que
 > se indique otra ruta.
 >
@@ -21,7 +21,7 @@
 | 3 | TLS | `server.crt` + `server.key` para ese dominio (CA del ecosistema) |
 | 4 | OIDC | `client_id` (esperado `registro-g2`), `client_secret`, realm `campus` en `idp.campus.dpdns.org:8443` |
 | 5 | Usuarios | ≥2 cuentas de prueba + su `sub` |
-| 6 | IP VPN | Confirmación de que `10.77.2.100` es estable |
+| 6 | IP VPN | Confirmación de que `10.77.2.10` es estable |
 
 Si falta una pieza → ver §11 (integración parcial). Si falta todo →
 [`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md).
@@ -31,9 +31,9 @@ Si falta una pieza → ver §11 (integración parcial). Si falta todo →
 ## 0. Precondiciones y respaldo
 
 - [ ] VPN SoftEther conectada al hub `HUB_GRUPO2`
-- [ ] `ipconfig | findstr "10.77"` muestra `10.77.2.100`
+- [ ] `ipconfig | findstr "10.77"` muestra `10.77.2.10`
 - [ ] `docker compose -f deploy/docker-compose.yml ps` → 6 contenedores `Up`
-- [ ] `curl -k https://10.77.2.100:9443/api/v1/health` → `{"status":"ok"}`
+- [ ] `curl -k https://10.77.2.10:9443/api/v1/health` → `{"status":"ok"}`
 - [ ] Respaldo de la config actual (por si hay que volver atrás):
   ```sh
   cp deploy/env/.env deploy/env/.env.pre-credenciales.bak
@@ -45,17 +45,17 @@ Si falta una pieza → ver §11 (integración parcial). Si falta todo →
 
 ## 1. DNS — registro A en Technitium
 
-Objetivo: `registro-g2.campus.dpdns.org` → `10.77.2.100`.
+Objetivo: `registro-g2.campus.dpdns.org` → `10.77.2.10`.
 
 - [ ] Abrir `http://dns.campus.dpdns.org:5380` con la VPN conectada
 - [ ] Login con el usuario/clave entregado (o usar el API token)
 - [ ] Ir a la zona `campus.dpdns.org` → **Add Record**:
-  - Type: `A` · Name: `registro-g2` · Value: `10.77.2.100` · TTL: default
+  - Type: `A` · Name: `registro-g2` · Value: `10.77.2.10` · TTL: default
 - [ ] Si la zona propia es otra (ej. `g2.campus.dpdns.org`), crear el registro dentro de ella
 - [ ] **Verificar** (repetir desde otro equipo del grupo si se puede):
   ```sh
   nslookup registro-g2.campus.dpdns.org
-  # → 10.77.2.100
+  # → 10.77.2.10
   ping registro-g2.campus.dpdns.org   # responde por la IP VPN
   ```
 - [ ] Si el DNS no resuelve tras 5 min: `ipconfig /flushdns` y reintentar
@@ -112,7 +112,7 @@ ya lo creó, solo verificar).
   ```
   https://registro-g2.campus.dpdns.org/
   https://registro-g2.campus.dpdns.org:9443/
-  https://10.77.2.100:9443/
+  https://10.77.2.10:9443/
   https://registro-g2.campus.dpdns.org/*
   ```
   > Recomendado: `VITE_IDP_REDIRECT_URI`/`AUTH_REDIRECT_URI` **vacíos** → el
@@ -137,7 +137,7 @@ Actualizar las líneas de identidad — valores concretos para el ecosistema cam
 
 ```ini
 APP_FQDN=registro-g2.campus.dpdns.org
-CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org:9443,https://10.77.2.100:9443,https://10.77.2.100.nip.io:9443
+CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org:9443,https://10.77.2.10:9443,https://10.77.2.10.nip.io:9443
 
 # Identidad OIDC real (realm campus)
 AUTH_ISSUER=https://idp.campus.dpdns.org:8443/realms/campus
@@ -193,7 +193,7 @@ docker compose logs app1 --tail 20   # sin errores de arranque
 ```
 
 - [ ] `docker compose ps` → todo `Up` (postgres/redis `healthy`)
-- [ ] El frontend nuevo quedó horneado: `curl -sk https://10.77.2.100:9443/ | grep -o 'assets/[^"]*\.js'` y verificar que el JS contiene el authorize del campus (o simplemente probar el login en §7)
+- [ ] El frontend nuevo quedó horneado: `curl -sk https://10.77.2.10:9443/ | grep -o 'assets/[^"]*\.js'` y verificar que el JS contiene el authorize del campus (o simplemente probar el login en §7)
 
 ## 6. Verificación técnica (antes del login)
 
@@ -213,7 +213,7 @@ docker exec deploy-app1-1 python -c "import urllib.request;print(urllib.request.
 #    → 200. Si falla: revisar DNS/VPN o poner la IP interna en IDENTIDAD_API_URL/AUTH_JWKS_URL
 
 # 4. Balanceo sigue rotando
-for i in 1 2 3 4; do curl -sk https://10.77.2.100:9443/api/v1/info | grep -o 'app.'; done
+for i in 1 2 3 4; do curl -sk https://10.77.2.10:9443/api/v1/info | grep -o 'app.'; done
 #    → mezcla de app1/app2/app3
 ```
 
@@ -288,7 +288,7 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 - [ ] **Logout**: menú → cerrar sesión → debe ir al logout del IdP y volver;
       al reintentar login debe pedir credenciales de nuevo (no re-login
       silencioso del SSO — eso es lo correcto con `id_token_hint`)
-- [ ] Login STUB sigue funcionando por `https://10.77.2.100:9443` si se usa
+- [ ] Login STUB sigue funcionando por `https://10.77.2.10:9443` si se usa
       `estudiante_test` (fallback de desarrollo — el botón OIDC aparece
       siempre que `VITE_IDP_AUTHORIZE_URL` esté definido; el login manual
       solo sale sin IdP. Si ambos deben coexistir, evaluar con el docente)
@@ -304,7 +304,7 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 
 - [ ] Cada integrante del grupo (con su usuario VPN) abre
       `https://registro-g2.campus.dpdns.org:9443` → cert válido, login OIDC
-- [ ] Desde `https://10.77.2.100:9443` también funciona (fallback por IP)
+- [ ] Desde `https://10.77.2.10:9443` también funciona (fallback por IP)
 - [ ] **PWA instalable**: en Chrome/Android "Instalar app" — con cert válido
       el Service Worker registra sin excepciones (con autofirmado había que
       aceptar la advertencia antes)
@@ -332,7 +332,7 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 | Solo DNS | §1 | Dominio resuelve; cert sigue autofirmado (advertencia) |
 | DNS + cert | §1–2 | URL bonita + candado válido; login sigue STUB |
 | DNS + cert + OIDC | §1–8 | Sistema completo con identidad real |
-| Solo OIDC (sin DNS/cert) | §3–8 con `10.77.2.100:9443` | Login real pero URL fea + advertencia |
+| Solo OIDC (sin DNS/cert) | §3–8 con `10.77.2.10:9443` | Login real pero URL fea + advertencia |
 | Solo usuarios de prueba | §7 | Solo sirve junto con el client OIDC |
 
 Prioridad: **cert + DNS primero** (visible en la defensa), luego OIDC.
@@ -350,7 +350,7 @@ cp deploy/certs/server.key.autofirmado.bak deploy/certs/server.key
 cd deploy && docker compose up -d --build
 
 # 3. Verificar que volvió el estado anterior
-curl -k https://10.77.2.100:9443/api/v1/health
+curl -k https://10.77.2.10:9443/api/v1/health
 ```
 
 > La BD y Redis no se tocan en este procedimiento — el rollback es solo de

@@ -31,7 +31,7 @@ flowchart TD
 
 ## 1. La VPN o el PC servidor cae
 
-**Síntoma**: nadie entra a `https://10.77.2.100:9443` (ni tú).
+**Síntoma**: nadie entra a `https://10.77.2.10:9443` (ni tú).
 
 - En tu propio PC: `https://localhost:9443` **sigue funcionando** (misma
   imagen, sin VPN) — demuestra que el sistema es el mismo.
@@ -136,7 +136,7 @@ docker compose ps                  # verificar healthy
 cd deploy
 docker compose up -d                # levanta los 6 contenedores
 docker compose ps                  # todo running/healthy
-curl -k https://10.77.2.100:9443/api/v1/health
+curl -k https://10.77.2.10:9443/api/v1/health
 ```
 
 Si Docker Desktop ni siquiera abre: ver `riesgos.md` §11 (WSL, disco,

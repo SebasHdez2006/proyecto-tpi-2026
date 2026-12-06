@@ -16,7 +16,7 @@
 ## 1. Acceso y conexión
 
 **¿Cuál es la URL de la app?**
-`https://10.77.2.100:9443` desde cualquier equipo con la VPN
+`https://10.77.2.10:9443` desde cualquier equipo con la VPN
 `HUB_GRUPO2` conectada. En el servidor mismo también funciona
 `https://localhost:9443`. Si la IP cambió, el launcher la detecta
 (proc. 17). → [conexiones.md](conexiones.md), [12-acceso-app.md](../procedimientos/12-acceso-app.md)

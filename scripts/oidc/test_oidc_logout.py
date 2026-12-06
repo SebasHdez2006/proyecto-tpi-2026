@@ -23,9 +23,15 @@ import time
 import urllib.parse
 import urllib.request
 
-APP = "https://10.77.2.100:9443"
-IDP = "http://10.77.2.100:8081/realms/tpi115/protocol/openid-connect"
-REDIRECT = "https://10.77.2.100:9443/"
+# IP fija del servidor G2 (ver docs/vpn/PLAN-IP-FIJAS-GRUPO2.md);
+# sobreescribible por entorno si la IP cambia.
+APP_IP = os.environ.get("APP_IP", "10.77.2.10")
+APP_HTTPS_PORT = os.environ.get("APP_HTTPS_PORT", "9443")
+KC_PORT = os.environ.get("KC_PORT", "8081")
+APP = os.environ.get("APP_BASE", f"https://{APP_IP}:{APP_HTTPS_PORT}")
+IDP = os.environ.get("IDP_BASE",
+                     f"http://{APP_IP}:{KC_PORT}/realms/tpi115/protocol/openid-connect")
+REDIRECT = os.environ.get("APP_REDIRECT", f"https://{APP_IP}:{APP_HTTPS_PORT}/")
 CLIENT = "carne-pwa"
 
 USER1 = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OIDC_TEST_USER", "oidc.estudiante")

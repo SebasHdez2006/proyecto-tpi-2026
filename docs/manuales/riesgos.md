@@ -6,7 +6,7 @@
 > (árbol de decisión cuando algo ya falla) y a
 > [`despliegue.md`](despliegue.md) (operación normal).
 >
-> **Contexto**: el "servidor" es el PC del coordinador (`10.77.2.100`)
+> **Contexto**: el "servidor" es el PC del coordinador (`10.77.2.10`)
 > conectado a la VPN `HUB_GRUPO2`. Si ese PC o la VPN caen, **nadie** del
 > grupo entra a la app — la disponibilidad depende de dos piezas que no
 > controlamos del todo (el PC y la infraestructura VPN de la UES).
@@ -62,7 +62,7 @@ flowchart TB
 ## 1. El PC servidor se apaga o se suspende
 
 **Síntoma**: todos los usuarios reportan "no se puede acceder" a la vez;
-`curl https://10.77.2.100:9443/api/v1/health` da timeout incluso desde el
+`curl https://10.77.2.10:9443/api/v1/health` da timeout incluso desde el
 propio servidor.
 
 **Causa típica**: suspensión por inactividad, apagado, corte de luz, o
@@ -110,7 +110,7 @@ servidor). Todo problema de VPN es un problema de acceso total.
 
 **Mitigación**: reconectar SoftEther VPN Client (misma conexión
 `vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`, su usuario `g2_*`). Si la IP
-cambió, la URL de la app es la misma (`10.77.2.100` es del servidor, no del
+cambió, la URL de la app es la misma (`10.77.2.10` es del servidor, no del
 cliente).
 
 ### 2.2 El servidor VPN de la UES cae
@@ -160,9 +160,9 @@ usuario `g2_*` no existe / clave mala.
 ### 2.4 La IP del servidor cambia
 
 **Causa**: el SecureNAT del hub asigna IP por DHCP; al reconectar la VPN el
-PC del coordinador puede recibir otra IP distinta de `10.77.2.100`.
+PC del coordinador puede recibir otra IP distinta de `10.77.2.10`.
 
-**Síntoma**: `https://10.77.2.100:9443` deja de responder para todos, pero
+**Síntoma**: `https://10.77.2.10:9443` deja de responder para todos, pero
 la app está bien.
 
 **Mitigación**:
@@ -177,7 +177,7 @@ la app está bien.
 
 **Prevención**: pedir al docente/admin del hub una **IP fija** para el PC
 del coordinador (proc. [`04-modificar-la-red.md`](../procedimientos/04-modificar-la-red.md) §2).
-Mientras tanto, `10.77.2.100.nip.io` y el dominio DuckDNS son los dominios
+Mientras tanto, `10.77.2.10.nip.io` y el dominio DuckDNS son los dominios
 provisional; la IP directa siempre funciona.
 
 ---
@@ -187,14 +187,14 @@ provisional; la IP directa siempre funciona.
 ### 3.1 La URL por IP siempre funciona
 
 La app **no depende de DNS** para el acceso principal:
-`https://10.77.2.100:9443` es IP directa. Los dominios son cosméticos
+`https://10.77.2.10:9443` es IP directa. Los dominios son cosméticos
 provisionales (el definitivo `registro-g2.campus.dpdns.org` está pendiente
 del docente — proc. 01).
 
 | Dominio | Estado | Si falla |
 |---|---|---|
-| `10.77.2.100:9443` (IP) | ✅ oficial | — |
-| `10.77.2.100.nip.io:9443` | ⚠️ provisional | usar la IP |
+| `10.77.2.10:9443` (IP) | ✅ oficial | — |
+| `10.77.2.10.nip.io:9443` | ⚠️ provisional | usar la IP |
 | `registro-g2.duckdns.org:9443` | ⚠️ provisional | usar la IP o nip.io |
 | `registro-g2.campus.dpdns.org` | ❌ pendiente docente | — |
 
@@ -203,7 +203,7 @@ del docente — proc. 01).
 **Detectar**: `nslookup registro-g2.duckdns.org` (con la VPN conectada, el
 DNS del aula resuelve dominios externos — verificado con nip.io).
 
-**Mitigación**: usar `https://10.77.2.100:9443` directamente — el dominio
+**Mitigación**: usar `https://10.77.2.10:9443` directamente — el dominio
 no aporta nada funcional (el cert es el mismo mkcert/autofirmado).
 
 **Si hay que actualizar la IP** (cambió, §2.4): llamada a la API de
@@ -221,7 +221,7 @@ los dominios externos son opcionales. Los servicios internos del campus
 ## 4. Keycloak / IdP caído
 
 **Contexto**: el login OIDC usa el Keycloak local del perfil `idp`
-(`http://10.77.2.100:8081`, contenedor `keycloak` en el mismo Docker).
+(`http://10.77.2.10:8081`, contenedor `keycloak` en el mismo Docker).
 
 **Síntoma**: el botón "Iniciar sesión con tu cuenta institucional" falla,
 o vuelve con error; las sesiones ya iniciadas **siguen funcionando**
@@ -340,7 +340,7 @@ quiere la URL limpia:
 docker compose up -d nginx
 ```
 Las redirect URIs del client OIDC (`carne-pwa` en Keycloak) deben incluir
-`https://10.77.2.100/` o el dominio sin puerto — ajustar en Keycloak admin
+`https://10.77.2.10/` o el dominio sin puerto — ajustar en Keycloak admin
 si se cambia (proc. 01 §3).
 
 ---
@@ -359,7 +359,7 @@ netstat -ano | findstr ":9443"
 # Cambiar en deploy/.env:
 #   HTTPS_PORT=9444   (o el que esté libre)
 docker compose up -d nginx
-# Avisar al grupo la nueva URL https://10.77.2.100:9444
+# Avisar al grupo la nueva URL https://10.77.2.10:9444
 ```
 
 **Ojo**: cambiar el puerto rompe las **redirect URIs del OIDC** — hay que

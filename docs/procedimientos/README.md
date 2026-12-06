@@ -5,7 +5,7 @@
 > independiente — abre solo el que necesites.
 >
 > **Regla de oro**: todo cambio en el servidor se hace en el equipo del
-> coordinador (`10.77.2.100`), con la VPN conectada y Docker Desktop
+> coordinador (`10.77.2.10`), con la VPN conectada y Docker Desktop
 > encendido. Los comandos asumen `cd deploy` salvo que se indique otra ruta.
 
 ## Índice — ¿qué manual uso?
@@ -39,16 +39,16 @@
 
 | Dato | Valor |
 |---|---|
-| URL de la app | `https://10.77.2.100:9443` |
-| IP del equipo | `10.77.2.100` (verificar con `ipconfig` tras reconectar VPN) |
+| URL de la app | `https://10.77.2.10:9443` |
+| IP del equipo | `10.77.2.10` (verificar con `ipconfig` tras reconectar VPN) |
 | Puerto HTTP (redirect) | `8080` |
 | Puerto HTTPS (app) | `9443` |
 | Login OIDC (Keycloak `tpi115`) | `oidc.estudiante` / `oidc.encargado` / `oidc.admin` — claves en `secrets/credenciales.md` §4 |
 | Login STUB (solo si `IDENTIDAD_API_URL` vacío) | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test`, `staff_test` o cualquier identificador `ST24001`…`EG24xxx` |
 | Admin del hub VPN | en `secrets/credenciales.md` §2 (vpncmd, hub `HUB_GRUPO2`) |
 | Servidor VPN | `vpn-ues.vpnazure.net:443` |
-| Health check | `https://10.77.2.100:9443/api/v1/health` |
-| Balanceo | `https://10.77.2.100:9443/api/v1/info` (rota app1/2/3) |
+| Health check | `https://10.77.2.10:9443/api/v1/health` |
+| Balanceo | `https://10.77.2.10:9443/api/v1/info` (rota app1/2/3) |
 
 ## Antes de cualquier procedimiento
 
@@ -60,5 +60,5 @@ ipconfig | findstr "10.77"          # debe mostrar 10.77.2.x
 docker compose -f deploy/docker-compose.yml ps   # 6 contenedores
 
 # 3. App respondiendo
-curl -k https://10.77.2.100:9443/api/v1/health   # {"status":"ok"}
+curl -k https://10.77.2.10:9443/api/v1/health   # {"status":"ok"}
 ```

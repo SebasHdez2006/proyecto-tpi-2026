@@ -193,12 +193,12 @@ Demuestran que el sistema expone APIs consumibles por otros sistemas
 SVC=$(grep '^colecturia_test=' database/secrets/service_credentials.local.txt | cut -d= -f2)
 
 # Cuota mensual de un estudiante (Colecturía consume esto)
-curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24001/cuota-mensual \
+curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
   -H "Authorization: Bearer $SVC"
 
 # Solvencia / multas / datos académicos / vigencia de carné
-curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24075/solvencia -H "Authorization: Bearer $SVC"
-curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24077/multas   -H "Authorization: Bearer $SVC"
+curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24075/solvencia -H "Authorization: Bearer $SVC"
+curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24077/multas   -H "Authorization: Bearer $SVC"
 ```
 
 - Credenciales `svc_<nombre>_<sufijo>` en
@@ -213,11 +213,11 @@ curl -k https://10.77.2.100:9443/api/v1/estudiantes/ST24077/multas   -H "Authori
 
 ```sh
 # Rotación de nodos
-for i in 1 2 3 4 5 6; do curl -k https://10.77.2.100:9443/api/v1/info; echo; done
+for i in 1 2 3 4 5 6; do curl -k https://10.77.2.10:9443/api/v1/info; echo; done
 
 # Tumbar un nodo en vivo
 cd deploy && docker compose stop app2
-curl -k https://10.77.2.100:9443/api/v1/info   # sigue app1/app3
+curl -k https://10.77.2.10:9443/api/v1/info   # sigue app1/app3
 docker compose start app2
 ```
 
