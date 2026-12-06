@@ -100,7 +100,7 @@ sequenceDiagram
 
     N->>I: redirect authorize (code_challenge S256 + state)
     I-->>N: redirect ?code=...&state=...
-    N->>A: POST /api/v1/sesion {code, code_verifier}
+    N->>A: POST /api/v1/sesion {code, code_verifier, redirect_uri?}
     A->>I: POST /token (grant authorization_code + client_secret)
     I-->>A: {access_token, refresh_token}
     A->>P: SELECT cuentas WHERE sub=...
@@ -118,9 +118,11 @@ sequenceDiagram
   `APP_ENTORNO≠PRODUCCION`): el "código" ES el identificador
   (`estudiante_test`, `ST24001`…) y el backend firma un JWT HS256 de
   desarrollo — con IdP configurado ese camino queda inalcanzable.
-- **Renovación**: `POST /sesion/renovar` rota el `jti` en Redis (el access
-  token viejo queda revocado); `POST /sesion/cierre` borra la sesión y
-  revoca el jti → efecto inmediato en cualquier nodo.
+- **Renovación**: `POST /sesion/renovar` canjea el `carne_rt` con
+  `grant_type=refresh_token` en el IdP (modo REAL; en STUB firma un JWT de
+  desarrollo), rota la cookie y el jti en Redis → el access token viejo
+  queda revocado; `POST /sesion/cierre` borra la sesión y revoca el jti →
+  efecto inmediato en cualquier nodo.
 
 ## 4. Balanceo y resiliencia
 

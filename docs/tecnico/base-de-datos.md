@@ -44,19 +44,20 @@ Persona física que puede obtener carné/carta. Es el eje del sistema.
 | `tipo` | VARCHAR(20) | `ESTUDIANTE`, `DOCENTE`, `EMPLEADO` (CHECK) — el staff usa `tipo=EMPLEADO` y se distingue por el **rol** de su cuenta |
 | `estado` | VARCHAR(20) | `ACTIVO`, `INACTIVO` (CHECK, inicia ACTIVO — RN-01) |
 | `nombre_completo`, `fecha_nacimiento`, `telefono`, `correo`, `direccion` | — | Datos del expediente |
-| `facultad_codigo` | VARCHAR(20) | Adscripción (RN-24, validada vs catálogo) |
-| `escuela_codigo`, `carrera_codigo` | VARCHAR(20) NULL | Solo estudiantes |
+| `facultad_codigo` | VARCHAR(20) | Adscripción (RN-24, validada vs catálogo INT-07); obligatoria para todo titular |
+| `escuela_codigo` | VARCHAR(20) NULL | Obligatoria para `DOCENTE`/`EMPLEADO`; opcional para `ESTUDIANTE` |
+| `carrera_codigo` | VARCHAR(20) NULL | Alternativa a `escuela_codigo` para `ESTUDIANTE` |
 | `tipo_carta` | VARCHAR(20) | `NUEVO_INGRESO`, `CONTRATACION` (CHECK) |
 | `carta_referencia` | VARCHAR(50) | Referencia del documento de origen |
 | `creado_por`, `modificado_por` | FK→cuentas | Auditoría de quién registró |
 | `ip_origen` | INET | IP de la petición que creó/modificó |
 
 **Reglas de negocio en constraints** (verificadas por tests ST-11):
-- `ck_titular_adscripcion`: combinación facultad/escuela/carrera coherente
-  con el tipo — `ESTUDIANTE` exige `carrera_codigo`, `DOCENTE`/`EMPLEADO`
-  exigen `escuela_codigo` (RN de adscripción, RN-24).
+- `ck_titular_adscripcion`: `facultad_codigo` siempre requerida; para
+  `ESTUDIANTE` exige `escuela_codigo` **o** `carrera_codigo`; para
+  `DOCENTE`/`EMPLEADO` exige `escuela_codigo` (RN de adscripción, RN-24).
 - `ck_titular_tipo_carta`: el `tipo_carta` debe corresponder al tipo
-  (`NUEVO_INGRESO` para estudiantes, `CONTRATACION` para staff — RN-03).
+  (`NUEVO_INGRESO` ⇔ `ESTUDIANTE`, `CONTRATACION` ⇔ `DOCENTE`/`EMPLEADO` — RN-03).
 
 ### `cuentas` — credenciales de acceso
 
@@ -66,9 +67,8 @@ Vincula el `sub` del IdP con un titular y un rol interno.
 |---|---|---|
 | `id` | BIGINT PK | |
 | `sub` | VARCHAR(255) UNIQUE | Identificador del sujeto en el IdP |
-| `titular_id` | FK→titulares UNIQUE NULL | NULL para staff sin expediente (CU-04/FA-2a) |
+| `titular_id` | FK→titulares UNIQUE NULL | NULL permitido **solo** para `ENCARGADO`/`ADMINISTRADOR` sin expediente (`ck_cuenta_titular`, CU-04/FA-2a) |
 | `rol` | VARCHAR(20) | `ESTUDIANTE`, `DOCENTE`, `EMPLEADO`, `ENCARGADO`, `ADMINISTRADOR` (CHECK, RF-01/RN-13) |
-| `titular_id` | FK→titulares UNIQUE NULL | NULL permitido **solo** para `ENCARGADO`/`ADMINISTRADOR` sin expediente (CU-04/FA-2a) |
 | `activa` | BOOLEAN | Baja lógica |
 | `ultimo_acceso_en` | TIMESTAMPTZ | Se actualiza en cada login |
 
@@ -79,7 +79,7 @@ Otros equipos que consumen **nuestras** APIs de servicio (INT-05/08).
 | Columna | Tipo | Notas |
 |---|---|---|
 | `id` | BIGINT PK | |
-| `nombre` | VARCHAR(30) UNIQUE | `colecturia`, `biblioteca`, `proceso_grado`… |
+| `nombre` | VARCHAR(30) UNIQUE | `COLECTURIA`, `BIBLIOTECA`, `PROCESO_GRADO`… |
 | `credencial_hash` | VARCHAR(255) | Hash **Argon2id** de la API key (nunca en claro) |
 | `activo` | BOOLEAN | Revocación sin borrar |
 
@@ -122,8 +122,10 @@ otra 409 `ERR_SIN_CUPO` (RN-15, probado por k6 `pnf01_concurrencia.js`).
 | `comprobante` | VARCHAR(20) UNIQUE | Número que muestra el usuario |
 | `atendida_en`, `creada_por`, `ip_origen` | — | Auditoría |
 
-Reglas: una sola cita `CONFIRMADA` por titular (ST-13), una cita por
-(titular,franja), FK a franja existente.
+Reglas: una sola cita `CONFIRMADA` por titular (índice único parcial
+`uq_cita_confirmada_titular`), una cita por (titular,franja), FK a franja
+existente. Al reservar una cita nueva, las `CONFIRMADA` cuya franja ya
+pasó pasan a `NO_ASISTIO` para liberar el índice único (RN-15).
 
 ### `fotografias` — metadatos de la foto
 
@@ -153,7 +155,7 @@ transacción cubre metadatos+archivo, y el CASCADE borra ambos juntos.
 | Columna | Tipo | Notas |
 |---|---|---|
 | `id` | BIGINT PK | |
-| `codigo` | VARCHAR(10) UNIQUE | `^[A-Z]{2}[0-9]{5}$` — 2 letras + año(2) + correlativo(3) |
+| `codigo` | VARCHAR(10) UNIQUE | `^[A-Z]{2}[0-9]{5}$` — 2 letras + 5 dígitos aleatorios (`secrets`, reintenta hasta único) |
 | `titular_id`, `fotografia_id` | FK | Titular + foto usada (RESTRICT: no se borra lo emitido) |
 | `tipo_tramite` | VARCHAR(20) | `EMISION`, `RENOVACION` (CHECK, RN-06) |
 | `estado` | VARCHAR(20) | `EMITIDO`, `SUSTITUIDO`, `ANULADO` (CHECK, AJ-10) |
@@ -175,7 +177,7 @@ la misma transacción.
 | Columna | Tipo | Notas |
 |---|---|---|
 | `id` | BIGINT PK | |
-| `numero` | VARCHAR(30) UNIQUE | `CE-########` autogenerado por secuencia |
+| `numero` | VARCHAR(30) UNIQUE | `CE-` + 8 hex aleatorios (`secrets.token_hex(4).upper()`); el DEFAULT de secuencia queda como respaldo |
 | `titular_id` | FK | |
 | `calidad_al_emitir` | VARCHAR(20) | CHECK `= 'EGRESADO'` fijo — RN-18: solo egresados |
 | `cum_al_emitir` | NUMERIC(3,1) | CHECK 7.0–10.0 — snapshot del CUM al emitir (copia, no referencia) |
@@ -188,8 +190,8 @@ la misma transacción.
 |---|---|---|
 | `id` | BIGINT PK | |
 | `creado_en` | TIMESTAMPTZ | |
-| `actor_cuenta_id` / `actor_servicio_id` | FK NULL | Quién hizo la acción (usuario o servicio) |
-| `accion`, `entidad`, `entidad_id`, `detalle`, `ip_origen` | — | Detalle del evento |
+| `actor_cuenta_id` / `actor_servicio_id` / `actor_sistema` | FK NULL / VARCHAR(60) | Quién hizo la acción (usuario, servicio o proceso del SO — `ck_bitacora_actor`: a lo sumo uno) |
+| `evento`, `resultado`, `entidad`, `entidad_id`, `detalle`, `ip_origen`, `request_id` | — | `evento` ∈ catálogo cerrado (`errors.py`); `resultado` ∈ `EXITO`/`RECHAZO`/`ERROR`; `detalle` JSONB; `request_id` correlaciona con `X-Request-Id` de la petición |
 
 **Append-only por trigger**: UPDATE/DELETE están prohibidos a nivel BD
 (ST-16 `test_ds_35_16_bitacora_append_only`). Es la bitácora que ve el rol

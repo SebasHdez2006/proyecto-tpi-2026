@@ -209,7 +209,9 @@ Cuando llega un usuario de prueba del IdP (o se crea uno en Keycloak):
    monitor → Titulares → verificar que existe el suyo
    (ej. identificador ST24001) — si no, crearlo primero (§3.1 con tabla
    Titulares: identificador, tipo, nombre_completo, facultad_codigo,
-   tipo_carta, carta_referencia son obligatorios).
+   tipo_carta, carta_referencia son obligatorios, y según `ck_titular_adscripcion`:
+   `escuela_codigo` para DOCENTE/EMPLEADO; `escuela_codigo` **o**
+   `carrera_codigo` para ESTUDIANTE).
 
 3. monitor → Cuentas → + Nueva fila:
    sub=<UUID> · titular_id=<el suyo> · rol=<el suyo> · activa=✓

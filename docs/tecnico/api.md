@@ -69,18 +69,18 @@ flowchart TB
 | GET | `/info` | Info del nodo: `node_id`, versión, timestamp — **rota app1/2/3** (para probar balanceo) |
 | GET | `/salud` | Ping a la BD (`{"estado":"OK"}`) — versión ligera de health |
 | POST | `/sesion` | Crear sesión (canje del código OIDC → cookies) |
-| POST | `/sesion/renovar` | Renovar access token rotando jti |
-| POST | `/sesion/cierre` | Cerrar sesión (204, borra cookies + revoca jti) |
+| POST | `/sesion/renovar` | Renovar access token: con IdP real canjea `grant_type=refresh_token` en el IdP y rota jti; en STUB firma un token de desarrollo |
+| POST | `/sesion/cierre` | Cerrar sesión (revoca jti, borra cookies, devuelve `idp_logout_url` para el logout del IdP) |
 | GET | `/carnes/{codigo}/verificacion` | Verificar carné por código — **público** (lo usan terceros) |
 
 ## 3. Sesión (`sesion.py`)
 
 | Método | Ruta | Auth | Body / Respuesta |
 |---|---|---|---|
-| POST | `/sesion` | — | `{code, code_verifier}` → 201 `{rol, expira_en}` + cookies `carne_sesion`/`carne_rt` |
+| POST | `/sesion` | — | `{code, code_verifier, redirect_uri?}` → 201 `{rol, expira_en}` + cookies `carne_sesion`/`carne_rt` |
 | GET | `/sesion/actual` | usuario | `{sub, rol, titular_id, cuenta_activa}` |
-| POST | `/sesion/renovar` | cookie sesión | `{access_token, expira_en}` — rota jti en Redis |
-| POST | `/sesion/cierre` | cookie sesión | 204 — revoca sesión y borra cookies |
+| POST | `/sesion/renovar` | cookie sesión | `{access_token, expira_en}` — rota jti en Redis (con IdP real el access token viene del canje del refresh token) |
+| POST | `/sesion/cierre` | cookie sesión | `{idp_logout_url}` — revoca sesión, borra cookies y devuelve la URL de logout OIDC (el frontend navega ahí) |
 | GET | `/salud` | — | `{"estado":"OK"}` (SELECT 1 a la BD) |
 
 > En modo STUB el `code` es el identificador (`estudiante_test`, `ST24001`…)
@@ -90,12 +90,12 @@ flowchart TB
 
 | Método | Ruta | Auth | Descripción |
 |---|---|---|---|
-| POST | `/titulares` | **staff** | Registrar nuevo titular → 201 |
-| GET | `/titulares` | **staff** | Listar/buscar titulares (filtros por query) |
+| POST | `/titulares` | **staff** | Registrar nuevo titular → 201. Valida `tipo`↔`tipo_carta` (RN-03) y adscripción (RN-24/INT-07); da de alta la cuenta en el IdP (INT-06) con rollback si falla |
+| GET | `/titulares` | **staff** | Listar/buscar titulares (`?q=`, `?estado=`, `?pagina=`, `?tamano=`) |
 | GET | `/titulares/{tid}` | usuario | Ver un titular |
 | PATCH | `/titulares/{tid}` | usuario* | Editar campos editables según rol (`ERR_CAMPO_BLOQUEADO` si no) |
 | POST | `/titulares/{tid}/inactivacion` | **staff** | Baja lógica del titular |
-| GET | `/catalogos/adscripciones` | usuario | Facultades/escuelas/carreras válidas (INT-07/STUB) |
+| GET | `/catalogos/adscripciones` | usuario | Catálogo INT-07 en cascada: sin filtros → facultades; `?facultad=` → escuelas (o vacío si el catálogo es de 2 niveles); `?escuela=` o `?facultad=&carreras=true` → carreras |
 | GET | `/titulares/{tid}/elegibilidad` | **staff** | Elegibilidad para carné/carta: solvencia Colecturía + multas Biblioteca + datos completos |
 | PUT | `/titulares/{tid}/datos-academicos` | **staff** | Actualizar calidad/CUM/carrera_finalizada/cuota |
 | GET | `/mi-expediente` | usuario | El expediente del propio titular (RN-25) |
@@ -109,7 +109,7 @@ estudiante solo toca su expediente; staff puede tocar cualquiera.
 | Método | Ruta | Auth | Descripción |
 |---|---|---|---|
 | GET | `/citas/franjas` | usuario | Franjas disponibles por fecha (`?fecha=`) con cupo restante |
-| POST | `/citas` | usuario | Reservar cita → 201 `{comprobante}` · 409 `ERR_CITA_DUPLICADA`/`ERR_SIN_CUPO` |
+| POST | `/citas` | usuario | Reservar cita → 201 `{comprobante}` · 409 `ERR_CITA_DUPLICADA`/`ERR_SIN_CUPO` · 422 franja pasada/inactiva. Las citas `CONFIRMADA` de franjas ya pasadas pasan a `NO_ASISTIO` al reservar (libera el índice único) |
 | GET | `/citas` | usuario | Mis citas |
 | DELETE | `/citas/{cid}` | usuario | Cancelar mi cita (libera cupo) |
 
@@ -122,17 +122,17 @@ estudiante solo toca su expediente; staff puede tocar cualquiera.
 | GET | `/fotografias/{fid}/contenido` | usuario | Descargar la imagen binaria |
 | PUT | `/fotografias/{fid}` | usuario | Reemplazar archivo de una foto propia |
 | POST | `/fotografias/{fid}/confirmacion` | **staff** | Confirmar presencialmente (`{presente:true}`) — requisito para carné/carta |
-| DELETE | `/fotografias/{fid}` | usuario | Eliminar foto no vinculada a carné emitido |
+| DELETE | `/fotografias/{fid}` | usuario | Eliminar foto no vinculada a **ningún** carné (`ON DELETE RESTRICT` aplica a EMITIDO/SUSTITUIDO/ANULADO) |
 | GET | `/fotografias/pendientes` | **staff** | Cola de fotos por confirmar |
 
 ## 7. Carnés (`documentos.py`)
 
 | Método | Ruta | Auth | Descripción |
 |---|---|---|---|
-| POST | `/carnes` | **staff** | Emitir carné `{titular_id, tipo_tramite, idempotency_key?}` → 201 · 409 `ERR_CARNE_YA_EMITIDO` |
+| POST | `/carnes` | **staff** | Emitir carné `{titular_id, fotografia_id, tipo_tramite, idempotency_key?}` → 201 · 409 `ERR_CARNE_YA_EMITIDO` · 422 solvencias/foto |
 | GET | `/carnes/{codigo}` | usuario | Datos del carné por código |
 | GET | `/carnes/{codigo}/imprimible` | **staff** | Vista imprimible del carné |
-| GET | `/carnes/{codigo}/verificacion` | **público** | `{valido, estado, vigente_hasta…}` para lectores QR |
+| GET | `/carnes/{codigo}/verificacion` | **público** | `{codigo, estado, vigente, fecha_emision, fecha_vencimiento, datos_qr}` — `vigente` exige EMITIDO + no vencido (RN-16) |
 | GET | `/titulares/{tid}/carne` | usuario | El carné vigente del titular |
 
 El `datos_qr` del carné lleva payload firmado con `CARNE_QR_HMAC_SECRET` → la
@@ -145,7 +145,7 @@ verificación pública detecta adulteraciones.
 | POST | `/cartas-egresado` | **staff** | Emitir carta `{titular_id, idempotency_key?}` → 201 · 422 requisitos no cumplidos |
 | GET | `/titulares/{tid}/carta` | usuario | Carta del titular |
 | GET | `/cartas-egresado/{numero}` | usuario | Datos por número |
-| GET | `/cartas-egresado/{numero}/documento` | usuario | Documento imprimible/PDF de la carta |
+| GET | `/cartas-egresado/{numero}/documento` | usuario | Documento imprimible de la carta (HTML `text/html`) |
 
 ## 9. Administración (`admin.py`)
 
@@ -180,7 +180,7 @@ Formato único: `{"error_code","mensaje","detalle","request_id","fecha"}`.
 | `ERR_IDENTIFICADOR_DUPLICADO` | 409 | Titular duplicado |
 | `ERR_TITULAR_INACTIVO` | 409 | Titular dado de baja |
 | `ERR_CARNE_YA_EMITIDO` | 409 | Ya tiene carné vigente |
-| `ERR_FOTO_VINCULADA` | 409 | Foto atada a carné emitido |
+| `ERR_FOTO_VINCULADA` | 409 | Foto atada a cualquier carné (EMITIDO/SUSTITUIDO/ANULADO) |
 | `ERR_CITA_DUPLICADA` | 409 | Ya tiene cita vigente |
 | `ERR_SIN_CUPO` | 409 | Franja llena |
 | `ERR_FOTO_FORMATO_INVALIDO` | 422 | Extensión/tipo no permitido |
@@ -191,7 +191,7 @@ Formato único: `{"error_code","mensaje","detalle","request_id","fecha"}`.
 | `ERR_INSOLVENCIA_COLECTURIA` | 422 | Deuda en Colecturía (STUB/REAL) |
 | `ERR_MULTAS_BIBLIOTECA` | 422 | Multas en Biblioteca (STUB/REAL) |
 | `ERR_ADSCRIPCION_INVALIDA` | 422 | Fac/escuela/carrera fuera de catálogo |
-| `ERR_FRANJA_NO_DISPONIBLE` | 422 | Franja inactiva |
+| `ERR_FRANJA_NO_DISPONIBLE` | 422 | Franja inactiva, inexistente o ya pasada |
 | `ERR_METODO_NO_PERMITIDO` | 405 | Método no soportado |
 | `ERR_DEMASIADAS_PETICIONES` | 429 | Rate limit (5 login/min, 30 req/s) |
 | `ERR_*_NO_DISPONIBLE` | 503 | BD / sesiones / fotos / Colecturía / Biblioteca / Catálogos / Identidad / config |

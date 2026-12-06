@@ -66,7 +66,7 @@ flowchart LR
 | EST-04 | Expediente | Vista "Mi expediente" | Datos personales y académicos; campos editables (teléfono/correo/dirección) guardan con "Guardar"; muestra "actualizado hace…" |
 | EST-05 | Subir foto | "Mi foto" → elegir JPG/PNG <5MB → Subir | Queda en estado "Cargada/Pendiente"; aviso de que falta confirmación presencial |
 | EST-06 | Foto grande inválida | Subir archivo >5MB o .gif/.pdf | Error claro de validación, no se sube |
-| EST-07 | Reservar cita | "Citas" → elegir día → franja con cupo → Reservar | Franja queda reservada; aparece comprobante (ej. `CITA-XXXX`) |
+| EST-07 | Reservar cita | "Citas" → elegir día → franja con cupo → Reservar | Franja queda reservada; aparece comprobante (ej. `CIT-XXXXXXXX`) |
 | EST-08 | Cita duplicada | Con una cita CONFIRMADA vigente, intentar reservar otra | Error "ya tienes una cita" — debe cancelarse primero |
 | EST-09 | Cupo agotado | Elegir franja que muestra "Quedan 0"/agotada | No se puede reservar (botón deshabilitado o error claro) |
 | EST-10 | Cancelar cita | En la cita vigente → Cancelar | La cita se cancela y el cupo se libera |

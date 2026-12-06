@@ -79,8 +79,10 @@ Roles: `ESTUDIANTE`, `DOCENTE`, `EMPLEADO` (solo lo suyo) · `ENCARGADO`
   `idp_logout_url` (RP-Initiated Logout del IdP con `id_token_hint`, guardado
   en la sesión Redis — nunca llega al navegador); el frontend navega ahí y el
   IdP destruye su sesión SSO → el próximo login muestra el formulario.
-- `POST /sesion/renovar` rota el jti → el access token anterior queda
-  inválido.
+- `POST /sesion/renovar` canjea el refresh token (`grant_type=refresh_token`)
+  en el IdP, guarda el nuevo `carne_rt` y rota el jti en Redis → el access
+  token anterior queda inválido y la sesión se mantiene viva (TTL renovado).
+  En modo STUB firma un JWT de desarrollo (sin IdP).
 
 ## 5. Rate limiting (RNF-07)
 

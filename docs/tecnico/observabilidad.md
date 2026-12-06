@@ -34,12 +34,15 @@
 
 - **`X-Request-ID`**: la app genera/propaga un UUID por request en todas
   las respuestas → correlacionar log del cliente ↔ log del contenedor.
+  Además se propaga a las llamadas salientes (IdP, Catálogos, Colecturía,
+  Biblioteca) vía `X-Request-Id` (`services/request_ctx.py`).
 - **`request_id` en errores**: el formato único de error lo incluye —
   pedirlo al usuario reporta el problema exacto.
 - **`bitacora_auditoria`**: eventos de negocio (emisiones, consultas a
-  externos, cambios de config) con actor, fecha, resultado e `ip_origen`.
-  Consultable por el rol ADMIN (`GET /api/v1/bitacora`) y en la vista
-  admin de la PWA.
+  externos, cambios de config) con actor, fecha, resultado, `ip_origen` y
+  `request_id` (cuando la petición trajo un UUID válido como
+  `X-Request-Id`). Consultable por el rol ADMIN (`GET /api/v1/bitacora`) y
+  en la vista admin de la PWA.
 
 ## 4. Pruebas de carga (k6)
 

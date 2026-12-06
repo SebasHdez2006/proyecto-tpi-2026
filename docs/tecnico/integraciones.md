@@ -104,6 +104,7 @@ Rutas y formatos **supuestos** hasta que cada grupo confirme su contrato
 | INT-06 alta | `POST {IDENTIDAD_CUENTAS_API_URL}/cuentas` | `{identificador, nombre, correo, rol}` → `{sub}` (o `id`) | `Bearer IDENTIDAD_API_TOKEN` |
 | INT-06 baja | `POST {IDENTIDAD_CUENTAS_API_URL}/cuentas/{sub}/inactivacion` | sin cuerpo → 2xx/204 | `Bearer IDENTIDAD_API_TOKEN` |
 | INT-07 | `GET {CATALOGOS_API_URL}/facultades` · `GET /escuelas?facultad=` · `GET /carreras?escuela=` | → `{"items":[{"codigo","nombre"}]}` | `Bearer CATALOGOS_API_TOKEN` |
+| INT-07 (catálogo de 2 niveles) | `GET {CATALOGOS_API_URL}/carreras?facultad=` | → `{"items":[{"codigo","nombre"}]}` — variante tolerada si el catálogo oficial no tiene nivel escuela (ver `?carreras=true` en `GET /catalogos/adscripciones`) | `Bearer CATALOGOS_API_TOKEN` |
 
 Reglas implementadas:
 
@@ -115,10 +116,13 @@ Reglas implementadas:
 - Si la baja remota falla → la inactivación local se conserva (fuente de
   verdad) y la desincronización queda en bitácora `CUENTA_INACTIVACION_FALLIDA`
   con `resultado=ERROR` para reconciliación.
-- **INT-07 en REAL valida la jerarquía** facultad → escuela → carrera; en STUB
-  solo exige que la facultad exista en el fixture (los códigos del seed).
+- **INT-07 en REAL valida la jerarquía** facultad → escuela → carrera, o
+  facultad → carrera si el catálogo del grupo es de 2 niveles (el catálogo
+  oficial UES del anexo no tiene nivel escuela); en STUB solo exige que la
+  facultad exista en el fixture (los códigos del seed).
 - Toda llamada saliente lleva `X-Request-Id` del request original
-  (`services/request_ctx.py`, lo fija el middleware).
+  (`services/request_ctx.py`, lo fija el middleware y lo propaga también al
+  canje OIDC del login/renovación).
 - POST nunca reintenta; GET reintenta `INTEGRACION_REINTENTOS_GET` veces.
 
 ## 5. Credenciales de servicio (ellos → nosotros)

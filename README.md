@@ -162,7 +162,8 @@ database/   schema/schema_v2.sql (DDL idempotente), seed/ (seed_data_v2.py + req
 docs/       README.md (índice) + tecnico/ (referencia: arquitectura, api, seguridad,
             variables-entorno, inventario, modelo-amenazas, infraestructura-red,
             observabilidad, licencias, adr/) + manuales/ (usuario, conexiones,
-            despliegue, riesgos, faq, demo/) + procedimientos/ (runbooks 01-19)
+            despliegue, riesgos, faq, demo/, integración con sistemas externos,
+            api-keys de servicio, APIs ofrecidas) + procedimientos/ (runbooks 01-19)
             + pruebas/ (por rol) + politicas/ + diagrams/ + vpn/ + curso/
 tests/      unit/ (pytest datos ST-11..17), api/ (pytest routers FastAPI), e2e/ (smoke E2E),
             load/ (k6), ui/ (Playwright+axe)

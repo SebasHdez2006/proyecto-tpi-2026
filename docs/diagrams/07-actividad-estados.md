@@ -117,6 +117,9 @@ stateDiagram-v2
 - **`fotografias.es_activa`** (fuera del CHECK de estado) marca la foto
   vigente; las confirmadas anteriores quedan como historial.
 - **`citas_foto`**: solo una `CONFIRMADA` por titular a la vez (índice
-  único parcial); `NO_ASISTIO` la marca el sistema al vencer la franja.
+  único parcial); una `CONFIRMADA` cuya franja ya pasó pasa a `NO_ASISTIO`
+  de forma perezosa — se marca al reservar la siguiente cita (libera el
+  índice único) — y `confirmar_foto` marca `ATENDIDA` al titular
+  atendido.
 - **`cartas_egresado`** es append-only (una por titular, sin estados):
   se inserta y nunca se edita — no tiene diagrama de estados.
