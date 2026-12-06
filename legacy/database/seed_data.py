@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """seed_data.py — Poblado masivo sintético reproducible (Sección 3.3.4).
 
+LEGACY: versión v1 conservada en legacy/ (ver legacy/README.md). El seed
+vigente es `database/seed/seed_data_v2.py`; este script ya no se ejecuta
+en el flujo actual, pero documenta el mismo modelo de datos y los
+escenarios de prueba (stubs INT-01/02, cuentas del IdP, volumetría PNF-01).
+
 Genera el estado inicial realista y voluminoso de la base de datos para las
 pruebas de la Etapa 2. NO ejecuta flujos de negocio ni valida errores de
 interfaz (eso corresponde a las suites ST/DS de 3.6).
@@ -309,6 +314,18 @@ def datos_academicos_para(titular: dict) -> tuple:
 
 
 def generar_titulares() -> list[dict]:
+    """Genera la lista completa de titulares: deterministas + carga + aleatorios.
+
+    Estructura del volumen (objetivos del documento 3.3.4):
+      * `titulares_deterministas()` aporta los registros frontera y de
+        prueba; `titulares_carga()` los 40 LOAD para PNF-01.
+      * Se completa hasta 1000 ESTUDIANTE + 300 DOCENTE + 200 EMPLEADO con
+        `aleatorio()`, que respeta los CHECKs del esquema:
+          - estudiante: facultad obligatoria + escuela XOR carrera (la carta
+            de nuevo ingreso respalda escuela o carrera, RN-03/RN-04);
+          - docente/empleado: facultad + escuela (carta de contratación).
+      - ~3 % de los aleatorios quedan INACTIVO (RN-11).
+    """
     det = titulares_deterministas() + titulares_carga()
     usados = {t["identificador"] for t in det}
     n_det = {"ESTUDIANTE": 0, "DOCENTE": 0, "EMPLEADO": 0}
@@ -353,6 +370,13 @@ _SUB_FIJO = {"ST24001": "estudiante_test", "DO24001": "docente_test",
 
 
 def rol_para(titular: dict) -> str:
+    """Rol RBAC de la cuenta del titular (ETAPA1 §3 / acuerdo de roles).
+
+    Los 5 titulares de prueba tienen rol FIJO (ST->ESTUDIANTE, DO->DOCENTE,
+    EM->EMPLEADO, EN->ENCARGADO, AD->ADMINISTRADOR) para que las suites ST
+    siempre encuentren el rol esperado. En el resto: empleados aleatorios
+    (~2 %) se promueven a ENCARGADO; el resto hereda su `tipo`.
+    """
     ident = titular["identificador"]
     if ident in _ROL_FIJO:
         return _ROL_FIJO[ident]
@@ -362,6 +386,13 @@ def rol_para(titular: dict) -> str:
 
 
 def sub_para(titular: dict) -> str:
+    """`sub` OIDC (INT-04) que el IdP de pruebas emitirá para esta cuenta.
+
+    Determinista por identificador para que el seed y el IdP stub coincidan:
+      * cuentas de prueba -> sub fijo (estudiante_test, admin_test, ...);
+      * LOAD -> `estudiante_load_XX`;
+      * resto -> `sub_` + identificador saneado (solo [a-z0-9_]).
+    """
     ident = titular["identificador"]
     if ident in _SUB_FIJO:
         return _SUB_FIJO[ident]
@@ -419,6 +450,15 @@ def generar_citas(titulares_activos: list[int], franjas: list[tuple],
     confirmadas = set()
 
     def agregar(tid, i, estado):
+        """Inserta una cita si respeta las reglas de negocio.
+
+        Rechaza (devuelve False) cuando:
+          * el titular ya tiene otra cita CONFIRMADA (uq_cita_confirmada_titular, RN-15);
+          * la franja no tiene cupo libre y el estado consume cupo
+            (CONFIRMADA/ATENDIDA; CANCELADA/NO_ASISTIO liberan el cupo).
+        Calcula `solicitada_en` (1-5 días antes de la franja) y, si la cita
+        fue ATENDIDA, `atendida_en` dentro del horario de la franja.
+        """
         if estado == "CONFIRMADA" and tid in confirmadas:
             return False
         if estado in ("CONFIRMADA", "ATENDIDA") and ocupado[i] >= cupo[i]:
@@ -473,6 +513,20 @@ def generar_citas(titulares_activos: list[int], franjas: list[tuple],
 # Main
 # ----------------------------------------------------------------------------
 def main() -> None:
+    """Orquesta el poblado completo en una sola transacción.
+
+    Orden (respeta las FK):
+      1. TRUNCATE de las 11 tablas + RESTART de las secuencias (solo el
+         usuario de migraciones tiene TRUNCATE — RESTR-02).
+      2. titulares -> cuentas -> clientes_servicio -> datos_academicos
+         (solo estudiantes; el trigger fn_datos_academicos_solo_estudiante
+         lo exige) -> franjas -> citas (con cupos materializados) ->
+         fotografías+archivos (Pillow genera imágenes reales) -> carnés
+         -> cartas de egresado -> bitácora (15k eventos distribuidos).
+      3. Artefactos: stubs_map.json (contrato con los stubs INT-01/02) y
+         secrets/service_credentials.local.txt (gitignored, RN-21).
+      4. Reporte de volumetría por tabla al final.
+    """
     url = validar_entorno()
     hoy = date.today()
 
@@ -615,6 +669,14 @@ def main() -> None:
         seq_carne = 100
 
         def carne_fila(tid, tram, estado, emision, venc, monto, codigo=None):
+            """Construye una fila de `carnes` respetando el CHECK del código.
+
+            El código se autogenera como iniciales(nombre)+año+correlativo de
+            3 dígitos (formato UES, `codigo ~ '^[A-Z]{2}[0-9]{5}$'`); si se
+            pasa `codigo` explícito se usa para los casos fijos EM26001 etc.
+            El `datos_qr` es el JSON de verificación (RN-12) y `emitido_por`
+            es una cuenta con rol ENCARGADO/ADMINISTRADOR.
+            """
             nonlocal seq_carne
             if codigo is None:
                 codigo = codigo_carnet(nombre_por_id[tid], seq_carne)

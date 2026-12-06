@@ -2,6 +2,11 @@
 -- schema.sql — Sistema de Emisión y Renovación de Carné Universitario
 -- TPI115 · Grupo 2 · Etapa 2 · Sección 3.3 (Modelo Relacional + DDL)
 --
+-- NOTA LEGACY: copia histórica conservada en legacy/ (ver legacy/README.md).
+-- El DDL canónico vigente es database/schema/schema_v2.sql; este archivo
+-- ya no se aplica. Se mantiene porque documenta el mismo modelo de 11
+-- tablas que el backend actual (app/models/domain.py).
+--
 -- Motor: PostgreSQL 16 (RESTR-12). Script IDEMPOTENTE: puede reejecutarse.
 --
 -- Precondición: el rol de aplicación `app_user` ya existe (lo crea el
