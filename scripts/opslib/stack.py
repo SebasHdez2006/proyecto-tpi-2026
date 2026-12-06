@@ -172,6 +172,13 @@ def _psql(sql, log=print):
     return rc, out.decode("utf-8", "replace").strip()
 
 
+def bd_nueva():
+    """True si la base aún no tiene migraciones aplicadas (instalación nueva):
+    hasta `migrate` las apps no pueden conectar y /health no responde."""
+    rc, out = _psql("SELECT to_regclass('public.alembic_version') IS NULL", lambda m: None)
+    return rc == 0 and out == "t"
+
+
 def migrate(log=print):
     """Crea el rol `app_user` si falta (con la clave de DATABASE_URL) y aplica
     `alembic upgrade head` como usuario MIGRADOR (app_user no tiene DDL)."""

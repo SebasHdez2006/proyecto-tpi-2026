@@ -111,7 +111,12 @@ def main(argv=None):
             log("✗ no se levanta el stack con la integración REAL incompleta "
                 "(--sin-readiness para forzar)")
             return 1
-        ok = stack.up(o.modo, o.idp, o.dev, o.mock, o.build, log) and stack.health(log, retries=24)
+        ok = stack.up(o.modo, o.idp, o.dev, o.mock, o.build, log)
+        if ok and stack.bd_nueva():
+            log("✓ contenedores arriba. La base está vacía: ejecuta `ops migrate` "
+                "(y `ops seed --si` para datos de prueba); después `ops health`")
+        elif ok:
+            ok = stack.health(log, retries=24)
     elif c == "down":
         ok = stack.down(log)
     elif c == "restart":

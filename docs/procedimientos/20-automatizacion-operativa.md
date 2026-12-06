@@ -30,7 +30,7 @@ python scripts/ops.py <comando> --help  # opciones de cada uno
 | Comando | Qué hace |
 |---|---|
 | `init [--plantilla intranet\|internet\|example]` | Crea `deploy/.env` y `deploy/env/.env` desde las plantillas y genera secretos locales. **No pisa** archivos existentes. |
-| `up [--build] [--modo intranet\|internet] [--idp] [--dev] [--mock]` | Comprueba el readiness de integración, levanta el stack y espera a `/health`. Recuerda los overrides en `deploy/.ops.json` (gitignored) para que los demás comandos usen los mismos. |
+| `up [--build] [--modo intranet\|internet] [--idp] [--dev] [--mock]` | Comprueba el readiness de integración, levanta el stack y espera a `/health`. Con la base recién creada no espera: avisa de que falta `migrate`. Recuerda los overrides en `deploy/.ops.json` (gitignored) para que los demás comandos usen los mismos. |
 | `down` | Detiene el stack. Nunca borra volúmenes. |
 | `restart [servicios]` · `ps` · `logs [servicio] [-n N] [-f]` | Operación diaria. |
 | `health [--espera N]` | Contenedores + `/api/v1/health` + rotación de los 3 nodos. |
