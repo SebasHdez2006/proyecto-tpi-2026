@@ -32,8 +32,11 @@ export default function Fotos({ sesion }) {
   const [subiendo, setSubiendo] = useState(false)
   const inputRef = useRef()
   const tid = sesion.titular_id
-  // Límite del servidor: 5 MB (ERR_FOTO_FORMATO_INVALIDO si se excede).
-  const maxBytes = 5 * 1024 * 1024
+  // Límite del servidor: FOTO_MAX_MB (defecto 5 MB; ERR_FOTO_FORMATO_INVALIDO
+  // si se excede). VITE_FOTO_MAX_MB lo hornea el build (mismo valor que el
+  // backend en deploy/.env) para que la validación local no se desincronice.
+  const maxMb = Number(import.meta.env.VITE_FOTO_MAX_MB) || 5
+  const maxBytes = maxMb * 1024 * 1024
 
   /** Carga el historial de fotos del titular. */
   const cargar = useCallback(() => {
@@ -177,7 +180,7 @@ export default function Fotos({ sesion }) {
                   </li>
                   <li className={`requirement-item ${archivo ? tamanoValido ? 'ok' : 'fail' : ''}`}>
                     <span className="requirement-mark">{archivo ? tamanoValido ? 'OK' : 'X' : ''}</span>
-                    Tamaño máximo de 5 MB
+                    Tamaño máximo de {maxMb} MB
                   </li>
                   <li className={`requirement-item ${archivoUrl ? 'ok' : ''}`}>
                     <span className="requirement-mark">{archivoUrl ? 'OK' : ''}</span>

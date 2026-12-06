@@ -26,10 +26,14 @@ ARG VITE_CDN_BASE_URL=/
 ARG VITE_IDP_AUTHORIZE_URL=
 ARG VITE_IDP_CLIENT_ID=
 ARG VITE_IDP_REDIRECT_URI=
+# Tope de foto que valida el frontend (espejo de FOTO_MAX_MB del backend;
+# si difieren, el servidor sigue siendo la autoridad — esto es solo UX).
+ARG VITE_FOTO_MAX_MB=5
 ENV VITE_API_BASE=$VITE_API_BASE VITE_CDN_BASE_URL=$VITE_CDN_BASE_URL \
     VITE_IDP_AUTHORIZE_URL=$VITE_IDP_AUTHORIZE_URL \
     VITE_IDP_CLIENT_ID=$VITE_IDP_CLIENT_ID \
-    VITE_IDP_REDIRECT_URI=$VITE_IDP_REDIRECT_URI
+    VITE_IDP_REDIRECT_URI=$VITE_IDP_REDIRECT_URI \
+    VITE_FOTO_MAX_MB=$VITE_FOTO_MAX_MB
 # vite build -> genera dist/ con index.html + assets hasheados + sw.js (PWA).
 RUN npm run build
 

@@ -36,6 +36,9 @@ services:
         VITE_IDP_AUTHORIZE_URL: ${VITE_IDP_AUTHORIZE_URL:-}
         VITE_IDP_CLIENT_ID: ${VITE_IDP_CLIENT_ID:-}
         VITE_IDP_REDIRECT_URI: ${VITE_IDP_REDIRECT_URI:-}
+        # Espejo de FOTO_MAX_MB (deploy/env/.env): tope que valida el frontend
+        # al elegir la foto. Debe coincidir con el del backend.
+        VITE_FOTO_MAX_MB: ${VITE_FOTO_MAX_MB:-5}
     ports:
       # Puertos publicados al host (vienen de deploy/.env: HTTP_PORT/HTTPS_PORT;
       # 9443 en este equipo porque vpnserver_x64 ocupa el 443).

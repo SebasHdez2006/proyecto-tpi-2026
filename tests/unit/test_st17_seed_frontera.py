@@ -9,7 +9,7 @@ Si este suite falla, el seed cambió sin actualizar el documento de la sección
 3.3 ni los datasets que dependen de estos registros.
 """
 
-from datetime import date, time, timedelta
+from datetime import date, time
 
 import pytest
 
@@ -91,12 +91,25 @@ def test_ds_36_03_datos_academicos_frontera(semilla, ident, calidad, cum,
 # ---------------------------------------------------------------------------
 # DS-17.n — franjas y citas de cupo (RN-15, PNF-01)
 # ---------------------------------------------------------------------------
+def _fecha_franjas_fijas(semilla):
+    """Fecha de las franjas fijas del seed, localizada por firma y no por
+    `hoy + 2`: el seed las crea en `fecha_semilla + 2`, así que buscar por
+    fecha relativa a hoy solo funciona durante ~2 días tras sembrar.
+
+    La LLENA es la única franja con cupo_max=1 (las regulares usan
+    randint(3,8)), lo que la hace inequívoca sin importar la fecha."""
+    semilla.execute("SELECT fecha FROM franjas_atencion WHERE cupo_max = 1")
+    rows = semilla.fetchall()
+    assert len(rows) == 1, f"se esperaba 1 franja LLENA (cupo_max=1), hay {len(rows)}"
+    return rows[0][0]
+
+
 def test_ds_36_04_franjas_fijas(semilla):
-    """DS-17.4 — las dos franjas fijas del día +2: LLENA (1/1) y CON_CUPO (5/2)."""
-    hoy = date.today()
+    """DS-17.4 — las dos franjas fijas del seed: LLENA (1/1) y CON_CUPO (5/2)."""
+    fecha = _fecha_franjas_fijas(semilla)
     semilla.execute(
         "SELECT hora_inicio, cupo_max, cupos_ocupados FROM franjas_atencion "
-        "WHERE fecha=%s ORDER BY hora_inicio", (hoy + timedelta(days=2),))
+        "WHERE fecha=%s ORDER BY hora_inicio", (fecha,))
     rows = {r[0]: (r[1], r[2]) for r in semilla.fetchall()}
     assert rows[time(8, 0)] == (1, 1)     # LLENA: sin cupo para el siguiente POST
     assert rows[time(10, 0)] == (5, 2)    # CON_CUPO: 3 lugares libres
@@ -104,12 +117,12 @@ def test_ds_36_04_franjas_fijas(semilla):
 
 def test_ds_36_05_citas_franjas_fijas(semilla):
     """DS-17.5 — las franjas fijas tienen exactamente 3 citas CONFIRMADA."""
-    hoy = date.today()
+    fecha = _fecha_franjas_fijas(semilla)
     semilla.execute(
         "SELECT c.estado, count(*) FROM citas_foto c "
         "JOIN franjas_atencion f ON f.id=c.franja_id "
         "WHERE f.fecha=%s AND f.hora_inicio IN (%s,%s) GROUP BY c.estado",
-        (hoy + timedelta(days=2), time(8, 0), time(10, 0)))
+        (fecha, time(8, 0), time(10, 0)))
     datos = dict(semilla.fetchall())
     assert datos.get("CONFIRMADA") == 3
 
