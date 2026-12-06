@@ -113,7 +113,8 @@ def ofrecidas(inf, base=None, identificador="ST24001"):
     for ident, svc, ruta, esquema in casos:
         tok = creds.get(svc)
         if not tok:
-            inf.add("ofrecidas", ident, f"GET {ruta}", None, f"sin credencial {svc}")
+            inf.add("ofrecidas", ident, f"GET {ruta}", False,
+                    f"sin credencial {svc} — ejecuta `ops seed --si` o completa {core.SVC_CREDS.name}")
             continue
         st, data, _ = core.http_json(base + ruta, headers={"Authorization": f"Bearer {tok}"})
         problema = f"HTTP {st}" if st != 200 else _campos(data, esquema)
