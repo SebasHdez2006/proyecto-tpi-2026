@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS titulares (
         (tipo = 'ESTUDIANTE') = (tipo_carta = 'NUEVO_INGRESO')
     )
 );
+-- Índices de apoyo: el listado de titulares del staff filtra por tipo+estado
+-- y agrupa por facultad (pantallas de gestión y reportes por unidad).
 CREATE INDEX IF NOT EXISTS idx_titulares_tipo_estado ON titulares(tipo, estado);
 CREATE INDEX IF NOT EXISTS idx_titulares_facultad   ON titulares(facultad_codigo);
 
@@ -164,6 +166,8 @@ CREATE TABLE IF NOT EXISTS franjas_atencion (
     CONSTRAINT ck_franja_horario CHECK (hora_fin > hora_inicio)
 );
 
+-- Secuencia del correlativo de comprobantes de cita (CIT-00000001, CIT-00000002...).
+-- nextval es seguro bajo concurrencia: dos reservas simultáneas nunca repiten número.
 CREATE SEQUENCE IF NOT EXISTS seq_comprobante_cita;
 
 CREATE TABLE IF NOT EXISTS citas_foto (
@@ -227,6 +231,7 @@ CREATE TABLE IF NOT EXISTS fotografia_archivos (
 -- ============================================================================
 -- 6. CARNÉS — emisión y renovación (CU-02, RF-09, RN-05..RN-12, RN-22; vigencia RN-16/RN-23)
 -- ============================================================================
+-- Secuencia del correlativo de número de carta de egresado (CE-00000001, CE-00000002...).
 CREATE SEQUENCE IF NOT EXISTS seq_carta_egresado;
 
 CREATE TABLE IF NOT EXISTS carnes (
@@ -311,7 +316,10 @@ CREATE INDEX IF NOT EXISTS idx_bitacora_entidad   ON bitacora_auditoria(entidad,
 -- 9. ÍNDICES de apoyo a las consultas críticas de los RNF (RNF-03/RNF-11)
 --    (sub e identificador ya tienen índice por su restricción UNIQUE)
 -- ============================================================================
+-- Índice para la verificación pública del QR: GET /carnes/{codigo}/verificacion
+-- busca por código+estado en cada escaneo del validador (RNF-03).
 CREATE INDEX IF NOT EXISTS idx_carnes_codigo_estado ON carnes(codigo, estado);
+-- Índice parcial: el listado de franjas siempre filtra fecha>=hoy y activo=true.
 CREATE INDEX IF NOT EXISTS idx_franjas_fecha ON franjas_atencion(fecha) WHERE activo;
 
 -- ============================================================================

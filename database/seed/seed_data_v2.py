@@ -113,8 +113,11 @@ _ROLES_CUENTA = {"ESTUDIANTE", "DOCENTE", "EMPLEADO", "ENCARGADO", "ADMINISTRADO
 def _rol_titular_oidc(username: str) -> tuple[str, str | None] | None:
     """Mapea un username `oidc.<rol>` del IdP a (rol, identificador de titular).
 
-    ENCARGADO/ADMINISTRADOR no llevan titular (ck_cuenta_titular); el resto
-    apunta al titular del IdP de pruebas del mismo rol.
+    Los usuarios del realm de pruebas se nombran `oidc.estudiante`,
+    `oidc.encargado`, etc. ENCARGADO/ADMINISTRADOR no llevan titular
+    (ck_cuenta_titular: solo staff puede tener titular_id NULL); el resto
+    apunta al titular del IdP de pruebas del mismo rol. Devuelve None si el
+    username no sigue la convención o el rol no es válido.
     """
     if not username.startswith("oidc."):
         return None
@@ -125,7 +128,13 @@ def _rol_titular_oidc(username: str) -> tuple[str, str | None] | None:
 
 
 def _oidc_desde_keycloak() -> list[tuple[str, str, str | None]] | None:
-    """Lista usuarios `oidc.*` del realm vía Admin API (solo stdlib)."""
+    """Lista usuarios `oidc.*` del realm vía Admin API (solo stdlib).
+
+    Usa urllib (sin dependencias extra): primero pide un token al
+    master-realm con admin-cli, luego lista los usuarios del realm
+    configurado. Devuelve None si no hay credenciales admin o si Keycloak
+    no responde — el llamador cae al siguiente fallback (defaults).
+    """
     import urllib.parse
     import urllib.request
 
@@ -160,6 +169,13 @@ def _oidc_desde_keycloak() -> list[tuple[str, str, str | None]] | None:
 
 
 def _oidc_desde_json() -> list[tuple[str, str, str | None]] | None:
+    """Parsea OIDC_CUENTAS_JSON: lista explícita de cuentas del IdP.
+
+    Formato: ' [{"sub":"...","rol":"ESTUDIANTE","titular":"ST24001"}]'.
+    Es la fuente preferida porque permite sembrar subs de cualquier IdP
+    sin tocar código. Aborta (sys.exit) si el JSON es inválido o un rol no
+    pertenece al dominio — mejor fallar que sembrar datos incoherentes.
+    """
     crudo = os.environ.get("OIDC_CUENTAS_JSON")
     if not crudo:
         return None
@@ -180,6 +196,10 @@ def cuentas_oidc(cur, id_por_ident: dict) -> list[tuple]:
     """Resuelve las cuentas del IdP y devuelve filas (sub, titular_id, rol).
 
     Orden de fuentes: OIDC_CUENTAS_JSON > sync Keycloak > subs por defecto.
+    Valida cada fila contra los titulares sembrados: una cuenta cuyo
+    `titular` no existe, o cuyo rol exige titular pero no lo tiene, se
+    omite con aviso (la constraint ck_cuenta_titular lo rechazaría igual,
+    pero así el seed completa en vez de fallar a mitad).
     """
     fuente = "OIDC_CUENTAS_JSON"
     filas = _oidc_desde_json()
@@ -421,7 +441,15 @@ FOTO_FORZADA = {
 
 
 def datos_academicos_para(titular: dict) -> tuple:
-    """Devuelve (calidad, cum, carrera_finalizada, cuota_mensual); solo estudiantes."""
+    """Devuelve (calidad, cum, carrera_finalizada, cuota_mensual); solo estudiantes.
+
+    Primero busca una entrada fija en ACADEMICOS_DET (los titulares frontera
+    de las pruebas necesitan valores exactos: CUM 6.9 vs 7.0 para el borde
+    de la carta, CUM NULL para EF-13). Si no hay fija, sortea valores
+    realistas: ~90% ESTUDIANTE, ~7% EGRESADO, ~3% GRADUADO, con rangos de
+    CUM acordes a cada calidad. La cuota mensual cae en $15–$120 salvo los
+    casos fijos de CUOTA_DET (ST00003 con cuota 0 para el borde RN-04).
+    """
     det = ACADEMICOS_DET.get(titular["identificador"])
     if det:
         calidad, cum, finalizada = det
@@ -439,6 +467,18 @@ def datos_academicos_para(titular: dict) -> tuple:
 
 
 def generar_titulares() -> list[dict]:
+    """Genera la población completa de titulares: deterministas + aleatorios.
+
+    Primero incluye todos los registros fijos (cuentas de prueba por rol,
+    titulares frontera RN-18/EF-13, escenarios de stub, caminos felices de
+    emisión, cuentas de carga PNF-01) y luego completa hasta los objetivos
+    por tipo: 1000 ESTUDIANTE + 300 DOCENTE + 200 EMPLEADO = 1500 titulares.
+
+    Los aleatorios usan Faker es_MX (nombres en español) con datos coherentes
+    por tipo: ESTUDIANTE lleva carrera (y a veces escuela, ~25%), DOCENTE y
+    EMPLEADO siempre escuela (RN-03/RN-04). ~3% quedan INACTIVO (RN-11).
+    Todo es determinista: Faker.seed(SEMILLA) + random.seed(SEMILLA).
+    """
     det = titulares_deterministas() + titulares_carga()
     usados = {t["identificador"] for t in det}
     n_det = {"ESTUDIANTE": 0, "DOCENTE": 0, "EMPLEADO": 0}
@@ -447,6 +487,9 @@ def generar_titulares() -> list[dict]:
     objetivos = {"ESTUDIANTE": 1000, "DOCENTE": 300, "EMPLEADO": 200}
 
     def aleatorio(tipo):
+        """Un titular sintético coherente con las reglas RN-03/RN-04:
+        estudiante → escuela o carrera + carta de nuevo ingreso;
+        docente/empleado → escuela + carta de contratación."""
         nombre = fake.name()
         fac = random.choice(FACULTADES)
         if tipo == "ESTUDIANTE":
@@ -483,6 +526,14 @@ _SUB_FIJO = {"ST24001": "estudiante_test", "DO24001": "docente_test",
 
 
 def rol_para(titular: dict) -> str:
+    """Rol RBAC de la cuenta del titular (RF-01, RN-13).
+
+    Los titulares de prueba tienen rol fijo (_ROL_FIJO: p. ej. EN24001 es
+    ENCARGADO aunque su tipo sea EMPLEADO — así una misma persona puede
+    probar los tres roles de ventanilla). Del resto, ~2% de los EMPLEADO
+    reciben rol ENCARGADO para tener staff adicional; el resto hereda su
+    tipo (ESTUDIANTE/DOCENTE/EMPLEADO).
+    """
     ident = titular["identificador"]
     if ident in _ROL_FIJO:
         return _ROL_FIJO[ident]
@@ -492,6 +543,14 @@ def rol_para(titular: dict) -> str:
 
 
 def sub_para(titular: dict) -> str:
+    """`sub` OIDC sintético para la cuenta del titular.
+
+    Los de prueba usan sub legibles (_SUB_FIJO: 'estudiante_test', etc.) para
+    que los tests y la demo puedan predecirlos; las cuentas de carga usan
+    'estudiante_load_XX'; el resto deriva del identificador
+    ('sub_st24001', 'sub_dui_...' — determinista porque el identificador
+    DUI ya es único).
+    """
     ident = titular["identificador"]
     if ident in _SUB_FIJO:
         return _SUB_FIJO[ident]
@@ -549,6 +608,9 @@ def generar_citas(titulares_activos: list[int], franjas: list[tuple],
     confirmadas = set()
 
     def agregar(tid, i, estado):
+        """Intenta insertar una cita respetando las reglas RN-15:
+        una sola CONFIRMADA por titular y cupo disponible en la franja.
+        Devuelve False si la regla la rechaza (el caller reintenta con otra)."""
         if estado == "CONFIRMADA" and tid in confirmadas:
             return False
         if estado in ("CONFIRMADA", "ATENDIDA") and ocupado[i] >= cupo[i]:
@@ -603,6 +665,18 @@ def generar_citas(titulares_activos: list[int], franjas: list[tuple],
 # Main
 # ----------------------------------------------------------------------------
 def main() -> None:
+    """Punto de entrada del seed: valida entorno, genera datos y los inserta.
+
+    Flujo: valida APP_ENTORNO + DATABASE_URL → genera titulares/franjas/citas
+    en memoria → TRUNCATE idempotente → inserta en orden de dependencias FK
+    (titulares → cuentas → servicios → académicos → franjas → citas → fotos →
+    carnés → cartas → bitácora) → escribe stubs_map.json + credenciales →
+    commit → reporte de volumetría.
+
+    Todo dentro de UNA transacción (con.commit() al final): si algo falla a
+    mitad, la BD queda como estaba — el seed es reejecutable sin estados
+    intermedios rotos.
+    """
     url = validar_entorno()
     hoy = date.today()
 
