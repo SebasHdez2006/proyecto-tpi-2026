@@ -1,8 +1,28 @@
-/* Monitor TPI115 — SPA vanilla. Consume /api/* del propio monitor. */
+/* Monitor TPI115 — SPA vanilla. Consume /api/* del propio monitor.
+ *
+ * Sin framework ni build: un solo <script> que llena el DOM a mano.
+ * Estructura:
+ *   - state: tabla activa, paginación, búsqueda y caché de referencias FK.
+ *   - api(): wrapper de fetch con manejo de errores uniforme.
+ *   - renderNav/cargarRows: menú lateral y grid paginado.
+ *   - abrirModal/leerForm/guardarModal/borrarModal: CRUD por fila.
+ *   - pintarOidc + init: utilidades OIDC/cuentas/sesiones de carga.
+ */
 const $ = (s) => document.querySelector(s)
+// Estado global de la SPA: meta (esquema del monitor), tabla activa,
+// paginación, término de búsqueda y orden (sort está declarado pero el
+// grid ordena por pk; queda para uso futuro).
 const state = { meta: null, tabla: null, page: 1, size: 50, q: '', sort: null }
+// Caché de /api/refs/{ref}: evita repetir la query de opciones FK cada vez
+// que se abre el modal sobre la misma referencia.
 const REF_CACHE = {}
 
+/**
+ * Wrapper de fetch para /api/* del monitor.
+ * - Serializa body a JSON si viene; deserializa la respuesta.
+ * - 204 (DELETE) -> null; error HTTP -> Error con data.detail (FastAPI).
+ * - opts.method/headers se pasan tal cual; body siempre JSON.
+ */
 async function api(path, opts = {}) {
   const r = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -15,6 +35,7 @@ async function api(path, opts = {}) {
   return data
 }
 
+/** Muestra un toast temporal (éxito o error) abajo a la derecha. */
 function toast(msg, err = false) {
   const t = $('#toast')
   t.textContent = msg
@@ -24,6 +45,13 @@ function toast(msg, err = false) {
   t._h = setTimeout(() => (t.hidden = true), 5000)
 }
 
+/**
+ * Formatea un valor de celda para mostrar en el grid/modal.
+ * - FK resuelta -> "etiqueta (#id)".
+ * - boolean -> ✓ / —.
+ * - null -> ''.
+ * - strings > 60 chars -> truncadas con … (el title del td muestra todo).
+ */
 function fmt(v) {
   if (v == null) return ''
   if (typeof v === 'object' && 'label' in v) return `${v.label} (#${v.id})`
@@ -32,6 +60,7 @@ function fmt(v) {
   return s.length > 60 ? s.slice(0, 57) + '…' : s
 }
 
+/** Sonda /api/health y pinta BD/Redis en la cabecera (✓/✗). */
 async function cargarHealth() {
   try {
     const h = await api('/health')
@@ -42,6 +71,12 @@ async function cargarHealth() {
 }
 
 // ---------------------------------------------------------------- nav
+/**
+ * Construye el menú lateral a partir de state.meta:
+ * un <h3> por grupo (Negocio/Documentos/Integración/Auditoría) y un <a>
+ * por tabla. El enlace activo recibe .active; '⚙ Utilidades' al final
+ * conmuta a la vista de cuentas OIDC/sesiones de carga.
+ */
 function renderNav() {
   const nav = $('#nav')
   nav.innerHTML = ''
@@ -58,6 +93,8 @@ function renderNav() {
       nav.appendChild(a)
     }
   }
+  // Entrada fija '⚙ Utilidades': oculta la vista de tablas y muestra las
+  // tarjetas de cuentas OIDC y sesiones de carga (PNF-01).
   const u = document.createElement('a')
   u.textContent = '⚙ Utilidades'
   u.className = 'utils'
@@ -70,6 +107,7 @@ function renderNav() {
     $('#btn-nuevo').disabled = true
   }
   nav.appendChild(u)
+  // state._volver permite volver a la vista de tablas desde Utilidades.
   const volver = () => {
     $('#vista-tablas').hidden = false
     $('#vista-utils').hidden = true
@@ -78,15 +116,24 @@ function renderNav() {
 }
 
 // ---------------------------------------------------------------- grid
+/**
+ * Carga y pinta el grid de la tabla activa.
+ * - Tablas 'custom' (fotografia_archivos) usan su endpoint dedicado.
+ * - El resto: GET /tables/{nombre}/rows?q=&page=&size=.
+ * - Cada celda es clicable -> abre el modal de edición de esa fila.
+ * - Actualiza #info (total filas), #pg-info y los botones de paginación.
+ */
 async function cargarRows() {
   const t = state.meta.tablas.find((x) => x.nombre === state.tabla)
   if (!t) return
   $('#vista-tablas').hidden = false
   $('#vista-utils').hidden = true
+  // '+ Nueva fila' solo si la tabla admite INSERT (insertable del meta).
   $('#btn-nuevo').disabled = !t.insertable
   const data = t.custom === 'foto_archivos'
     ? await api('/tables/fotografia_archivos/custom/foto_archivos')
     : await api(`/tables/${t.nombre}/rows?q=${encodeURIComponent(state.q)}&page=${state.page}&size=${state.size}`)
+  // custom devuelve array plano; el CRUD devuelve {items,total,pages}.
   const items = Array.isArray(data) ? data : data.items
   const total = Array.isArray(data) ? data.length : data.total
   const pages = Array.isArray(data) ? 1 : data.pages
@@ -109,7 +156,7 @@ async function cargarRows() {
     for (const c of t.cols) {
       const td = document.createElement('td')
       td.textContent = fmt(row[c.name])
-      td.title = fmt(row[c.name])
+      td.title = fmt(row[c.name])   // tooltip con el valor completo
       td.onclick = () => abrirModal(t, row)
       tr.appendChild(td)
     }
@@ -123,18 +170,30 @@ async function cargarRows() {
 }
 
 // ---------------------------------------------------------------- modal
+/** Opciones {id,label} de una referencia FK (con caché por ref). */
 async function refs(ref) {
   if (!REF_CACHE[ref]) REF_CACHE[ref] = await api(`/refs/${ref}`)
   return REF_CACHE[ref]
 }
 
+/**
+ * Abre el modal de edición para una fila (o 'Nueva' si row es null).
+ * - state.editing guarda {tabla, pk} para guardar/borrar.
+ * - Por cada columna del meta construye el control adecuado:
+ *   ro -> input readonly; bool -> checkbox; select -> <select> con options;
+ *   fk -> <select> con las opciones de /api/refs/{ref}; resto -> input texto
+ *   (con slicing de date/time/datetime y JSON.stringify para jsonb).
+ */
 async function abrirModal(t, row) {
   const esNuevo = !row
   const pk = row ? row[t.pk] : null
+  // Si el pk es un objeto {id,label} (FK resuelta), usa .id.
   state.editing = { tabla: t, pk: pk && typeof pk === 'object' ? pk.id : pk }
   $('#modal-title').textContent =
     `${esNuevo ? 'Nueva' : 'Editar'} — ${t.label}`
+  // El botón Eliminar solo si no es nuevo y la tabla es deletable.
   $('#modal-del').hidden = esNuevo || !t.deletable
+  // Guardar deshabilitado si la tabla no tiene columnas editables.
   $('#modal-save').disabled = !t.cols.some((c) => !c.ro)
   const form = $('#modal-form')
   form.innerHTML = ''
@@ -151,6 +210,7 @@ async function abrirModal(t, row) {
     const val = row ? row[c.name] : null
     let input
     if (c.ro) {
+      // Columna de solo lectura: input disabled con el valor formateado.
       input = document.createElement('input')
       input.value = fmt(val)
       input.readOnly = true
@@ -164,6 +224,7 @@ async function abrirModal(t, row) {
       input.innerHTML = `<option value="">—</option>` +
         c.options.map((o) => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')
     } else if (c.type === 'fk') {
+      // FK: <select> con las opciones de /api/refs/{ref}; preselecciona el id actual.
       input = document.createElement('select')
       input.innerHTML = `<option value="">—</option>`
       const ops = await refs(c.ref)
@@ -171,6 +232,7 @@ async function abrirModal(t, row) {
       input.innerHTML += ops.map((o) =>
         `<option value="${o.id}" ${o.id === curId ? 'selected' : ''}>${o.label}</option>`).join('')
     } else {
+      // Texto/numérico/fecha/jsonb: input de texto; para jsonb se serializa.
       input = document.createElement('input')
       input.value = val == null ? '' : (typeof val === 'object' ? val.id : val)
       if (c.type === 'jsonb') input.value = JSON.stringify(val ?? '')
@@ -188,6 +250,12 @@ async function abrirModal(t, row) {
   $('#modal').hidden = false
 }
 
+/**
+ * Lee el formulario del modal y devuelve el body para la API.
+ * - Salta campos readOnly (columnas ro).
+ * - bool -> checked; jsonb -> intenta JSON.parse (si falla manda string).
+ * - '' -> null (NULL en BD).
+ */
 function leerForm() {
   const body = {}
   document.querySelectorAll('#modal-form [data-col]').forEach((el) => {
@@ -200,6 +268,7 @@ function leerForm() {
   return body
 }
 
+/** POST (nuevo) o PUT (edición) según pk; recarga el grid tras guardar. */
 async function guardarModal(t, pk) {
   const body = leerForm()
   try {
@@ -211,6 +280,7 @@ async function guardarModal(t, pk) {
   } catch (e) { toast(e.message, true) }
 }
 
+/** DELETE con confirmación; 204 -> recarga el grid. */
 async function borrarModal(t, pk) {
   if (!confirm(`¿Eliminar fila ${pk} de ${t.label}?`)) return
   try {
@@ -222,6 +292,11 @@ async function borrarModal(t, pk) {
 }
 
 // ---------------------------------------------------------------- utilidades
+/**
+ * Lista los usuarios oidc.* del IdP y su estado de cuenta en la BD.
+ * Pinta una tabla mini con username, sub (truncado), rol esperado,
+ * titular sugerido y badge de cuenta (rol / inactiva / sin cuenta).
+ */
 async function pintarOidc() {
   const out = $('#oidc-out')
   out.innerHTML = '<p class="muted">Consultando…</p>'
@@ -237,6 +312,15 @@ async function pintarOidc() {
 }
 
 // ---------------------------------------------------------------- init
+/**
+ * Arranque de la SPA:
+ * 1) GET /api/meta -> state.meta (esquema de tablas/grupos).
+ * 2) Llena el <select> de roles del alta manual de cuentas.
+ * 3) renderNav + selecciona la primera tabla + cargarHealth + cargarRows.
+ * 4) Cablea eventos: búsqueda con debounce 350 ms, refresh, paginación,
+ *    nuevo, modal (cancel/save/del) y las 3 utilidades (OIDC list/sync,
+ *    cuenta manual, sesiones de carga).
+ */
 async function init() {
   state.meta = await api('/meta')
   const roles = ['ESTUDIANTE', 'DOCENTE', 'EMPLEADO', 'ENCARGADO', 'ADMINISTRADOR']
@@ -247,6 +331,7 @@ async function init() {
   cargarHealth()
   cargarRows()
 
+  // Buscador con debounce: espera 350 ms tras la última tecla.
   $('#q').addEventListener('input', (e) => {
     clearTimeout(e.target._h)
     e.target._h = setTimeout(() => { state.q = e.target.value; state.page = 1; cargarRows() }, 350)
@@ -256,10 +341,12 @@ async function init() {
   $('#pg-next').onclick = () => { state.page++; cargarRows() }
   $('#btn-nuevo').onclick = () => abrirModal(state.meta.tablas.find((x) => x.nombre === state.tabla), null)
 
+  // Modal: cancelar cierra; guardar/borrar delegan en state.editing.
   $('#modal-cancel').onclick = () => ($('#modal').hidden = true)
   $('#modal-save').onclick = () => guardarModal(state.editing.tabla, state.editing.pk)
   $('#modal-del').onclick = () => borrarModal(state.editing.tabla, state.editing.pk)
 
+  // Utilidades OIDC: listar usuarios del IdP, sincronizar cuentas y alta manual.
   $('#btn-oidc-list').onclick = pintarOidc
   $('#btn-oidc-sync').onclick = async () => {
     try {
@@ -278,6 +365,7 @@ async function init() {
       toast('Cuenta creada'); pintarOidc()
     } catch (e) { toast(e.message, true) }
   }
+  // Utilidad PNF-01: genera tokens.json con sesiones Redis para k6.
   $('#btn-load-sessions').onclick = async () => {
     try {
       const r = await api('/util/load_sessions', {

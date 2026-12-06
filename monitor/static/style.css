@@ -1,11 +1,19 @@
+/* Monitor TPI115 — estilos del panel CRUD.
+ * Tema claro sobrio (herramienta interna, no la PWA del usuario). Layout:
+ * header oscuro con salud, grid CSS de 2 columnas (nav 240px + main),
+ * tarjetas para utilidades, modal centrado y toast flotante. */
+
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: #f4f5f7; color: #1c1e21; }
+
+/* Cabecera: título + indicadores de salud (BD/Redis) a la derecha. */
 header { display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem;
          background: #1c1e21; color: #fff; }
 header h1 { font-size: 1rem; margin: 0; font-weight: 600; }
 .health { margin-left: auto; font-size: .8rem; display: flex; gap: .8rem; }
 .health .ok { color: #7ee787; } .health .fail { color: #ff7b72; }
 
+/* Layout principal: nav lateral fija + área de contenido con scroll. */
 #app { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 49px); }
 nav { background: #fff; border-right: 1px solid #ddd; padding: .5rem; overflow-y: auto; }
 nav h3 { font-size: .72rem; text-transform: uppercase; color: #888;
@@ -17,9 +25,13 @@ nav a.active { background: #0b5bd3; color: #fff; }
 nav a.utils { margin-top: 1rem; font-weight: 600; }
 
 main { padding: .8rem 1rem; overflow: auto; }
+
+/* Barra de herramientas: buscador, botón nuevo, refresh e info de filas. */
 .toolbar { display: flex; gap: .5rem; align-items: center; margin-bottom: .6rem; }
 .toolbar input[type=search] { flex: 1; max-width: 320px; padding: .35rem .6rem;
   border: 1px solid #ccc; border-radius: 6px; }
+
+/* Botones base/primario/peligro/deshabilitado. */
 button { padding: .35rem .8rem; border: 1px solid #bbb; border-radius: 6px;
          background: #fff; cursor: pointer; font: inherit; }
 button:hover { background: #f0f2f5; }
@@ -32,6 +44,8 @@ button:disabled { opacity: .5; cursor: default; }
 .row.end { justify-content: flex-end; }
 .spacer { flex: 1; }
 
+/* Grid de datos: tabla con scroll vertical, cabecera sticky y celdas
+   clicables (ellipsis + title con el valor completo). */
 .grid-wrap { overflow: auto; max-height: calc(100vh - 220px);
              border: 1px solid #ddd; border-radius: 8px; background: #fff; }
 table { border-collapse: collapse; width: 100%; font-size: .82rem; }
@@ -45,18 +59,21 @@ td { cursor: pointer; }
 td:hover, tr:hover td { background: #f4f8ff; }
 .pager { display: flex; gap: .6rem; align-items: center; margin-top: .5rem; }
 
+/* Tarjetas de utilidades (OIDC/cuentas + sesiones de carga). */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; }
 .card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 1rem; }
 .card h2 { margin: 0 0 .3rem; font-size: 1rem; }
 .card h3 { margin: 1rem 0 .3rem; font-size: .9rem; }
 .card code { background: #f0f2f5; padding: .05rem .3rem; border-radius: 4px; }
 
+/* Modal de edición: overlay oscuro + caja centrada con scroll interno. */
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,.4);
          display: flex; align-items: center; justify-content: center; z-index: 10; }
 #modal[hidden] { display: none; }
 .modal-box { background: #fff; border-radius: 12px; padding: 1.2rem 1.4rem;
              width: min(720px, 92vw); max-height: 88vh; overflow-y: auto; }
 .modal-box h2 { margin: 0 0 1rem; font-size: 1.05rem; }
+/* Cada campo del formulario: label a la derecha + control a la izquierda. */
 .fld { display: grid; grid-template-columns: 180px 1fr; gap: .4rem .8rem;
        align-items: center; margin-bottom: .45rem; }
 .fld label { font-size: .82rem; color: #444; text-align: right; }
@@ -66,9 +83,12 @@ td:hover, tr:hover td { background: #f4f8ff; }
 .fld input[readonly] { background: #f6f7f9; color: #666; }
 .fld .bool { justify-self: start; }
 
+/* Toast de feedback (abajo a la derecha, 5 s). */
 #toast { position: fixed; bottom: 1rem; right: 1rem; background: #1c1e21; color: #fff;
          padding: .6rem 1rem; border-radius: 8px; max-width: 480px; z-index: 20; }
 #toast.err { background: #b3122e; }
+
+/* Tabla mini del listado OIDC y badges de estado de cuenta. */
 table.mini { width: 100%; border-collapse: collapse; font-size: .82rem; }
 table.mini td, table.mini th { padding: .25rem .5rem; border-bottom: 1px solid #eee;
   text-align: left; }

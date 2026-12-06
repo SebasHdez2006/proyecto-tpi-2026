@@ -8,6 +8,11 @@ Pensado para el escenario "los otros grupos no responden": permite crear y
 revisar cuentas, titulares y objetos de prueba sin depender de las APIs de
 terceros ni de la app en producción.
 
+IMPORTANTE — superficie de riesgo: este panel habla con la BD como usuario
+MIGRADOR (no app_user), hace INSERT/UPDATE/DELETE directos y expone una API
+sin autenticación. Es una herramienta de soporte local: NO exponerla en
+internet ni en la VPN (ver README.md y proc. de despliegue).
+
 Uso:
     pip install -r monitor/requirements.txt
     MONITOR_DATABASE_URL=postgresql://tpi115:***@localhost:5432/tpi115 \
@@ -26,6 +31,7 @@ Variables de entorno:
     KC_REALM              realm del IdP (default tpi115).
     MONITOR_TOKENS_PATH   destino de tokens.json para k6
                           (default ../tests/load/tokens.json).
+    MONITOR_PORT          puerto del panel (default 8090).
 """
 import json
 import os
@@ -41,39 +47,61 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+# tables_config está en la misma carpeta; se añade al path para importarlo
+# aunque el monitor se arranque desde otro cwd.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tables_config import GRUPOS, REFS, TABLAS  # noqa: E402
 
-# Columnas declaradas como (nombre, tipo) o (nombre, tipo, meta): unificar a 3.
+# Normaliza la declaración de columnas a tuplas de 3: (nombre, tipo, meta).
+# En tables_config algunas columnas se declaran con 2 elementos (sin meta)
+# y otras con 3; aquí se unifican para que el resto del código asuma siempre
+# meta como dict (con .get()).
 for _t in TABLAS.values():
     _t["cols"] = [tuple(c) if len(c) == 3 else (*c, {}) for c in _t["cols"]]
 
-BASE = Path(__file__).resolve().parent
-STATIC = BASE / "static"
+BASE = Path(__file__).resolve().parent          # carpeta monitor/
+STATIC = BASE / "static"                        # SPA vanilla (index/app.js/style.css)
 
+
+# ---------------------------------------------------------------------------
+# Configuración / conexiones
+# ---------------------------------------------------------------------------
 
 def _db_url() -> str:
+    """Resuelve la URL de Postgres del monitor.
+
+    Prioridad: MONITOR_DATABASE_URL > SEED_DATABASE_URL > ADMIN_DATABASE_URL
+    > DATABASE_URL. Se acepta el usuario migrador (tpi115) porque el monitor
+    hace DDL/DML completo; app_user (el de la app) no tiene todos los
+    privilegios por diseño (RESTR-02). Lanza 503 si no hay ninguna.
+    """
     url = (os.environ.get("MONITOR_DATABASE_URL")
            or os.environ.get("SEED_DATABASE_URL")
            or os.environ.get("ADMIN_DATABASE_URL")
            or os.environ.get("DATABASE_URL"))
     if not url:
         raise HTTPException(503, "Defina MONITOR_DATABASE_URL (o DATABASE_URL)")
+    # Normaliza los esquemas de SQLAlchemy (postgresql+psycopg://) al de
+    # psycopg3 puro (postgresql://) por si se reutiliza la misma variable.
     return url.replace("postgresql+psycopg://", "postgresql://") \
                .replace("postgres://", "postgresql://")
 
 
 def _redis():
+    """Cliente Redis del almacén de sesiones (solo para utilidades de carga)."""
     return redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
                                 decode_responses=True)
 
 
 def _tokens_path() -> Path:
+    """Destino de tokens.json para k6 (tests/load/pnf01_concurrencia.js)."""
     return Path(os.environ.get(
         "MONITOR_TOKENS_PATH",
         BASE.parent / "tests" / "load" / "tokens.json"))
 
 
+# App FastAPI del monitor. docs_url=/api/docs expone Swagger solo de este
+# panel (no el de la app principal, que vive en /api/docs del backend).
 app = FastAPI(title="TPI115 Monitor", docs_url="/api/docs")
 
 
@@ -82,6 +110,11 @@ app = FastAPI(title="TPI115 Monitor", docs_url="/api/docs")
 # ---------------------------------------------------------------------------
 
 def _tabla(nombre: str) -> dict:
+    """Devuelve la config de una tabla gestionable o 404 si no está declarada.
+
+    El monitor NUNCA toca tablas arbitrarias: solo las de tables_config.py.
+    Esto limita el daño de una inyección o de un nombre de tabla mal formado.
+    """
     t = TABLAS.get(nombre)
     if not t:
         raise HTTPException(404, f"Tabla '{nombre}' no gestionable por el monitor")
@@ -89,11 +122,16 @@ def _tabla(nombre: str) -> dict:
 
 
 def _cols_editables(t: dict) -> list[tuple]:
+    """Columnas sin flag ro (solo lectura) — las que el CRUD puede escribir."""
     return [(n, ty, meta) for n, ty, meta in t["cols"] if not meta.get("ro")]
 
 
 def _valor_sql(nombre: str, tipo: str, v):
-    """Normaliza el valor recibido del formulario al tipo de la columna."""
+    """Normaliza el valor recibido del formulario al tipo de la columna.
+
+    El frontend manda strings de inputs; aquí se convierten a bool/int/float/
+    dict según el tipo declarado en tables_config. None/'' -> NULL.
+    """
     if v is None or v == "":
         return None
     if tipo == "bool":
@@ -110,7 +148,12 @@ def _valor_sql(nombre: str, tipo: str, v):
 
 
 def _fk_labels(con, tabla: str, col: str, meta: dict, ids: set):
-    """Resuelve {id: etiqueta} para una columna FK."""
+    """Resuelve {id: etiqueta} para una columna FK.
+
+    REFS[ref] = (pk, expresión SQL de etiqueta). Hace un SELECT ... WHERE pk
+    = ANY(ids) para resolver en una sola query las etiquetas de todas las
+    filas visibles (evita N+1 en el listado).
+    """
     ref = meta.get("ref")
     if not ref or not ids:
         return {}
@@ -123,6 +166,11 @@ def _fk_labels(con, tabla: str, col: str, meta: dict, ids: set):
 
 
 def _fila_con_labels(con, tabla: str, fila: dict) -> dict:
+    """Enriquece una fila: cada FK se convierte a {id, label} para la UI.
+
+    Así el grid muestra 'ST24001 — María López (#7)' en vez de un 7 suelto,
+    y el modal puede preseleccionar el <option> correcto del FK.
+    """
     out = dict(fila)
     for n, ty, meta in TABLAS[tabla]["cols"]:
         if ty == "fk" and meta.get("ref") and fila.get(n) is not None:
@@ -133,6 +181,12 @@ def _fila_con_labels(con, tabla: str, fila: dict) -> dict:
 
 
 def _serializar(fila: dict) -> dict:
+    """Convierte tipos psycopg (date/datetime/Decimal) a JSON-safe.
+
+    datetime/date -> isoformat; Decimal pasa como float vía str? no: se deja
+    tal cual (psycopg devuelve Decimal que json no serializa -> se castea a
+    float abajo si hiciera falta; aquí se cubre con str() para el resto).
+    """
     out = {}
     for k, v in fila.items():
         if hasattr(v, "isoformat"):
@@ -150,6 +204,13 @@ def _serializar(fila: dict) -> dict:
 
 @app.get("/api/meta")
 def meta():
+    """Esquema completo para el frontend: grupos, tablas y columnas.
+
+    La SPA lo usa para construir el menú lateral (por grupo), el grid (cols)
+    y el modal de edición (ro/options/ref/null). `insertable` indica si la
+    tabla admite POST (no custom, no totalmente ro, con al menos una col
+    editable).
+    """
     tablas = [{
         "nombre": n, "label": t["label"], "grupo": t["grupo"],
         "pk": t["pk"], "deletable": t["deletable"], "custom": t.get("custom"),
@@ -165,6 +226,8 @@ def meta():
 
 @app.get("/api/health")
 def health():
+    """Sonda de dependencias del monitor: database y redis (para la cabecera
+    de la SPA). Devuelve {database: 'ok'|'fail: ...', redis: ...}."""
     res = {}
     try:
         with psycopg.connect(_db_url(), connect_timeout=3) as c:
@@ -182,6 +245,11 @@ def health():
 
 @app.get("/api/stats")
 def stats():
+    """Conteo de filas por tabla gestionable (para resúmenes/estadísticas).
+
+    fotografia_archivos es 'custom' (no está en TABLAS como tabla real) ->
+    se cuenta contra su tabla real hardcodeada.
+    """
     out = {}
     with psycopg.connect(_db_url()) as con, con.cursor() as cur:
         for nombre, t in TABLAS.items():
@@ -195,7 +263,11 @@ def stats():
 
 @app.get("/api/refs/{ref}")
 def refs(ref: str):
-    """Opciones {id,label} para los selects de FK."""
+    """Opciones {id,label} para los <select> de FK del modal.
+
+    REFS[ref] = (pk, expresión). Devuelve hasta 5000 filas ordenadas por
+    etiqueta — suficiente para catálogos de titulares/cuentas/servicios.
+    """
     if ref not in REFS:
         raise HTTPException(404, "referencia desconocida")
     pk, expr = REFS[ref]
@@ -211,6 +283,15 @@ def refs(ref: str):
 @app.get("/api/tables/{nombre}/rows")
 def rows(nombre: str, q: str = "", page: int = Query(1, ge=1),
          size: int = Query(50, ge=1, le=200)):
+    """Listado paginado de una tabla gestionable.
+
+    - `q`: búsqueda ILIKE sobre las columnas declaradas en t['search'].
+    - Paginación: LIMIT/OFFSET con page/size (size máx 200).
+    - Orden: por pk DESC solo para bitacora_auditoria (lo último primero);
+      el resto por pk ascendente.
+    - Devuelve {items (con FKs resueltas a {id,label}), total, page, size,
+      pages}.
+    """
     t = _tabla(nombre)
     if t.get("custom"):
         raise HTTPException(400, "tabla de solo metadatos")
@@ -234,6 +315,7 @@ def rows(nombre: str, q: str = "", page: int = Query(1, ge=1),
 
 @app.get("/api/tables/{nombre}/rows/{pk}")
 def row(nombre: str, pk: int):
+    """Una fila por pk (para el modal de edición)."""
     t = _tabla(nombre)
     if t.get("custom"):
         raise HTTPException(400, "tabla de solo metadatos")
@@ -248,6 +330,11 @@ def row(nombre: str, pk: int):
 
 @app.post("/api/tables/{nombre}/rows", status_code=201)
 def create(nombre: str, body: dict):
+    """INSERT genérico: solo columnas editables (no ro), RETURNING pk.
+
+    Errores de constraints/CHECK de PostgreSQL se propagan como 422 con el
+    mensaje primario — el monitor no reimplementa las RN; la BD manda.
+    """
     t = _tabla(nombre)
     if t.get("custom") or not any(not m.get("ro") for _, _, m in t["cols"]):
         raise HTTPException(400, "tabla de solo lectura")
@@ -272,6 +359,7 @@ def create(nombre: str, body: dict):
 
 @app.put("/api/tables/{nombre}/rows/{pk}")
 def update(nombre: str, pk: int, body: dict):
+    """UPDATE genérico de columnas editables por pk."""
     t = _tabla(nombre)
     if t.get("custom"):
         raise HTTPException(400, "tabla de solo metadatos")
@@ -295,6 +383,11 @@ def update(nombre: str, pk: int, body: dict):
 
 @app.delete("/api/tables/{nombre}/rows/{pk}", status_code=204)
 def delete(nombre: str, pk: int):
+    """DELETE por pk — solo si la tabla es deletable (append-only -> 403).
+
+    bitacora_auditoria y cartas_egresado tienen deletable=False por RN/RF-13;
+    el intento devuelve 403 antes de tocar la BD.
+    """
     t = _tabla(nombre)
     if not t["deletable"]:
         raise HTTPException(403, "tabla append-only: no se puede borrar")
@@ -311,7 +404,12 @@ def delete(nombre: str, pk: int):
 
 @app.get("/api/tables/{nombre}/custom/foto_archivos")
 def foto_archivos():
-    """Metadatos de fotografia_archivos sin exponer el BYTEA."""
+    """Metadatos de fotografia_archivos SIN exponer el BYTEA.
+
+    La tabla guarda la imagen en `contenido` (BYTEA, potencialmente MBs);
+    el monitor solo muestra tamano (octet_length) y checksum_sha256 para
+    verificar integridad sin transferir el binario.
+    """
     with psycopg.connect(_db_url()) as con, con.cursor(row_factory=dict_row) as cur:
         cur.execute("SELECT fotografia_id, octet_length(contenido) AS tamano, "
                     "checksum_sha256 FROM fotografia_archivos ORDER BY fotografia_id")
@@ -322,13 +420,16 @@ def foto_archivos():
 # Utilidades: cuentas OIDC
 # ---------------------------------------------------------------------------
 
-# Convención compartida con el seed (database/seed/seed_data_v2.py).
+# Convención compartida con el seed (database/seed/seed_data_v2.py): los
+# usuarios del IdP se llaman oidc.<ROL> y se mapean a un titular semilla por
+# rol (los roles de personal ENCARGADO/ADMINISTRADOR no llevan titular).
 _OIDC_TITULAR_POR_ROL = {"ESTUDIANTE": "OIDCEST01", "DOCENTE": "DO24001",
                          "EMPLEADO": "EM24001"}
 _ROLES = {"ESTUDIANTE", "DOCENTE", "EMPLEADO", "ENCARGADO", "ADMINISTRADOR"}
 
 
 def _kc_token() -> str:
+    """Access token del admin de Keycloak (password grant, admin-cli)."""
     import httpx
     base = os.environ.get("KC_ADMIN_URL", "http://localhost:8081").rstrip("/")
     r = httpx.post(f"{base}/realms/master/protocol/openid-connect/token",
@@ -341,6 +442,7 @@ def _kc_token() -> str:
 
 
 def _kc_users() -> list[dict]:
+    """Usuarios oidc.* habilitados del realm (para el sync de cuentas)."""
     import httpx
     base = os.environ.get("KC_ADMIN_URL", "http://localhost:8081").rstrip("/")
     realm = os.environ.get("KC_REALM", "tpi115")
@@ -353,6 +455,12 @@ def _kc_users() -> list[dict]:
 
 
 def _rol_titular_oidc(username: str):
+    """Mapea username oidc.<ROL> -> (rol, identificador_titular_sugerido).
+
+    oidc.estudiante -> ('ESTUDIANTE', 'OIDCEST01'); oidc.encargado ->
+    ('ENCARGADO', None) porque el personal no tiene titular asociado.
+    Devuelve None si el username no sigue la convención o el rol es inválido.
+    """
     if not username.startswith("oidc."):
         return None
     rol = username[5:].upper()
@@ -363,6 +471,7 @@ def _rol_titular_oidc(username: str):
 
 
 class CuentaIn(BaseModel):
+    """Body del alta manual de cuenta (POST /api/util/cuentas)."""
     sub: str
     rol: str
     titular_identificador: str | None = None
@@ -371,7 +480,12 @@ class CuentaIn(BaseModel):
 
 @app.get("/api/util/oidc/users")
 def oidc_users():
-    """Usuarios oidc.* del IdP y si ya tienen cuenta en la BD."""
+    """Usuarios oidc.* del IdP y si ya tienen cuenta en la BD.
+
+    Cruza Keycloak (admin API) con la tabla cuentas por sub (el sub del
+    IdP es el UUID del usuario). Devuelve por cada usuario: username, sub,
+    rol esperado (del username), titular sugerido y la cuenta existente.
+    """
     try:
         usuarios = _kc_users()
     except Exception as e:
@@ -395,7 +509,13 @@ def oidc_users():
 
 @app.post("/api/util/oidc/sync")
 def oidc_sync():
-    """Upsert de cuentas para los usuarios oidc.* del IdP."""
+    """Upsert de cuentas para los usuarios oidc.* del IdP.
+
+    Para cada usuario oidc.*: resuelve rol+titular por convención, verifica
+    que el titular exista, y hace INSERT o UPDATE (rol, activa=TRUE,
+    titular_id) en cuentas por sub. Los que no cumplen la convención o cuyo
+    titular no existe se reportan en `omitidas` sin abortar el resto.
+    """
     try:
         usuarios = _kc_users()
     except Exception as e:
@@ -435,7 +555,12 @@ def oidc_sync():
 
 @app.post("/api/util/cuentas", status_code=201)
 def crear_cuenta(body: CuentaIn):
-    """Alta manual de una cuenta (sub + rol + titular opcional)."""
+    """Alta manual de una cuenta (sub + rol + titular opcional).
+
+    Roles de personal (ENCARGADO/ADMINISTRADOR) no requieren titular; el
+    resto sí (la cuenta se vincula al expediente del titular). 409 si el
+    sub ya existe (UNIQUE en cuentas).
+    """
     rol = body.rol.upper()
     if rol not in _ROLES:
         raise HTTPException(422, f"rol inválido: {body.rol}")
@@ -468,7 +593,12 @@ def crear_cuenta(body: CuentaIn):
 
 @app.get("/api/util/load_accounts")
 def load_accounts():
-    """Cuentas estudiante_load_* (sub + titular) para PNF-01."""
+    """Cuentas estudiante_load_* (sub + titular) para PNF-01.
+
+    El seed crea 40 cuentas de carga con sub 'estudiante_load_NNN' vinculadas
+    a titulares sintéticos; son las identidades que usa k6 para la prueba de
+    concurrencia (cada VU actúa como un usuario distinto).
+    """
     with psycopg.connect(_db_url()) as con, con.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "SELECT c.id AS cuenta_id, c.sub, c.rol, t.identificador "
@@ -478,6 +608,7 @@ def load_accounts():
 
 
 class LoadSessionsIn(BaseModel):
+    """Body de POST /api/util/load_sessions: TTL y subconjunto opcional de subs."""
     ttl_horas: int = 8
     solo_subs: list[str] | None = None     # subconjunto de subs; None = todas
 
@@ -488,7 +619,9 @@ def load_sessions(body: LoadSessionsIn):
     tests/load/tokens.json en formato {sub: sid}.
 
     El script k6 (pnf01_concurrencia.js) envía `Cookie: carne_sesion=<sid>.f`
-    — la misma credencial que usa el navegador en producción (BFF).
+    — la misma credencial que usa el navegador en producción (BFF). Así la
+    prueba de carga ejerce el camino real de autenticación sin necesitar un
+    IdP. Devuelve cuántas sesiones se crearon y los primeros sids.
     """
     with psycopg.connect(_db_url()) as con, con.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -505,6 +638,8 @@ def load_sessions(body: LoadSessionsIn):
     tokens, sids = {}, []
     for c in cuentas:
         sid = str(uuid.uuid4())
+        # Estructura mínima de sesión que espera session_store del backend:
+        # sub, rol, jti (único por sesión para logout/revocación).
         data = {"sub": c["sub"], "rol": c["rol"], "jti": str(uuid.uuid4())}
         r.set(f"sesion:{sid}", json.dumps(data), ex=ttl)
         tokens[c["sub"]] = sid
@@ -519,6 +654,7 @@ def load_sessions(body: LoadSessionsIn):
 
 @app.get("/api/util/tokens")
 def tokens_file():
+    """Devuelve el contenido actual de tokens.json (para inspección)."""
     path = _tokens_path()
     if not path.exists():
         raise HTTPException(404, "tokens.json aún no generado")
@@ -531,9 +667,11 @@ def tokens_file():
 
 @app.get("/")
 def index():
+    """Sirve la SPA del monitor (static/index.html)."""
     return FileResponse(STATIC / "index.html")
 
 
+# Monta /static/* (app.js, style.css) como archivos estáticos.
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 if __name__ == "__main__":

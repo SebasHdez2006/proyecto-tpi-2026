@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!-- Monitor TPI115 — SPA del panel CRUD (fuera de la app, ver README.md).
+     Estructura: header con salud BD/Redis, nav lateral por grupos de
+     tablas, <main> con dos secciones conmutables (#vista-tablas grid +
+     paginación; #vista-utils tarjetas OIDC/cuentas/sesiones de carga) y
+     el modal de edición/borrado + toast. app.js (vanilla) llena todo. -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -9,11 +14,14 @@
 <body>
 <header>
   <h1>TPI115 · Monitor</h1>
+  <!-- Indicadores de salud: app.js los rellena con ✓/✗ tras /api/health. -->
   <div id="health" class="health"></div>
 </header>
 <div id="app">
+  <!-- Menú lateral: un <h3> por grupo + un <a> por tabla (renderNav en app.js). -->
   <nav id="nav"><p class="muted">Cargando…</p></nav>
   <main>
+    <!-- Vista principal: buscador, botón nuevo, grid y paginación. -->
     <section id="vista-tablas">
       <div class="toolbar">
         <input id="q" type="search" placeholder="Buscar…">
@@ -28,6 +36,8 @@
         <button id="pg-next">Siguiente ›</button>
       </div>
     </section>
+    <!-- Vista de utilidades (oculta por defecto): cuentas OIDC del IdP y
+         generador de sesiones de carga para k6 (PNF-01). -->
     <section id="vista-utils" hidden>
       <div class="cards">
         <div class="card">
@@ -63,6 +73,8 @@
   </main>
 </div>
 
+<!-- Modal de edición/borrado de fila: app.js lo rellena por columna según
+     el tipo declarado en tables_config (ro/select/fk/bool/...). -->
 <div id="modal" hidden>
   <div class="modal-box">
     <h2 id="modal-title"></h2>
@@ -76,6 +88,7 @@
   </div>
 </div>
 
+<!-- Toast de feedback (éxito/error) — app.js lo muestra 5 s. -->
 <div id="toast" hidden></div>
 <script src="/static/app.js"></script>
 </body>

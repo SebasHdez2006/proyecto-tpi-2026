@@ -3,13 +3,24 @@
 Cada tabla declara sus columnas en orden de pantalla. `ro` = solo lectura.
 `fk` = (tabla, columna_pk, expresión de etiqueta) para mostrar/editar FKs.
 `search` = columnas donde el buscador general aplica ILIKE.
+
+Este archivo es la lista blanca del CRUD: solo las tablas aquí declaradas
+son accesibles vía /api/tables/{nombre}/*. Las append-only
+(bitacora_auditoria, cartas_egresado) llevan deletable=False; las de solo
+metadatos (fotografia_archivos) llevan custom='foto_archivos'.
 """
 
+# Tipos de columna que entiende el monitor (se mapean a controles HTML y a
+# la normalización _valor_sql del backend del monitor).
 TIPOS = {"text", "int", "bigint", "decimal", "bool", "date", "time",
          "datetime", "jsonb", "uuid", "select", "fk"}
 
 # Etiquetas legibles para las tablas de referencia de las FK.
+# Cada entrada: ref -> (columna_pk, expresión SQL que produce la etiqueta).
+# La expresión se usa tanto en _fk_labels (grid) como en /api/refs/{ref}
+# (selects del modal). Debe ser texto SQL válido dentro de paréntesis.
 REFS = {
+    # "7 — María López" / "admin_test (ADMINISTRADOR)" / "2026-02-10 08:00"…
     "titulares": ("id", "identificador || ' — ' || nombre_completo"),
     "cuentas": ("id", "sub || ' (' || rol || ')'"),
     "franjas_atencion": ("id", "to_char(fecha,'YYYY-MM-DD') || ' ' || to_char(hora_inicio,'HH24:MI')"),
@@ -20,6 +31,9 @@ REFS = {
 }
 
 TABLAS = {
+    # ------------------------------------------------------------------
+    # Negocio: titulares y su datos asociados
+    # ------------------------------------------------------------------
     "titulares": {
         "label": "Titulares", "grupo": "Negocio",
         "pk": "id", "deletable": True,
@@ -37,6 +51,7 @@ TABLAS = {
             ("carrera_codigo", "text"),
             ("tipo_carta", "select", {"options": ["NUEVO_INGRESO", "CONTRATACION"]}),
             ("carta_referencia", "text"),
+            # Auditoría de la fila: quién/ cuándo / desde qué IP la tocó.
             ("creado_en", "datetime", {"ro": True}),
             ("creado_por", "fk", {"ro": True, "ref": "cuentas"}),
             ("modificado_en", "datetime", {"ro": True}),
@@ -63,6 +78,7 @@ TABLAS = {
     },
     "datos_academicos": {
         "label": "Datos académicos", "grupo": "Negocio",
+        # pk = titular_id: relación 1:1 con titulares (el titular es la clave).
         "pk": "titular_id", "deletable": True,
         "search": [],
         "cols": [
@@ -108,13 +124,15 @@ TABLAS = {
     },
     "fotografias": {
         "label": "Fotografías (meta)", "grupo": "Negocio",
+        # Solo metadatos: el binario vive en fotografia_archivos (BYTEA).
         "pk": "id", "deletable": True,
         "search": [],
         "cols": [
             ("id", "bigint", {"ro": True}),
             ("titular_id", "fk", {"ref": "titulares"}),
             ("formato", "select", {"options": ["JPG", "PNG"]}),
-            ("tamano_bytes", "bigint"),   # NOT NULL sin default: editable para altas de prueba
+            # NOT NULL sin default: editable para altas de prueba.
+            ("tamano_bytes", "bigint"),
             ("origen", "select", {"options": ["CARGA_PREVIA", "TOMA_PRESENCIAL"]}),
             ("estado", "select", {"options": ["CARGADA", "CONFIRMADA"]}),
             ("es_activa", "bool"),
@@ -128,6 +146,9 @@ TABLAS = {
             ("ip_origen", "text", {"ro": True}),
         ],
     },
+    # ------------------------------------------------------------------
+    # Documentos: carnés y cartas de egresado
+    # ------------------------------------------------------------------
     "carnes": {
         "label": "Carnés", "grupo": "Documentos",
         "pk": "id", "deletable": True,
@@ -144,7 +165,8 @@ TABLAS = {
             ("fecha_emision", "datetime", {"ro": True}),
             ("fecha_vencimiento", "date"),
             ("monto_derecho", "decimal"),
-            ("datos_qr", "text"),   # NOT NULL sin default: editable para altas de prueba
+            # NOT NULL sin default: editable para altas de prueba.
+            ("datos_qr", "text"),
             ("emitido_por", "fk", {"ref": "cuentas"}),
             ("creado_en", "datetime", {"ro": True}),
             ("modificado_en", "datetime", {"ro": True}),
@@ -154,7 +176,8 @@ TABLAS = {
     },
     "cartas_egresado": {
         "label": "Cartas de egresado", "grupo": "Documentos",
-        "pk": "id", "deletable": False,   # append-only por RN
+        # Append-only por RN: una vez emitida no se edita ni se borra.
+        "pk": "id", "deletable": False,
         "search": ["numero"],
         "cols": [
             ("id", "bigint", {"ro": True}),
@@ -169,6 +192,9 @@ TABLAS = {
             ("creado_en", "datetime", {"ro": True}),
         ],
     },
+    # ------------------------------------------------------------------
+    # Integración: clientes de servicio externos
+    # ------------------------------------------------------------------
     "clientes_servicio": {
         "label": "Clientes de servicio", "grupo": "Integración",
         "pk": "id", "deletable": True,
@@ -176,15 +202,21 @@ TABLAS = {
         "cols": [
             ("id", "bigint", {"ro": True}),
             ("nombre", "text", {"search": True}),
-            ("credencial_hash", "text"),   # hash Argon2id (nunca plano); editable para altas de prueba
+            # Hash Argon2id de la credencial del servicio (nunca plano);
+            # editable para altas de prueba.
+            ("credencial_hash", "text"),
             ("activo", "bool"),
             ("creado_en", "datetime", {"ro": True}),
             ("modificado_en", "datetime", {"ro": True}),
         ],
     },
+    # ------------------------------------------------------------------
+    # Auditoría: bitácora append-only (RF-13)
+    # ------------------------------------------------------------------
     "bitacora_auditoria": {
         "label": "Bitácora de auditoría", "grupo": "Auditoría",
-        "pk": "id", "deletable": False,   # append-only por RF-13
+        # Append-only por RF-13: no se edita ni se borra desde el monitor.
+        "pk": "id", "deletable": False,
         "search": ["evento", "entidad"],
         "cols": [
             ("id", "bigint", {"ro": True}),
@@ -201,7 +233,8 @@ TABLAS = {
             ("request_id", "uuid", {"ro": True}),
         ],
     },
-    # Meta-tabla: fotografia_archivos tiene BYTEA — solo se muestran tamaño y hash.
+    # Meta-tabla: fotografia_archivos tiene BYTEA — solo se muestran tamaño
+    # y hash (custom='foto_archivos' -> endpoint dedicado, no CRUD genérico).
     "fotografia_archivos": {
         "label": "Archivos de foto (meta)", "grupo": "Negocio",
         "pk": "fotografia_id", "deletable": False, "custom": "foto_archivos",
@@ -214,5 +247,5 @@ TABLAS = {
     },
 }
 
-# Orden de los grupos en la UI.
+# Orden de los grupos en la UI (menú lateral).
 GRUPOS = ["Negocio", "Documentos", "Integración", "Auditoría"]
