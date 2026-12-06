@@ -71,6 +71,7 @@ jobs:
       - run: python scripts/ops.py health --espera 12
       - run: python scripts/ops.py unit
       - run: python scripts/ops.py integracion ofrecidas
+      - run: pip install Pillow==11.0.0   # el smoke genera la foto de prueba
       - run: python scripts/ops.py smoke
       - run: python scripts/ops.py backup --solo-bd
       - if: failure()

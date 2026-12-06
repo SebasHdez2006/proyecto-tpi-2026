@@ -71,6 +71,9 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 ### Fixed
 
 - `restart: unless-stopped` en nginx, postgres y redis (proc. 17 §6).
+- Plantillas `.env`: las variables vacías con comentario en la misma línea
+  (`VAR=   # nota`) llegaban al contenedor con el comentario como valor
+  (p. ej. `IDENTIDAD_API_URL`); el comentario pasa a la línea anterior.
 - Seed: fallaba con `UniqueViolation` en `cuentas` cuando una cuenta del IdP
   apuntaba a un titular que ya recibía la cuenta genérica.
 - Frontend: `api.adscripciones()` sin parámetros lanzaba `TypeError` (lista

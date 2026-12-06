@@ -17,7 +17,7 @@
 
 - Python 3.10+ (sin paquetes extra) y Docker Desktop / Docker Engine con Compose v2.
 - Solo para las pruebas de frontend: Node 20+ (`cd frontend && npm ci`).
-- Solo para el smoke: `bash` y `curl` (en Windows, Git Bash).
+- Solo para el smoke: `bash`, `curl` (en Windows, Git Bash) y `pip install Pillow`.
 - Solo para la regresión de UI: `cd frontend && npx playwright install chromium` (una vez).
 
 ## 2. Comandos

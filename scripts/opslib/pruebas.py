@@ -3,6 +3,7 @@
 pytest corre en un contenedor efímero de la imagen del backend, dentro de la
 red del stack: no hace falta Python con dependencias ni puertos publicados en
 el host. Con `local=True` (CI) usa el Python del host."""
+import importlib.util
 import os
 import shutil
 import sys
@@ -107,6 +108,9 @@ def smoke(log=print, base=None):
     if app.get("IDENTIDAD_API_URL") or app.get("INTEGRACION_MODO", "STUB").upper() != "STUB":
         log("✗ el smoke inicia sesión con las cuentas *_test: necesita INTEGRACION_MODO=STUB y "
             "IDENTIDAD_API_URL / AUTH_JWKS_URL vacíos en deploy/env/.env")
+        return False
+    if importlib.util.find_spec("PIL") is None:
+        log("✗ el smoke genera una foto de prueba con Pillow: `pip install Pillow`")
         return False
     env = {"BASE": base}
     tmp = None
