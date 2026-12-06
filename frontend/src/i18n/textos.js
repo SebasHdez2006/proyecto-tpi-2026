@@ -1,6 +1,11 @@
-// Microcopy compartido de la interfaz (plan §8.3-8.4).
-// Textos comunes a varias vistas; lo específico de cada vista vive en ella.
-
+/**
+ * Microcopy compartido de la interfaz (plan §8.3-8.4).
+ *
+ * Textos comunes a varias vistas (offline, loading, paginación, acciones);
+ * lo específico de cada vista vive en su propio archivo. Centralizar aquí
+ * evita que el mismo texto varíe entre pantallas ("Reintentar" vs "Intentar
+ * de nuevo").
+ */
 export const TEXTOS = {
   offline: {
     titulo: 'Sin conexión',

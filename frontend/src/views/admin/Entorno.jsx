@@ -1,10 +1,28 @@
+/**
+ * Vista "Entorno" (admin) — salud del nodo y configuración efectiva.
+ *
+ * Panel de diagnóstico para el ADMINISTRADOR:
+ * - Cuatro tarjetas de salud: Aplicación (node_id del balanceo), Base de
+ *   datos, Redis y Entorno — cada una con estado ok/fail/na.
+ * - JSON de la configuración efectiva del nodo (api.entorno) — variables
+ *   saneadas por el backend, sin secretos.
+ *
+ * Consume 4 endpoints en paralelo: /info, /salud, /health y /entorno.
+ * Cada uno degrada por separado si falla (catch → estado de error), así un
+ * servicio caído no deja la vista en blanco.
+ */
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { LoadingBlock } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
 
+/**
+ * Tarjeta de salud individual: nombre + valor + estado semáforo.
+ * @param {string} nombre - etiqueta del servicio.
+ * @param {string} valor - detalle (ej. "PostgreSQL responde").
+ * @param {'ok'|'fail'|'na'} estado - ok=correcto, fail=falla, na=sin datos.
+ */
 function HealthCard({ nombre, valor, estado }) {
-  // estado: 'ok' | 'fail' | 'na'
   const clase = estado === 'ok' ? 'is-ok' : estado === 'fail' ? 'is-fail' : 'is-na'
   const texto = estado === 'ok' ? 'Correcto' : estado === 'fail' ? 'Fallo' : 'Sin datos'
   return (
@@ -17,10 +35,13 @@ function HealthCard({ nombre, valor, estado }) {
 }
 
 export default function Entorno() {
-  const [entorno, setEntorno] = useState(null)
-  const [salud, setSalud] = useState(undefined)
-  const [health, setHealth] = useState(undefined)
-  const [info, setInfo] = useState(null)
+  const [entorno, setEntorno] = useState(null)       // config efectiva del nodo
+  const [salud, setSalud] = useState(undefined)     // /salud: estado global OK/DEGRADADO
+  const [health, setHealth] = useState(undefined)   // /health: checks por servicio
+  const [info, setInfo] = useState(null)            // /info: node_id, app_entorno
+
+  // Las 4 consultas son independientes: cada catch deja un estado de error
+  // local para que la vista muestre lo que sí responde.
   useEffect(() => {
     api.entorno().then(setEntorno).catch(() => setEntorno({ error: 'No se pudo consultar' }))
     api.salud().then(setSalud).catch(() => setSalud({ estado: 'DEGRADADO' }))
@@ -36,6 +57,8 @@ export default function Entorno() {
       <PanelHeader title="Entorno" description="Salud del nodo que respondió y configuración efectiva. Vista restringida a administradores." />
       {cargando ? <LoadingBlock label="Consultando estado de los servicios" lines={3} /> : (
         <div className="health-grid">
+          {/* Aplicación: ok si /salud reporta OK; el node_id demuestra qué
+              appN del balanceo atendió (round-robin nginx). */}
           <HealthCard nombre="Aplicación"
             valor={info?.node_id ? `Nodo ${info.node_id}` : '—'}
             estado={salud?.estado === 'OK' ? 'ok' : 'fail'} />
@@ -45,6 +68,8 @@ export default function Entorno() {
           <HealthCard nombre="Redis"
             valor={checks.redis === 'ok' ? 'Sesiones centralizadas' : checks.redis === 'fail' ? 'Sin respuesta' : '—'}
             estado={checks.redis === 'ok' ? 'ok' : checks.redis === 'fail' ? 'fail' : 'na'} />
+          {/* Entorno: 'na' (ámbar) si no es PRODUCCION — recordatorio visual
+              de que se está en pruebas/desarrollo. */}
           <HealthCard nombre="Entorno"
             valor={info?.app_entorno || entorno?.entorno || '—'}
             estado={info?.app_entorno && info.app_entorno !== 'PRODUCCION' ? 'na' : 'ok'} />
@@ -53,6 +78,7 @@ export default function Entorno() {
       {entorno ? (
         <>
           <h2 className="h6 mt-4">Configuración del nodo</h2>
+          {/* JSON de configuración efectiva (el backend ya sanea secretos). */}
           <pre className="entorno-pre">{JSON.stringify(entorno, null, 2)}</pre>
         </>
       ) : cargando ? null : (

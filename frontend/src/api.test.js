@@ -1,12 +1,25 @@
+/**
+ * Tests unitarios de api.js (vitest).
+ *
+ * fetch se mockea con vi.stubGlobal — no hay red real. Cubre:
+ * - GET exitoso devuelve el JSON parseado.
+ * - Error HTTP → ApiError con status, error_code y mensaje del backend.
+ * - Fallo de red (TypeError de fetch) → ApiError status 0 ERR_SIN_CONEXION.
+ * - 204 No Content → null.
+ * - Query string: omite params vacíos y codifica valores.
+ * - POST: serializa body JSON y envía credentials:'include' (cookie BFF).
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from './api.js'
 
+/** Instala un mock de fetch global y devuelve la vi.fn para inspección. */
 function mockFetch(impl) {
   const fn = vi.fn(impl)
   vi.stubGlobal('fetch', fn)
   return fn
 }
 
+/** Construye un Response JSON con el status dado. */
 const jsonRes = (status, body) => new Response(JSON.stringify(body), {
   status,
   headers: { 'content-type': 'application/json' },
@@ -47,6 +60,7 @@ describe('api.request', () => {
     expect(url).toContain('/titulares?')
     expect(url).toContain('tipo=ESTUDIANTE')
     expect(url).toContain('estado=ACTIVO')
+    // q='  ' (solo espacios) se trata como vacío y no va en la URL.
     expect(url).not.toContain('q=')
   })
 

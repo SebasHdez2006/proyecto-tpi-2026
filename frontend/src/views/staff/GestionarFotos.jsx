@@ -1,3 +1,17 @@
+/**
+ * Vista "Gestionar fotografías" (staff) — cola de revisión presencial.
+ *
+ * Lista las fotos en estado CARGADA (subidas por titulares, pendientes de
+ * confirmación presencial — ERR_FOTO_SIN_CONFIRMAR si se usan sin ella).
+ * El staff puede:
+ * - Confirmar individualmente o por lote (selección múltiple).
+ * - Eliminar fotos NO vinculadas a un carné emitido (ERR_FOTO_VINCULADA).
+ * - Abrir el "modo revisión": visor grande con atajos de teclado
+ *   (A=confirmar, Q/Supr=eliminar, ←/→=navegar, Esc=cerrar) para procesar
+ *   la cola rápido durante la atención presencial.
+ *
+ * Paginación cliente de 12 por página. "Actualizar" recarga la cola.
+ */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import FotoImg from '../../components/ui/FotoImg.jsx'
@@ -7,12 +21,14 @@ import { fmtFechaHora } from '../../lib/formatos'
 import { mensajeError } from '../../i18n/errores'
 
 export default function GestionarFotos() {
-  const [items, setItems] = useState(undefined)
-  const [msg, setMsg] = useState(null)
-  const [seleccionadas, setSeleccionadas] = useState(new Set())
+  const [items, setItems] = useState(undefined)  // undefined=cargando
+  const [msg, setMsg] = useState(null)           // {type, text}
+  const [seleccionadas, setSeleccionadas] = useState(new Set()) // ids marcados
   const [procesando, setProcesando] = useState(false)
   const [pagina, setPagina] = useState(0)
-  const [revisionId, setRevisionId] = useState(null)
+  const [revisionId, setRevisionId] = useState(null) // foto en modo revisión
+
+  /** Recarga la cola de pendientes y limpia la selección. */
   const cargar = useCallback(() => {
     setItems(undefined)
     setSeleccionadas(new Set())
@@ -23,6 +39,7 @@ export default function GestionarFotos() {
   }, [])
   useEffect(cargar, [cargar])
 
+  /** Confirma una foto individualmente (POST /fotos/{id}/confirmar). */
   const confirmar = async (fid) => {
     setProcesando(true)
     try {
@@ -32,6 +49,7 @@ export default function GestionarFotos() {
     } catch (e) { setMsg({ type: 'danger', text: mensajeError(e) }) }
     finally { setProcesando(false) }
   }
+  /** Elimina una foto (DELETE /fotos/{id}); el backend rechaza si está vinculada. */
   const quitar = async (fid) => {
     setProcesando(true)
     try {
@@ -42,17 +60,21 @@ export default function GestionarFotos() {
     finally { setProcesando(false) }
   }
 
+  /** Alterna un id en el Set de selección (inmutable). */
   const alternar = (fid) => {
     const next = new Set(seleccionadas)
     if (next.has(fid)) next.delete(fid)
     else next.add(fid)
     setSeleccionadas(next)
   }
+
   const lista = items || []
   const porPagina = 12
   const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
   const paginaActual = Math.min(pagina, totalPaginas - 1)
   const listaPagina = lista.slice(paginaActual * porPagina, (paginaActual + 1) * porPagina)
+
+  /** Marca/desmarca todas las fotos de la página actual. */
   const alternarTodas = () => {
     const idsPagina = listaPagina.map((f) => f.id)
     const todas = idsPagina.length && idsPagina.every((id) => seleccionadas.has(id))
@@ -61,6 +83,11 @@ export default function GestionarFotos() {
     else idsPagina.forEach((id) => next.add(id))
     setSeleccionadas(next)
   }
+
+  /**
+   * Confirma todas las fotos seleccionadas en lote (secuencial — la API no
+   * tiene endpoint de lote). Acumula éxitos y errores por foto.
+   */
   const confirmarLote = async () => {
     if (!seleccionadas.size) return
     setProcesando(true)
@@ -80,8 +107,10 @@ export default function GestionarFotos() {
   }
 
   // ---------- Modo revisión ----------
+  // La foto abierta en el visor grande (null = modo lista).
   const revision = revisionId != null ? lista.find((f) => f.id === revisionId) : null
   const idxRevision = revision ? listaPagina.findIndex((f) => f.id === revision.id) : -1
+  /** Navega a la foto siguiente/anterior dentro de la página. */
   const navegar = (delta) => {
     const next = listaPagina[idxRevision + delta]
     if (next) setRevisionId(next.id)
@@ -94,6 +123,7 @@ export default function GestionarFotos() {
     setRevisionId(siguiente ? siguiente.id : null)
   }
 
+  // Atajos de teclado del modo revisión (ignorados dentro de inputs).
   useEffect(() => {
     if (revisionId == null) return undefined
     const onKey = (e) => {
@@ -130,6 +160,7 @@ export default function GestionarFotos() {
       <div className="panel-body">
         <InlineNotice type={msg?.type}>{msg?.text}</InlineNotice>
 
+        {/* Modo revisión: foto grande + metadatos + acciones con atajos. */}
         {enRevision && (
           revision ? (
             <div className="foto-review mb-4">
@@ -173,6 +204,7 @@ export default function GestionarFotos() {
           )
         )}
 
+        {/* Modo lista: selección múltiple + tabla paginada. */}
         {items === undefined && !enRevision ? <LoadingBlock label="Cargando cola de fotografías" lines={4} /> : (
           !enRevision && (
           <>
@@ -210,6 +242,7 @@ export default function GestionarFotos() {
                         <td className="text-nowrap actions-cell">
                           <button type="button" className="btn btn-outline-primary btn-sm me-1" onClick={() => setRevisionId(f.id)}>Revisar</button>
                           <button type="button" className="btn btn-success btn-sm me-1" disabled={procesando} onClick={() => confirmar(f.id)}>Confirmar</button>
+                          {/* Eliminar solo si NO está vinculada a un carné emitido. */}
                           {!f.vinculada_a_carne &&
                             <button type="button" className="btn btn-outline-danger btn-sm" disabled={procesando} onClick={() => window.confirm('¿Eliminar esta fotografía? No se puede deshacer.') && quitar(f.id)}>Eliminar</button>}
                         </td>

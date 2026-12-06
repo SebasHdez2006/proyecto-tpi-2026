@@ -1,3 +1,15 @@
+/**
+ * Vista "Mi expediente" (estudiante).
+ *
+ * Muestra los datos del titular agrupados en secciones:
+ * Identidad, Ubicación académica, Datos académicos (si existen) y Contacto.
+ *
+ * El estudiante puede editar SOLO su contacto (teléfono, correo, dirección)
+ * vía PUT /titulares/{id}/contacto — el resto de campos son de solo lectura
+ * (los bloquea el backend: ERR_CAMPO_BLOQUEADO si se intenta).
+ *
+ * Muestra "Actualizado hace N min" para transparencia de frescura del dato.
+ */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import { InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
@@ -5,6 +17,11 @@ import { PanelHeader } from '../../components/ui/Panel.jsx'
 import { mensajeError } from '../../i18n/errores'
 import { fmtImporte } from '../../lib/formatos'
 
+/**
+ * Fila etiqueta/valor del expediente (par dt/dd dentro del <dl> de Seccion).
+ * @param {string} label - etiqueta del dato.
+ * @param {ReactNode} children - valor; si es null/undefined muestra "Sin dato".
+ */
 function Fila({ label, children }) {
   return (
     <div className="exp-fila">
@@ -14,6 +31,11 @@ function Fila({ label, children }) {
   )
 }
 
+/**
+ * Sección del expediente: título + lista de filas (dl semántico).
+ * @param {string} titulo - encabezado de la sección.
+ * @param {ReactNode} children - filas <Fila>.
+ */
 function Seccion({ titulo, children }) {
   return (
     <section>
@@ -23,22 +45,32 @@ function Seccion({ titulo, children }) {
   )
 }
 
+/**
+ * Expediente del titular autenticado.
+ * @param {object} sesion - sesión actual (usa sesion.titular_id).
+ */
 export default function Expediente({ sesion }) {
-  const [exp, setExp] = useState(null)
-  const [actualizado, setActualizado] = useState(null)
+  const [exp, setExp] = useState(null)          // expediente completo
+  const [actualizado, setActualizado] = useState(null) // timestamp de última carga
   const [form, setForm] = useState({ telefono: '', correo: '', direccion: '' })
-  const [msg, setMsg] = useState(null)
+  const [msg, setMsg] = useState(null)          // {type, text} del InlineNotice
   const [guardando, setGuardando] = useState(false)
+
   // OJO: useEffect no debe recibir una función que retorne Promise. React la
   // guarda como cleanup y revienta al desmontar ("promise is not a function").
   const cargar = useCallback(() => {
     api.miExpediente().then((d) => {
       setExp(d); setActualizado(new Date())
+      // El formulario de contacto se inicializa con los valores actuales.
       setForm({ telefono: d.telefono || '', correo: d.correo || '', direccion: d.direccion || '' })
     }).catch((e) => setMsg({ type: 'danger', text: mensajeError(e) }))
   }, [])
   useEffect(cargar, [cargar])
 
+  /**
+   * Guarda los cambios de contacto (solo esos 3 campos son editables).
+   * PUT /titulares/{id}/contacto — el backend ignora/rechaza el resto.
+   */
   const guardar = async () => {
     setGuardando(true)
     try {
@@ -72,6 +104,7 @@ export default function Expediente({ sesion }) {
       <div className="panel-body">
         <InlineNotice type={msg?.type}>{msg?.text}</InlineNotice>
         <div className="expediente-grid">
+          {/* Identidad: datos del titular (solo lectura). */}
           <Seccion titulo="Identidad">
             <Fila label="Nombre">{exp.nombre_completo}</Fila>
             <Fila label="Identificador"><code>{exp.identificador}</code></Fila>
@@ -79,6 +112,7 @@ export default function Expediente({ sesion }) {
             <Fila label="Estado"><StatusBadge value={exp.estado} /></Fila>
             <Fila label="Fecha de nacimiento">{exp.fecha_nacimiento || 'Sin dato'}</Fila>
           </Seccion>
+          {/* Ubicación académica: facultad/escuela/carrera + datos de carta de egresado. */}
           <Seccion titulo="Ubicación académica">
             <Fila label="Facultad">{exp.facultad_codigo}</Fila>
             <Fila label="Escuela">{exp.escuela_codigo}</Fila>
@@ -86,6 +120,7 @@ export default function Expediente({ sesion }) {
             {exp.tipo_carta && <Fila label="Tipo de carta">{exp.tipo_carta}</Fila>}
             {exp.carta_referencia && <Fila label="Carta referencia">{exp.carta_referencia}</Fila>}
           </Seccion>
+          {/* Datos académicos: solo si el backend los provee (egresados). */}
           {exp.datos_academicos && (
             <Seccion titulo="Datos académicos">
               <Fila label="Calidad">{exp.datos_academicos.calidad}</Fila>
@@ -94,6 +129,7 @@ export default function Expediente({ sesion }) {
               <Fila label="Cuota mensual">{fmtImporte(exp.datos_academicos.cuota_mensual)}</Fila>
             </Seccion>
           )}
+          {/* Contacto: valores actuales (espejo del formulario editable). */}
           <Seccion titulo="Contacto">
             <Fila label="Teléfono">{form.telefono || 'Sin dato'}</Fila>
             <Fila label="Correo">{form.correo || 'Sin dato'}</Fila>
@@ -101,6 +137,7 @@ export default function Expediente({ sesion }) {
           </Seccion>
         </div>
 
+        {/* Edición de contacto: único bloque modificable del expediente. */}
         <h2 className="exp-seccion-titulo">Editar contacto</h2>
         <div className="row g-2" style={{ maxWidth: 640 }}>
           {[

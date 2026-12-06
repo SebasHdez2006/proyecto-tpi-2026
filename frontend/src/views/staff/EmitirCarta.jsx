@@ -1,3 +1,23 @@
+/**
+ * Vista "Emitir carta de egresado" (staff: ENCARGADO/ADMINISTRADOR).
+ *
+ * Flujo en 3 pasos (ProcessSteps):
+ * 1. Buscar titular (SelectorTitular) → GET /titulares/{id}/elegibilidad.
+ * 2. Validar requisitos: el backend devuelve elegibilidad con los 7
+ *    requisitos ya evaluados; la vista los lista con Cumple/Pendiente y
+ *    habilita "Emitir carta" solo si TODOS pasan:
+ *    - Titular ACTIVO.
+ *    - Calidad académica EGRESADO.
+ *    - Carrera finalizada.
+ *    - CUM entre 7.0 y 10.0.
+ *    - Solvencia en Colecturía (disponible y solvente — RN-08).
+ *    - Sin multas en Biblioteca (disponible y solvente).
+ *    - Sin carta de egresado previa.
+ * 3. Emitir documento: POST /cartas-egresado con idempotency_key
+ *    (AJ-19: reintento no duplica) → carta emitida + PDF descargable.
+ *
+ * Muestra vista previa de la CartaHoja en miniatura durante la validación.
+ */
 import { useState } from 'react'
 import { api } from '../../api'
 import CartaHoja from '../../components/carta/CartaHoja.jsx'
@@ -8,16 +28,26 @@ import { nuevaIdemKey } from '../../lib/utils'
 import SelectorTitular from './SelectorTitular.jsx'
 
 export default function EmitirCarta() {
-  const [eleg, setEleg] = useState(null)
-  const [emitida, setEmitida] = useState(null)
-  const [msg, setMsg] = useState('')
-  const [idem, setIdem] = useState(nuevaIdemKey)
+  const [eleg, setEleg] = useState(null)       // elegibilidad del titular elegido
+  const [emitida, setEmitida] = useState(null) // carta recién emitida
+  const [msg, setMsg] = useState('')           // mensaje inline
+  const [idem, setIdem] = useState(nuevaIdemKey) // idempotency_key del intento
 
+  /**
+   * Consulta la elegibilidad del titular elegido (GET .../elegibilidad).
+   * @param {object} t - titular del SelectorTitular.
+   */
   const elegir = async (t) => {
     setEmitida(null); setMsg('')
     try { setEleg(await api.elegibilidad(t.id)) }
     catch (e) { setMsg(mensajeError(e)) }
   }
+
+  /**
+   * Emite la carta (POST /cartas-egresado) con la idempotency_key actual,
+   * luego recarga la elegibilidad (ahora tiene carta → sinCarta=false) y
+   * genera una nueva key para la próxima emisión.
+   */
   const emitir = async () => {
     try {
       const c = await api.emitirCarta({ titular_id: eleg.titular.id, idempotency_key: idem })
@@ -26,6 +56,8 @@ export default function EmitirCarta() {
     } catch (e) { setMsg(mensajeError(e)) }
   }
 
+  // Construye la lista de requisitos a partir de la elegibilidad del backend.
+  // Cada item: {ok: boolean, texto: string} — ok=true cumple el requisito.
   const requisitos = []
   if (eleg) {
     const { titular, datos_academicos: d, solvencia, multas, carta } = eleg
@@ -33,6 +65,7 @@ export default function EmitirCarta() {
     const egresado = d?.calidad === 'EGRESADO'
     const finalizada = d?.carrera_finalizada === true
     const cumOk = d?.cum != null && d.cum >= 7.0 && d.cum <= 10.0
+    // Solvencias: solo ok si el sistema respondió Y es solvente (RN-08).
     const solvOk = solvencia?.disponible && solvencia.solvente
     const multOk = multas?.disponible && multas.solvente
     const sinCarta = !carta
@@ -46,6 +79,7 @@ export default function EmitirCarta() {
       { ok: sinCarta, texto: carta ? `Ya tiene carta ${carta.numero}` : 'Sin carta de egresado previa' },
     )
   }
+  // Habilita la emisión solo si TODOS los requisitos pasan.
   const puede = eleg && requisitos.every((r) => r.ok)
 
   return (
@@ -54,6 +88,7 @@ export default function EmitirCarta() {
         title="Emitir carta de egresado"
         description="El sistema verifica calidad EGRESADO, carrera finalizada, CUM mínimo y solvencias antes de emitir."
       />
+      {/* Paso 1: buscar titular (oculto una vez elegido o emitido). */}
       {!eleg && !emitida && (
         <>
           <ProcessSteps steps={['Buscar titular', 'Validar requisitos', 'Emitir documento']} current={eleg ? 1 : 0} />
@@ -61,6 +96,7 @@ export default function EmitirCarta() {
         </>
       )}
       <InlineNotice type="info">{msg}</InlineNotice>
+      {/* Paso 2: lista de requisitos + vista previa + botón emitir. */}
       {eleg && !emitida && (
         <div className="citas-layout">
           <div>
@@ -83,6 +119,7 @@ export default function EmitirCarta() {
           </div>
           <div>
             <h2 className="h6">Vista previa</h2>
+            {/* CartaHoja en mini: número "PENDIENTE" hasta emitir. */}
             <CartaHoja
               mini
               nombre={eleg.titular.nombre_completo}
@@ -94,6 +131,7 @@ export default function EmitirCarta() {
           </div>
         </div>
       )}
+      {/* Paso 3: carta emitida con número, datos y enlace al PDF. */}
       {emitida && (
         <div className="citas-layout">
           <InlineNotice type="success" className="mt-0">

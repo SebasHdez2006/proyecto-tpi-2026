@@ -1,4 +1,16 @@
 <!doctype html>
+<!--
+  Shell HTML del PWA del carné institucional UES.
+
+  El <script> inline del <head> aplica el tema ANTES de que cargue el CSS:
+  lee la preferencia guardada (localStorage 'tpi115-theme') o la del sistema
+  (prefers-color-scheme) y fija data-theme/data-bs-theme en <html>. Así el
+  primer paint ya sale con el tema correcto — sin flash de tema incorrecto
+  (FOUC). Si localStorage falla (modo privado), cae al tema del sistema.
+
+  theme-color cambia según el tema para que la barra del navegador móvil
+  combine con el fondo de la app.
+-->
 <html lang="es" data-theme="dark" data-bs-theme="dark">
   <head>
     <meta charset="UTF-8" />

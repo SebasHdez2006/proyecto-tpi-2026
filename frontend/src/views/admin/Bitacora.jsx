@@ -1,3 +1,19 @@
+/**
+ * Vista "Bitácora" (admin) — auditoría de eventos del sistema.
+ *
+ * Consulta GET /bitacora con filtros: evento, entidad, rango de fechas
+ * (desde/hasta) y paginación de 50 por página (1-based, del lado servidor).
+ *
+ * Cada fila es expandible (click) mostrando el detalle JSON del evento,
+ * IP de origen y request_id completo (con botón copiar — útil para
+ * correlacionar con los logs del backend).
+ *
+ * Exportar CSV: genera el archivo en cliente con las columnas del evento
+ * y descarga bitacora-YYYY-MM-DD.csv (Blob + objectURL).
+ *
+ * tonoEvento colorea el badge según el tipo de evento: errores/fallos en
+ * danger, emisiones/creaciones en success, resto en info.
+ */
 import { Fragment, useEffect, useState } from 'react'
 import { api } from '../../api'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
@@ -5,12 +21,19 @@ import { PanelHeader } from '../../components/ui/Panel.jsx'
 import { fmtFechaHora } from '../../lib/formatos'
 import { mensajeError } from '../../i18n/errores'
 
+/** Eventos de auditoría conocidos (opciones del filtro). */
 const EVENTOS_BITACORA = ['SESION_INICIADA', 'SESION_CREADA', 'CARNE_EMITIDO', 'CARTA_EMITIDA',
   'FOTO_CARGADA', 'FOTO_CONFIRMADA', 'TITULAR_CREADO', 'TITULAR_EDITADO', 'TITULAR_INACTIVADO',
   'CITA_RESERVADA', 'CITA_CANCELADA', 'DATOS_ACADEMICOS_EDITADOS',
   'CONTACTO_EDITADO']
+/** Entidades auditables (opciones del filtro). */
 const ENTIDADES_BITACORA = ['titulares', 'carnes', 'cartas', 'fotografias', 'citas', 'sesiones', 'cuentas']
 
+/**
+ * Botón "Copiar" para valores cortos (request_id completo).
+ * Muestra "Copiado" 1.5 s tras el éxito; falla silenciosa si el navegador
+ * no permite clipboard (contexto no seguro).
+ */
 function Copiable({ texto }) {
   const [copiado, setCopiado] = useState(false)
   return (
@@ -24,6 +47,11 @@ function Copiable({ texto }) {
   )
 }
 
+/**
+ * Exporta los eventos visibles a CSV y dispara la descarga.
+ * Escapa comillas dobles y envuelve cada campo en comillas (RFC 4180).
+ * @param {Array} items - eventos de bitácora a exportar.
+ */
 function exportarCsv(items) {
   const cols = ['id', 'creado_en', 'evento', 'resultado', 'entidad', 'entidad_id', 'actor', 'request_id']
   const filas = items.map((b) => [
@@ -39,15 +67,18 @@ function exportarCsv(items) {
 }
 
 export default function Bitacora() {
-  const [bit, setBit] = useState(undefined)
-  const [evento, setEvento] = useState('')
-  const [entidad, setEntidad] = useState('')
-  const [desde, setDesde] = useState('')
-  const [hasta, setHasta] = useState('')
-  const [pagina, setPagina] = useState(1)
+  const [bit, setBit] = useState(undefined)  // undefined=cargando
+  const [evento, setEvento] = useState('')   // filtro evento
+  const [entidad, setEntidad] = useState('') // filtro entidad
+  const [desde, setDesde] = useState('')     // filtro fecha inicio
+  const [hasta, setHasta] = useState('')     // filtro fecha fin
+  const [pagina, setPagina] = useState(1)    // 1-based (API)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
-  const [abierta, setAbierta] = useState(null)
+  const [abierta, setAbierta] = useState(null) // id de la fila expandida
+
+  // Recarga al cambiar cualquier filtro/página; desde/hasta se convierten a
+  // ISO datetime (inicio del día / fin del día).
   useEffect(() => {
     setBit(undefined)
     setError('')
@@ -62,13 +93,17 @@ export default function Bitacora() {
       .then((d) => { setBit(d.items); setTotal(d.total) })
       .catch((e) => { setBit([]); setError(mensajeError(e)) })
   }, [evento, entidad, desde, hasta, pagina])
+
+  /** Color del badge según el tipo de evento. */
   const tonoEvento = (ev) => ev?.includes('ERROR') || ev?.includes('FALL') ? 'danger'
     : ev?.includes('EMIT') || ev?.includes('CREAD') || ev?.includes('CONFIRM') ? 'success'
     : 'info'
+  /** Texto del actor: cuenta/servicio/sistema según qué id traiga el evento. */
   const actorTxt = (b) => b.actor_cuenta_id ? `cuenta #${b.actor_cuenta_id}`
     : b.actor_servicio_id ? `servicio #${b.actor_servicio_id}`
     : b.actor_sistema || 'sistema'
   const hayFiltros = evento || entidad || desde || hasta
+
   return (
     <section className="panel-section">
       <PanelHeader
@@ -85,6 +120,7 @@ export default function Bitacora() {
         }
       />
       <div className="panel-body">
+        {/* Barra de filtros: evento, entidad, rango de fechas + limpiar. */}
         <div className="bitacora-filtros">
           <div className="campo">
             <label className="form-label small mb-1" htmlFor="filtro-evento-bitacora">Evento</label>
@@ -132,6 +168,7 @@ export default function Bitacora() {
                   <thead><tr><th>Evento</th><th>Resultado</th><th>Entidad</th><th>Actor</th><th>Fecha</th><th>Request</th><th /></tr></thead>
                   <tbody>
                     {bit.map((b) => (
+                      /* Fragment por fila + fila expandible opcional debajo. */
                       <Fragment key={b.id}>
                         <tr className="bitacora-row" onClick={() => setAbierta(abierta === b.id ? null : b.id)}
                             aria-expanded={abierta === b.id}>
@@ -141,11 +178,13 @@ export default function Bitacora() {
                           <td>{actorTxt(b)}</td>
                           <td className="small text-muted">{fmtFechaHora(b.creado_en)}</td>
                           <td>
+                            {/* request_id abreviado + botón copiar completo. */}
                             <code>{b.request_id?.slice(0, 8)}</code>{' '}
                             {b.request_id && <Copiable texto={b.request_id} />}
                           </td>
                           <td className="text-muted small">{abierta === b.id ? '▾' : '▸'}</td>
                         </tr>
+                        {/* Detalle expandido: JSON del evento + IP + request_id. */}
                         {abierta === b.id && (
                           <tr>
                             <td colSpan="7">
@@ -164,6 +203,7 @@ export default function Bitacora() {
               </div>
             )}
             {!bit.length && <EmptyState title="Sin eventos">No hay registros para el filtro seleccionado.</EmptyState>}
+            {/* Paginación servidor: solo si hay más de una página (50/pág). */}
             {total > 50 && (
               <div className="d-flex justify-content-center gap-2 mt-3">
                 <button type="button" className="btn btn-outline-secondary btn-sm" disabled={pagina <= 1}

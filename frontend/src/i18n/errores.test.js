@@ -1,3 +1,10 @@
+/**
+ * Tests unitarios de i18n/errores.js (vitest).
+ *
+ * Verifica la prioridad de mensajeError: catálogo por error_code →
+ * mensaje del backend → genérico por status → último recurso con ref.
+ * Y que esErrorSesion detecta sesión vencida (401 o códigos de sesión).
+ */
 import { describe, expect, it } from 'vitest'
 import { mensajeError, esErrorSesion } from './errores.js'
 

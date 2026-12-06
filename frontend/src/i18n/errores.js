@@ -1,7 +1,15 @@
-// Catálogo de errores de API → mensajes de interfaz (plan §8.1).
-// La API devuelve {error_code, mensaje, detalle, request_id}; aquí se
-// traduce a texto claro con qué hacer. Nunca se muestra "Error 500".
+/**
+ * Catálogo de errores de API → mensajes de interfaz (plan §8.1).
+ *
+ * La API devuelve {error_code, mensaje, detalle, request_id}; aquí se
+ * traduce a texto claro con qué hacer. Nunca se muestra "Error 500" al
+ * usuario — siempre un mensaje accionable en español.
+ *
+ * CATALOGO mapea los error_code del backend (app/core/errors.py) a su texto
+ * de usuario; los códigos no listados caen a los genéricos por status HTTP.
+ */
 
+/** error_code → mensaje de usuario (español, tono de ventanilla). */
 const CATALOGO = {
   // Sesión y autenticación
   ERR_NO_AUTENTICADO: 'Tu sesión terminó. Inicia sesión de nuevo.',
@@ -52,18 +60,28 @@ const CATALOGO = {
   ERR_DEMASIADAS_PETICIONES: 'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
 }
 
+/**
+ * Códigos que indican sesión vencida: disparan el mismo mensaje de
+ * "inicia sesión de nuevo" aunque el backend use variantes del error.
+ */
 const SESION_CODES = new Set([
   'ERR_NO_AUTENTICADO', 'ERR_TOKEN_EXPIRADO', 'ERR_TOKEN_INVALIDO', 'ERR_TOKEN_REVOCADO',
 ])
 
 /**
  * Traduce un error de api.js a texto de interfaz.
- * Prioridad: catálogo por error_code → mensaje del backend → por status → genérico.
+ *
+ * Prioridad: catálogo por error_code → mensaje del backend → genérico por
+ * status HTTP → último recurso con requestId para soporte.
+ *
+ * @param {ApiError|Error|null} e - error capturado de una llamada api.*.
+ * @returns {string} mensaje listo para mostrar al usuario.
  */
 export function mensajeError(e) {
   if (!e) return 'Ocurrió un error inesperado.'
+  // 1. Si el backend mandó un error_code conocido, su texto manda.
   if (e.code && CATALOGO[e.code]) return CATALOGO[e.code]
-  // 401 sin código conocido también es sesión vencida
+  // 2. 401 sin código conocido también es sesión vencida (cookie expirada).
   if (e.status === 401 || SESION_CODES.has(e.code)) return CATALOGO.ERR_NO_AUTENTICADO
   if (e.status === 403) return 'No tienes permiso para esta acción.'
   if (e.status === 404) return 'No se encontró lo que buscas.'
@@ -72,16 +90,21 @@ export function mensajeError(e) {
   if (e.status === 429) return CATALOGO.ERR_DEMASIADAS_PETICIONES
   if (e.status === 503) return 'El servicio no está disponible en este momento. Intenta en unos minutos.'
   if (e.status === 0) return CATALOGO.ERR_SIN_CONEXION
-  // Error con código desconocido pero mensaje del backend: usarlo
+  // 3. Error con código desconocido pero mensaje del backend: usarlo,
+  //    añadiendo el requestId (primeros 8 chars) para soporte.
   if (e.message && !/^HTTP \d/.test(e.message)) {
     return e.requestId ? `${e.message} (ref. ${e.requestId.slice(0, 8)})` : e.message
   }
+  // 4. Último recurso: mensaje genérico con referencia si hay.
   return e.requestId
     ? `No se pudo completar la acción. Intenta de nuevo. (ref. ${e.requestId.slice(0, 8)})`
     : 'No se pudo completar la acción. Intenta de nuevo.'
 }
 
-/** true si el error indica sesión vencida (la vista puede redirigir a login). */
+/**
+ * @param {ApiError|Error|null} e - error de api.js.
+ * @returns {boolean} true si indica sesión vencida (la vista puede redirigir a login).
+ */
 export function esErrorSesion(e) {
   return !!e && (e.status === 401 || SESION_CODES.has(e.code))
 }

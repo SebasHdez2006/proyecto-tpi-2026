@@ -1,3 +1,15 @@
+/**
+ * /ui — catálogo interno de componentes del sistema de diseño.
+ *
+ * Vista oculta (sin entrada en la navegación; accesible por ?vista=ui y
+ * solo para staff). Muestra en vivo TODOS los componentes reutilizables:
+ * tokens de color, tipografía, botones, badges/avisos, loading/empty,
+ * paneles y paginación, pasos, formularios, iconos y el CarneCard con
+ * datos de ejemplo — para validar el diseño sin tocar datos reales.
+ *
+ * Es la "hoja de estilos viva" del proyecto: útil en la defensa para
+ * mostrar coherencia del sistema visual en ambos temas.
+ */
 import { useState } from 'react'
 import { StatusBadge, InlineNotice, LoadingBlock, EmptyState, statusTone } from '../components/ui/Feedback.jsx'
 import { PanelHeader, PaginationControls, ProcessSteps } from '../components/ui/Panel.jsx'
@@ -9,6 +21,10 @@ import CarneCard from '../components/carne/CarneCard.jsx'
 // Accesible por ?vista=ui (sin entrada en la navegación).
 // ============================================================
 
+/**
+ * Sección del catálogo: título + caja contenedora.
+ * El id se deriva del título (minúsculas, espacios→guiones) para aria.
+ */
 function Seccion({ titulo, children }) {
   return (
     <section className="uicat-seccion" aria-labelledby={titulo.toLowerCase().replace(/\s+/g, '-')}>
@@ -18,6 +34,9 @@ function Seccion({ titulo, children }) {
   )
 }
 
+/**
+ * Muestra de componente: caja de exhibición + etiqueta descriptiva.
+ */
 function Muestra({ etiqueta, children }) {
   return (
     <figure className="uicat-muestra">
@@ -27,6 +46,7 @@ function Muestra({ etiqueta, children }) {
   )
 }
 
+/** Tokens semánticos mostrados como muestras de color (se adaptan al tema). */
 const COLORES = [
   ['--bg', 'Fondo de app'], ['--paper', 'Papel / superficie'], ['--surface-2', 'Superficie 2'],
   ['--field', 'Campo'], ['--field-inset', 'Campo inset'],
@@ -39,12 +59,14 @@ const COLORES = [
   ['--info', 'Info'], ['--info-bg', 'Info fondo'],
 ]
 
+/** Nombres de iconos disponibles (claves de PATHS en Iconos.jsx). */
 const ICONOS = Object.keys({
   inicio: 1, expediente: 1, foto: 1, carne: 1, citas: 1, carta: 1,
   titulares: 1, 'fotos-staff': 1, generar: 1, 'carta-staff': 1,
   entorno: 1, bitacora: 1, mas: 1,
 })
 
+/** Carné de ejemplo para la sección Documentos (sin foto ni QR real). */
 const CARNE_MOCK = {
   titular: 'María Fernanda Pérez López',
   identificador: 'UES-2024-01847',
@@ -56,8 +78,8 @@ const CARNE_MOCK = {
 }
 
 export default function UiCatalogo() {
-  const [pagina, setPagina] = useState(1)
-  const [paso, setPaso] = useState(1)
+  const [pagina, setPagina] = useState(1) // demo de PaginationControls
+  const [paso, setPaso] = useState(1)     // demo de ProcessSteps
 
   return (
     <div className="uicat">
@@ -66,6 +88,7 @@ export default function UiCatalogo() {
         description="Catálogo interno del sistema de diseño. Cambia el tema (botón «Claro/Oscuro») para ver los dos modos."
       />
 
+      {/* Colores: cada token semántico como muestra que se adapta al tema. */}
       <Seccion titulo="Colores">
         <p className="uicat-nota">Tokens semánticos — se adaptan al tema claro/oscuro.</p>
         <div className="uicat-grid">
@@ -79,6 +102,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Tipografía: muestra de cada nivel (serif display, títulos, cuerpo, mono). */}
       <Seccion titulo="Tipografía">
         <div className="uicat-grid uicat-grid-col">
           <Muestra etiqueta="Display (serif) — títulos de marca"><span className="uicat-serif">Carné Institucional</span></Muestra>
@@ -90,6 +114,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Botones: todas las variantes y tamaños del sistema. */}
       <Seccion titulo="Botones">
         <div className="uicat-row">
           <Muestra etiqueta="btn-primary"><button type="button" className="btn btn-primary">Acción principal</button></Muestra>
@@ -102,6 +127,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Estados y avisos: badges de estado + InlineNotice por tipo. */}
       <Seccion titulo="Estados y avisos">
         <div className="uicat-col">
           <div className="uicat-sub">StatusBadge</div>
@@ -119,6 +145,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Carga y vacío: skeleton y EmptyState con acción. */}
       <Seccion titulo="Cargando y vacío">
         <div className="uicat-col">
           <div className="uicat-sub">LoadingBlock (skeleton)</div>
@@ -133,6 +160,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Panel y progreso: ProcessSteps interactivo, PanelHeader, paginación. */}
       <Seccion titulo="Panel y progreso">
         <div className="uicat-col">
           <div className="uicat-sub">ProcessSteps</div>
@@ -159,6 +187,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Formularios: inputs, select, checkboxes y radios de Bootstrap. */}
       <Seccion titulo="Formularios">
         <div className="uicat-col" style={{ maxWidth: '36rem' }}>
           <div className="mb-3">
@@ -187,6 +216,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Iconos: todos los del set de navegación. */}
       <Seccion titulo="Iconos">
         <div className="uicat-grid">
           {ICONOS.map((n) => (
@@ -198,6 +228,7 @@ export default function UiCatalogo() {
         </div>
       </Seccion>
 
+      {/* Documentos: CarneCard con datos mock (papel claro siempre). */}
       <Seccion titulo="Documentos">
         <p className="uicat-nota">Carné (siempre en papel claro, fiel al impreso) y hoja de carta.</p>
         <CarneCard carne={CARNE_MOCK} />

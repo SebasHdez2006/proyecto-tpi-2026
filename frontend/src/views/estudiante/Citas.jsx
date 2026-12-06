@@ -1,3 +1,16 @@
+/**
+ * Vista "Citas" (estudiante) — reserva de franjas para fotografía.
+ *
+ * Flujo: el estudiante ve sus citas existentes (izquierda) y las franjas
+ * disponibles agrupadas por día (derecha, tabs por fecha). Al reservar:
+ * POST /citas con franja_id → cita CONFIRMADA con comprobante.
+ *
+ * Manejo de errores de negocio:
+ * - ERR_SIN_CUPO: la franja se llenó entre la carga y el clic → recarga
+ *   franjas y avisa que elija otro horario.
+ * - ERR_CITA_DUPLICADA: ya tiene una vigente → debe cancelarla antes.
+ * - Solo citas CONFIRMADA pueden cancelarse (POST /citas/{id}/cancelar).
+ */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { EmptyState, InlineNotice, LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
@@ -6,12 +19,14 @@ import { mensajeError } from '../../i18n/errores'
 import { fmtFecha, fmtHora } from '../../lib/formatos'
 
 export default function Citas() {
-  const [franjas, setFranjas] = useState(undefined)
-  const [citas, setCitas] = useState(undefined)
-  const [msg, setMsg] = useState(null)
-  const [accion, setAccion] = useState('')
-  const [confirmada, setConfirmada] = useState(null)
-  const [dia, setDia] = useState(null)
+  const [franjas, setFranjas] = useState(undefined)  // franjas disponibles
+  const [citas, setCitas] = useState(undefined)      // citas del usuario
+  const [msg, setMsg] = useState(null)               // {type, text}
+  const [accion, setAccion] = useState('')           // 'reservar-X'|'cancelar-X' en vuelo
+  const [confirmada, setConfirmada] = useState(null) // resumen de la última reserva
+  const [dia, setDia] = useState(null)               // fecha activa del selector
+
+  /** Carga franjas disponibles y citas del usuario en paralelo. */
   const cargar = useCallback(() => {
     api.franjas().then((d) => setFranjas(d.items)).catch((e) => {
       setFranjas([])
@@ -21,10 +36,12 @@ export default function Citas() {
   }, [])
   useEffect(cargar, [cargar])
 
+  // Índice franja_id → franja, para resolver fecha/hora de cada cita.
   const franjaPorId = useMemo(
     () => Object.fromEntries((franjas || []).map((f) => [f.id, f])),
     [franjas],
   )
+  // Días únicos con franjas, ordenados; el activo es el primero por defecto.
   const dias = useMemo(
     () => [...new Set((franjas || []).map((f) => f.fecha))].sort(),
     [franjas],
@@ -35,18 +52,24 @@ export default function Citas() {
     [franjas, diaActivo],
   )
 
+  /**
+   * Reserva una franja (POST /citas).
+   * @param {string} fid - id de la franja.
+   */
   const reservar = async (fid) => {
     setAccion(`reservar-${fid}`)
     setMsg(null)
     setConfirmada(null)
     try {
       const c = await api.crearCita(fid)
+      // Enriquece la cita con fecha/hora de la franja para el resumen.
       const f = franjaPorId[fid]
       setConfirmada({ ...c, fecha: f?.fecha, hora_inicio: f?.hora_inicio, hora_fin: f?.hora_fin })
       setMsg({ type: 'success', text: 'Cita confirmada.' })
       cargar()
     } catch (e) {
       if (e.code === 'ERR_SIN_CUPO') {
+        // Carrera contra el cupo: recarga franjas para mostrar el estado real.
         setMsg({ type: 'warning', text: 'Ese horario se acaba de llenar. Elige otro.' })
         api.franjas().then((d) => setFranjas(d.items)).catch(() => {})
       } else if (e.code === 'ERR_CITA_DUPLICADA') {
@@ -57,6 +80,8 @@ export default function Citas() {
       }
     } finally { setAccion('') }
   }
+
+  /** Cancela una cita CONFIRMADA (POST /citas/{id}/cancelar). */
   const cancelar = async (cid) => {
     setAccion(`cancelar-${cid}`)
     setMsg(null)
@@ -76,6 +101,7 @@ export default function Citas() {
       />
       <div className="panel-body">
         <InlineNotice type={msg?.type}>{msg?.text}</InlineNotice>
+        {/* Resumen de la reserva exitosa (comprobante + horario). */}
         {confirmada && (
           <div className="cita-resumen" role="status">
             <strong>Cita confirmada</strong> · <code>{confirmada.comprobante}</code>
@@ -85,6 +111,7 @@ export default function Citas() {
           </div>
         )}
         <div className="citas-layout">
+          {/* Columna izquierda: citas del usuario con su estado y cancelar. */}
           <div>
             <h2 className="h6">Mis citas</h2>
             {citas === undefined ? <LoadingBlock label="Cargando citas" lines={2} /> : (
@@ -113,6 +140,7 @@ export default function Citas() {
               )
             )}
           </div>
+          {/* Columna derecha: franjas del día activo con cupo restante. */}
           <div>
             <h2 className="h6">Franjas disponibles</h2>
             {franjas === undefined ? <LoadingBlock label="Cargando franjas" lines={3} /> : (

@@ -1,10 +1,25 @@
+/**
+ * OfflineBanner — aviso honesto de "sin conexión" (plan §8.2).
+ *
+ * La PWA sirve el shell y lecturas recientes desde caché (workbox), pero
+ * las escrituras fallarán con ERR_SIN_CONEXION al intentar llegar a la API.
+ * Este banner:
+ * - Se muestra mientras navigator.onLine sea false (o tras evento 'offline').
+ * - Al volver la conexión ('online') se oculta y llama onReconnect para que
+ *   App.jsx remonte la vista actual y revalide sus datos contra la red.
+ *
+ * role="alert" para que los lectores de pantalla lo anuncien de inmediato.
+ */
 import { useEffect, useState } from 'react'
 import { TEXTOS } from '../../i18n/textos'
 
-// Banner honesto de offline (plan §8.2): la PWA sirve el shell y lecturas
-// recientes desde caché; las escrituras fallarán con ERR_SIN_CONEXION.
-// Al volver la conexión se avisa a la app para revalidar la vista actual.
+/**
+ * @param {() => void} [onReconnect] - callback al recuperar la conexión
+ *   (App.jsx lo usa para incrementar `refresco` y remontar la vista).
+ */
 export default function OfflineBanner({ onReconnect }) {
+  // Estado inicial: navigator.onLine puede ser false ya al montar
+  // (si el usuario cargó la app estando offline, desde la caché del SW).
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
   useEffect(() => {
     const off = () => setOffline(true)

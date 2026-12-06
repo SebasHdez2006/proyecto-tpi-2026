@@ -1,8 +1,18 @@
-// Hoja de la carta de egresado: papel blanco con serif, usada en la vista
-// del estudiante y como vista previa en la emisión del staff.
+/**
+ * CartaHoja — la carta de egresado como documento formal.
+ *
+ * Hoja blanca con tipografía serif (distinta del resto de la app: es un
+ * documento, no una pantalla). Se usa en dos contextos:
+ * - Vista del estudiante: su carta emitida, lista para imprimir/descargar.
+ * - Vista del staff (EmitirCarta): vista previa antes de emitir.
+ *
+ * `mini` reduce la escala para caber en paneles de vista previa.
+ * La fecha se formatea en es-SV con mes en letras ("6 de diciembre de 2026").
+ */
 export default function CartaHoja({ nombre, identificador, calidad, cum, numero, fechaEmision, mini }) {
   return (
     <article className={`carta-hoja ${mini ? 'carta-hoja-mini' : ''}`}>
+      {/* Membrete: universidad + unidad emisora. */}
       <header className="carta-hoja-head">
         <div className="carta-hoja-marca">Universidad Experimental</div>
         <div className="carta-hoja-unidad">Unidad de Carné Institucional</div>
@@ -10,6 +20,7 @@ export default function CartaHoja({ nombre, identificador, calidad, cum, numero,
       <h2 className="carta-hoja-titulo">Carta de egresado</h2>
       <p className="carta-hoja-numero">N.º <strong>{numero || '—'}</strong></p>
       <div className="carta-hoja-cuerpo">
+        {/* Texto legal de la carta: quién egresó, su calidad académica y CUM. */}
         <p>
           La Unidad de Carné Institucional hace constar que{' '}
           <strong>{nombre || 'el titular'}</strong>
@@ -27,6 +38,7 @@ export default function CartaHoja({ nombre, identificador, calidad, cum, numero,
         <div className="carta-hoja-fecha">
           Emitida el {fechaEmision ? new Date(fechaEmision).toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}
         </div>
+        {/* Firma: línea + cargo de la unidad (sin nombre propio). */}
         <div className="carta-hoja-firma">
           <div className="carta-hoja-firma-linea" />
           <div>Dirección de la unidad</div>

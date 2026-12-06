@@ -1,3 +1,21 @@
+/**
+ * Vista "Titulares" (staff) — directorio y gestión de titulares.
+ *
+ * Funcionalidades:
+ * - Búsqueda por identificador/nombre (GET /titulares?q=, tamano=50).
+ * - Filtros por tipo (ESTUDIANTE/DOCENTE/EMPLEADO) y estado (ACTIVO/INACTIVO)
+ *   con chips; paginación cliente de 15 por página.
+ * - Edición inline: datos personales + contacto + adscripción académica
+ *   (cascada facultad→escuela→carrera vía catálogo INT-07) + datos académicos
+ *   (solo ESTUDIANTE: calidad, CUM, carrera_finalizada, cuota).
+ * - Inactivación de titulares (solo staff, POST /titulares/{id}/inactivar).
+ * - Creación de titular (solo staff, POST /titulares) con tipo_carta
+ *   automático según tipo (RN-04: ESTUDIANTE→NUEVO_INGRESO, resto→CONTRATACION).
+ *
+ * La cascada académica (useNiveles) maneja los dos esquemas de catálogo:
+ * oficial UES de 2 niveles (facultad→carrera) y el de 3 niveles
+ * (facultad→escuela→carrera).
+ */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import { LoadingBlock, StatusBadge } from '../../components/ui/Feedback.jsx'
@@ -6,10 +24,18 @@ import { mensajeError } from '../../i18n/errores'
 
 const ES_STAFF = (rol) => ['ENCARGADO', 'ADMINISTRADOR'].includes(rol)
 
-// Catálogo INT-07 en cascada: ?facultad= devuelve escuelas (catálogo de 3
-// niveles) o vacío si es el oficial UES de 2 niveles — ahí ?carreras=true
-// devuelve las carreras directo bajo la facultad. Con ?escuela= devuelve
-// las carreras de esa escuela.
+/**
+ * Hook: carga los niveles académicos en cascada según facultad/escuela.
+ *
+ * Catálogo INT-07 en cascada: ?facultad= devuelve escuelas (catálogo de 3
+ * niveles) o vacío si es el oficial UES de 2 niveles — ahí ?carreras=true
+ * devuelve las carreras directo bajo la facultad. Con ?escuela= devuelve
+ * las carreras de esa escuela.
+ *
+ * @param {string} facultad - código de facultad seleccionada.
+ * @param {string} escuela - código de escuela seleccionada.
+ * @returns {{nivel2: Array, carreras: Array}} opciones del siguiente nivel.
+ */
 function useNiveles(facultad, escuela) {
   const [data, setData] = useState({ nivel2: [], carreras: [] })
   useEffect(() => {
@@ -19,6 +45,7 @@ function useNiveles(facultad, escuela) {
     ;(async () => {
       try {
         if (escuela) {
+          // Escuela elegida → sus carreras.
           const d = await api.adscripciones({ escuela })
           if (vivo) setData({ nivel2: [], carreras: d.items || [] })
           return
@@ -26,40 +53,52 @@ function useNiveles(facultad, escuela) {
         const d = await api.adscripciones({ facultad })
         const items = d.items || []
         if (items.length) {
+          // Catálogo de 3 niveles: la facultad devuelve escuelas.
           if (vivo) setData({ nivel2: items, carreras: [] })
         } else {
+          // Catálogo de 2 niveles: sin escuelas → carreras directas.
           const dc = await api.adscripciones({ facultad, carreras: true })
           if (vivo) setData({ nivel2: [], carreras: dc.items || [] })
         }
       } catch { if (vivo) setData(vacio) }
     })()
+    // `vivo` evita setState tras desmontar o cambio de selección.
     return () => { vivo = false }
   }, [facultad, escuela])
   return data
 }
 
-// Opciones de facultad: el catálogo oficial + el valor actual si aún no
-// está cargado (o es un código legado como los del seed).
+/**
+ * Opciones de facultad: el catálogo oficial + el valor actual si aún no
+ * está cargado (o es un código legado como los del seed).
+ */
 function opcionesConActual(actual, items) {
   return actual && !items.some((i) => i.codigo === actual)
     ? [{ codigo: actual, nombre: 'actual' }, ...items]
     : items
 }
 
+/**
+ * Directorio de titulares.
+ * @param {string} rol - rol de la sesión ('ENCARGADO'|'ADMINISTRADOR' habilitan staff).
+ */
 export default function Titulares({ rol }) {
-  const [items, setItems] = useState(null)
+  const [items, setItems] = useState(null)     // null=cargando inicial
   const [cargando, setCargando] = useState(true)
-  const [q, setQ] = useState('')
-  const [msg, setMsg] = useState('')
-  const [editando, setEditando] = useState(null)
+  const [q, setQ] = useState('')               // término de búsqueda
+  const [msg, setMsg] = useState('')           // mensaje de operación
+  const [editando, setEditando] = useState(null) // {titular, form, acad}
   const [pagina, setPagina] = useState(0)
   const [filtroTipo, setFiltroTipo] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('')
-  const [facs, setFacs] = useState([])
+  const [facs, setFacs] = useState([])         // catálogo de facultades
   const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
     facultad_codigo: '', escuela_codigo: '', carrera_codigo: '', carta_referencia: '' })
+  // Catálogos en cascada para los formularios de creación y edición.
   const catNuevo = useNiveles(nuevo.facultad_codigo, nuevo.escuela_codigo)
   const catEdicion = useNiveles(editando?.form?.facultad_codigo, editando?.form?.escuela_codigo)
+
+  /** Recarga la lista (búsqueda + filtro de estado del servidor). */
   const cargar = useCallback(() => {
     setCargando(true)
     api.titulares({ q, tamano: 50, estado: filtroEstado || undefined })
@@ -68,10 +107,14 @@ export default function Titulares({ rol }) {
       .finally(() => setCargando(false))
   }, [q, filtroEstado])
   useEffect(cargar, [cargar])
+  // Catálogo de facultades para los selects (una sola vez).
   useEffect(() => {
     api.adscripciones().then((d) => setFacs(d.items || [])).catch(() => {})
   }, [])
+  // Cambiar búsqueda/filtros vuelve a la primera página.
   useEffect(() => setPagina(0), [q, filtroTipo, filtroEstado])
+
+  /** Crea un titular (POST /titulares) — solo staff. */
   const crear = async () => {
     // tipo_carta va amarrado al tipo por ck_titular_tipo_carta (RN-04):
     // ESTUDIANTE → NUEVO_INGRESO; DOCENTE/EMPLEADO → CONTRATACION.
@@ -81,10 +124,17 @@ export default function Titulares({ rol }) {
     try { await api.crearTitular(body); setMsg('Titular creado'); cargar() }
     catch (e) { setMsg(mensajeError(e)) }
   }
+
+  /** Inactiva un titular (POST /titulares/{id}/inactivar) — solo staff. */
   const inactivar = async (id) => {
     try { await api.inactivarTitular(id); setMsg('Titular inactivado'); cargar() }
     catch (e) { setMsg(mensajeError(e)) }
   }
+
+  /**
+   * Abre el formulario de edición cargando la elegibilidad del titular
+   * (trae titular + datos académicos en una sola consulta).
+   */
   const abrirEdicion = async (t) => {
     try {
       const e = await api.elegibilidad(t.id)
@@ -105,6 +155,12 @@ export default function Titulares({ rol }) {
       })
     } catch (e) { setMsg(mensajeError(e)) }
   }
+
+  /**
+   * Guarda la edición: PUT de datos personales + PUT de datos académicos
+   * (solo si es ESTUDIANTE y tiene bloque académico). Los campos vacíos se
+   * omiten del body para no sobreescribir con null.
+   */
   const guardar = async () => {
     const { titular, form, acad } = editando
     try {
@@ -121,6 +177,8 @@ export default function Titulares({ rol }) {
       setEditando(null); setMsg('Datos guardados'); cargar()
     } catch (e) { setMsg(mensajeError(e)) }
   }
+
+  // Filtro de tipo es solo cliente (el servidor filtra por estado).
   const filtrados = (items || []).filter((t) => !filtroTipo || t.tipo === filtroTipo)
   const staff = ES_STAFF(rol)
   const lista = filtrados
@@ -128,6 +186,7 @@ export default function Titulares({ rol }) {
   const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
   const paginaActual = Math.min(pagina, totalPaginas - 1)
   const listaPagina = lista.slice(paginaActual * porPagina, (paginaActual + 1) * porPagina)
+
   return (
     <section className="panel-section">
       <div className="panel-body">
@@ -137,6 +196,7 @@ export default function Titulares({ rol }) {
           <input id="buscar-titulares" className="form-control" placeholder="Identificador o nombre" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="form-text">La tabla se actualiza al escribir.</div>
         </div>
+        {/* Chips de filtro: tipo y estado (aria-pressed para lectores). */}
         <div className="filtro-chips" role="group" aria-label="Filtrar por tipo">
           <span className="small text-muted">Tipo:</span>
           {['', 'ESTUDIANTE', 'DOCENTE', 'EMPLEADO'].map((t) => (
@@ -156,6 +216,7 @@ export default function Titulares({ rol }) {
         {msg && <div className="alert alert-info small py-2">{msg}</div>}
         {items === null ? <LoadingBlock label="Cargando titulares" lines={4} /> : (
         <div className="table-responsive">
+          {/* table-mobile-stack: en móvil las celdas se apilan con data-label. */}
           <table className="table table-sm align-middle table-mobile-stack">
             <thead><tr><th className="d-none d-md-table-cell">ID</th><th>Identificador</th><th>Nombre</th><th className="d-none d-lg-table-cell">Tipo</th><th>Estado</th><th /></tr></thead>
             <tbody>
@@ -178,6 +239,8 @@ export default function Titulares({ rol }) {
         </div>
         )}
         {cargando && items !== null && <p className="small text-muted mt-2" role="status">Actualizando resultados...</p>}
+
+        {/* Formulario de edición inline (aparece al pulsar "Editar"). */}
         {editando && (
           <div className="border rounded p-3 mb-3" style={{ background: 'var(--md-surface-high)' }}>
             <h2 className="h6">Editar: {editando.titular.nombre_completo} <code className="small">{editando.titular.identificador}</code></h2>
@@ -223,6 +286,7 @@ export default function Titulares({ rol }) {
                   {catEdicion.carreras.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
                 </datalist></div>
             </div>
+            {/* Datos académicos: solo para ESTUDIANTE con bloque académico. */}
             {editando.titular.tipo === 'ESTUDIANTE' && editando.acad && (
               <>
                 <h3 className="h6 mt-3">Datos académicos</h3>
@@ -255,6 +319,8 @@ export default function Titulares({ rol }) {
             </div>
           </div>
         )}
+
+        {/* Formulario de creación (colapsable, solo staff). */}
         {staff && (
           <details className="mt-3"><summary className="small">Nuevo titular</summary>
             <div className="row g-2 mt-1">

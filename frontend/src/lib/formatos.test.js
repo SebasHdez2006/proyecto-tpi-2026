@@ -1,3 +1,10 @@
+/**
+ * Tests unitarios de lib/formatos.js (vitest).
+ *
+ * Verifica el formateo es-SV / America/El_Salvador / USD y los casos
+ * borde: null → '—', fecha inválida → texto crudo, y que 'YYYY-MM-DD'
+ * no se corra de día por la zona horaria (se parsea a mediodía).
+ */
 import { describe, expect, it } from 'vitest'
 import { fmtFecha, fmtFechaCorta, fmtFechaHora, fmtHora, fmtImporte } from './formatos.js'
 
