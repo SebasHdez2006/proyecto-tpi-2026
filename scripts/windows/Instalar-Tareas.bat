@@ -6,8 +6,7 @@ rem   TPI115-Respaldo : respaldo diario (02:00) con rotacion de 14.
 rem Uso:  Instalar-Tareas.bat            instala o actualiza
 rem       Instalar-Tareas.bat /quitar    elimina ambas tareas
 setlocal
-set "REPO=%~dp0..\.."
-pushd "%REPO%" & set "REPO=%CD%" & popd
+for %%I in ("%~dp0..\..") do set "REPO=%%~fI"
 
 if /i "%~1"=="/quitar" (
     schtasks /Delete /TN "TPI115-Arranque" /F
