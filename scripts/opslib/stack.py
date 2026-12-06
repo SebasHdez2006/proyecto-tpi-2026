@@ -59,7 +59,7 @@ def init(plantilla="intranet", log=print):
                                       f"{secrets.token_urlsafe(18)}@postgres:5432/{db}")
         core.env_set(APP_ENV, nuevos)
         os.chmod(APP_ENV, 0o600)
-        (APP_ENV.with_suffix(".env.bak")).unlink(missing_ok=True)
+        (APP_ENV.with_suffix(".bak")).unlink(missing_ok=True)
         log(f"+ {APP_ENV.relative_to(ROOT)} (desde {origen.name}; "
             f"secretos generados: {', '.join(nuevos) or 'ninguno'})")
         creado = True
