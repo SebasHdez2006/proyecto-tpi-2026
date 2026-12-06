@@ -54,7 +54,7 @@ def evaluar(env=None, modo_objetivo=None, red=False):
 
     for var in OIDC_VARS:
         if _vacio(env.get(var, "")):
-            h.append((ERROR, var, "vacía — el login OIDC (INT-04) fallará"))
+            h.append((ERROR, var, "vacía — el login OIDC (INT-04) fallará; la entrega el grupo de Identidad"))
     for nombre, grupo, v_url, v_tok, obligatoria in INTEGRACIONES:
         url, tok = env.get(v_url, ""), env.get(v_tok, "")
         if _vacio(url):
