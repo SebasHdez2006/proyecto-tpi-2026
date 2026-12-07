@@ -137,8 +137,12 @@ def ofrecidas(inf, base=None, identificador="ST24001"):
         st, _, _ = core.http_json(base + "/estudiantes/NOEXISTE999/cuota-mensual",
                                   headers={"Authorization": f"Bearer {tok}"})
         inf.add("ofrecidas", "INT-03", "identificador inexistente → 404", st == 404, f"HTTP {st}")
+    # INT-08 solo admite la credencial de BIBLIOTECA (RN-21): con otra se
+    # obtiene 403 antes de llegar al 404 por código inexistente.
+    tok_bib = creds.get("biblioteca_test")
+    if tok_bib:
         st, _, _ = core.http_json(base + "/carnes/NOEXISTE999/vigencia",
-                                  headers={"Authorization": f"Bearer {tok}"})
+                                  headers={"Authorization": f"Bearer {tok_bib}"})
         inf.add("ofrecidas", "INT-08", "código inexistente → 404", st == 404, f"HTTP {st}")
 
 
