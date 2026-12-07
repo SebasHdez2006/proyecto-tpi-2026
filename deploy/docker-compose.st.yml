@@ -1,0 +1,27 @@
+# Override para las suites ST-01..ST-10 (tests/st) y los protocolos PNF:
+# el IdP queda en modo STUB — las apps NO usan Keycloak y POST /sesion
+# canjea códigos "sub|..." con un JWT HS256 de desarrollo (ver sesion.py).
+#
+# `python scripts/ops.py st` lo aplica con `up -d` antes de correr pytest
+# (recrea app1/2/3 solo si la config cambió). Para volver al IdP real:
+#   python scripts/ops.py up        # recompone sin este override
+#
+# `environment:` tiene precedencia sobre `env_file`: los valores vacíos
+# pisan IDENTIDAD_API_URL del env/.env intranet/internet.
+
+x-st-app-env: &st-app-env
+  IDENTIDAD_API_URL: ""
+  IDENTIDAD_CUENTAS_API_URL: ""
+  IDENTIDAD_API_TOKEN: ""
+  # Sin JWKS el backend valida los JWT de desarrollo con HS256 + client_secret
+  # (ruta STUB de deps._validar_jwt); con la URL de Keycloak los tokens de
+  # prueba nunca validarían.
+  AUTH_JWKS_URL: ""
+
+services:
+  app1:
+    environment: *st-app-env
+  app2:
+    environment: *st-app-env
+  app3:
+    environment: *st-app-env

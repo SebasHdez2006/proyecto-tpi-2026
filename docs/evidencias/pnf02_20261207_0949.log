@@ -1,0 +1,16 @@
+[09:49:22] BASE=https://localhost:9443 compose=docker compose -f deploy/docker-compose.yml
+[09:49:23]   ok  login estudiante_test
+[09:49:23]   ok  sesión vigente antes de la caída
+[09:49:23] deteniendo postgres (09:49:23)
+[09:49:48]   ok  GET sesión con BD caída → 503
+[09:49:48]   ok  error_code ERR_BD_NO_DISPONIBLE
+[09:50:09]   ok  GET titular con BD caída → 503
+[09:50:09]   ok  mismo formato único de error
+[09:50:17]   ok  PATCH contacto con BD caída → 503/500
+[09:50:17] postgres detenido (09:50:17) — la sesión sigue en Redis, la API falla cerrada
+[09:50:17] levantando postgres (09:50:17)
+[09:50:21]   ok  API recuperada (≤120 s)
+[09:50:21]   ok  la MISMA sesión sigue viva tras la caída
+[09:50:21]   ok  expediente legible tras recuperación
+[09:50:22]   ok  teléfono NO quedó modificado por la escritura caída
+[09:50:22] resumen: 11 ok, 0 fallos — evidencia en docs/evidencias/pnf02_20261207_0949.log

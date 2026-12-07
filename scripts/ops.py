@@ -5,7 +5,7 @@
 
 Ciclo de vida   init · up · down · restart · ps · logs · health · watchdog
 Datos           migrate · seed · backup · restore · backups
-Pruebas         test · build · vitest · contraste · api · unit · smoke · ui
+Pruebas         test · build · vitest · contraste · api · unit · smoke · ui · st
 Integración     readiness · integracion {check|ensayo|ofrecidas|consumidas}
 
 Toda la lógica vive en scripts/opslib/ y la comparten este CLI, la GUI
@@ -17,7 +17,7 @@ from pathlib import Path
 
 # opslib está en el mismo directorio que este script (no es paquete instalado).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from opslib import backup, core, integracion, pruebas, readiness, stack  # noqa: E402
+from opslib import backup, core, integracion, pruebas, readiness, stack, st  # noqa: E402
 
 
 def log(msg):
@@ -94,6 +94,10 @@ def main(argv=None):
         a.add_argument("--local", action="store_true")
     a = sub.add_parser("ui", help="regresión de UI con Playwright local")
     a.add_argument("suites", nargs="*")
+    a = sub.add_parser("st", help="suites ST-01..ST-10 a nivel API (restauran la semilla por dataset)")
+    a.add_argument("--suite", help="una sola suite, p. ej. ST-06 (por defecto todas)")
+    a.add_argument("--si", action="store_true",
+                   help="re-siembra antes de correr (DESTRUCTIVO: TRUNCURA los datos)")
 
     # ---------- Integración ----------
     a = sub.add_parser("readiness", help="¿está completa la configuración para INTEGRACION_MODO=REAL?")
@@ -160,6 +164,8 @@ def main(argv=None):
         ok = pruebas.PASOS[c](log=log, local=o.local)
     elif c == "ui":
         ok = pruebas.ui(log, o.suites)
+    elif c == "st":
+        ok = st.run(log=log, suite=o.suite, reseed=o.si)
     elif c in pruebas.PASOS:
         ok = pruebas.PASOS[c](log=log)
     elif c == "readiness":

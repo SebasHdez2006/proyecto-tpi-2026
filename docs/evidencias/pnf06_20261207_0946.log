@@ -1,0 +1,23 @@
+[09:46:03] BASE=https://localhost:9443
+[09:46:05] nodos observados en /info: "node_id":"app2" "node_id":"app3" "node_id":"app1" "node_id":"app2" "node_id":"app3" "node_id":"app1"
+[09:46:05]   ok  el balanceador rota entre nodos
+[09:46:05]   ok  login estudiante_test
+[09:46:06]   ok  cierre de sesión
+[09:46:08]   ok  6/6 peticiones post-cierre → 401 ERR_TOKEN_REVOCADO (en distintos nodos)
+[09:46:09]   ok  rol ESTUDIANTE en gestión de titulares → 403
+[09:46:09]   ok  error_code ERR_ACCESO_DENEGADO
+[09:46:09]   ok  endpoint de servicio sin credencial → 401
+[09:46:09]   ok  error_code ERR_CREDENCIAL_SERVICIO_INVALIDA
+[09:46:10]   ok  credencial de servicio alterada → 401
+[09:46:11]   ok  rol ESTUDIANTE en /entorno → 403
+[09:46:11]   ok  HTTP :80 redirige a HTTPS
+[09:46:11]   ok  Strict-Transport-Security
+[09:46:11]   ok  X-Content-Type-Options
+[09:46:11]   ok  X-Frame-Options
+[09:46:12]   ok  Content-Security-Policy
+[09:46:12]   ok  X-Request-ID por petición
+[09:46:19]   ok  6.º intento fallido de login → 429
+[09:46:19]   ok  error_code ERR_DEMASIADAS_PETICIONES
+[09:46:19]   ok  respuesta de sesión sin tokens ni secretos
+[09:46:20]   ok  sin tokens ni secretos en la respuesta
+[09:46:20] resumen: 25 ok, 0 fallos — evidencia en docs/evidencias/pnf06_20261207_0946.log

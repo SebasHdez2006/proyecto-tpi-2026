@@ -48,6 +48,8 @@ flowchart TB
 | Unitarias de datos | pytest + psycopg | Restricciones DDL, triggers, privilegios | Postgres migrado + sembrado |
 | Humo E2E | bash + curl | Flujo API completo (sesión→trámites) | stack dev en :8001 |
 | Carga | k6 | Balanceo y concurrencia de cupos | stack + tokens de carga |
+| Suites ST | pytest + httpx | Datasets DS-XX.n del diseño §3.6.2 contra la API real | stack arriba + seed |
+| PNF | bash + curl + docker | Tolerancia a fallos y revocación distribuida | stack arriba |
 | Contraste UI | node (`contraste.mjs`) | Pares de color WCAG 2.x en ambos temas | `frontend/dist` no hace falta |
 | E2E/axe UI | Playwright MCP (`*.func.js`) | Vistas, navegación móvil, accesibilidad axe | `npm run preview` en :4173 |
 | Inter-grupos | manual por VPN | Consumo real de la API desde otro equipo | VPN conectada |
@@ -184,10 +186,93 @@ curl -k https://localhost:9443/api/v1/health   # {"status":"ok"}
 curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/  # -> :9443
 ```
 
-## 8. Resultados conocidos
+## 8. Suites de aceptación ST-01..ST-10 (`tests/st/`)
+
+Las suites de la etapa 3 ejecutan los **datasets DS-XX.n** del diseño
+(`docs/curso/etapas/diseño_y_pruebas_informe_final.md` §3.6.2) contra el
+stack real: pytest + httpx dentro de un contenedor efímero de la imagen
+`app1` (misma red Docker: llega a `app1:8000`, `postgres:5432` y
+`redis:6379` sin publicar puertos ni instalar dependencias en el host).
+
+```sh
+python scripts/ops.py st              # todas las suites (prepara + corre)
+python scripts/ops.py st --suite ST-06   # una sola
+python scripts/ops.py st --si         # re-siembra antes (DESTRUCTIVO)
+```
+
+**Restauración por dataset** (`tests/st/conftest.py`): antes de CADA test
+la base vuelve al estado exacto del seed — `DROP/CREATE DATABASE …
+TEMPLATE tpi115_seed` (copia física, ~1 s), `FLUSHDB` de Redis (sesiones,
+revocaciones y contadores de rate-limit) y `stubs_map.json` restaurado.
+La plantilla la crea `ops st` tras el seed (o con `--si`).
+
+**Convenciones** (diseño §3.6.2.1): `auth(api, sub, modo)` implementa
+`CRED(actor, modo)` — `VAL` = cookie de sesión real del login STUB,
+`SIN`/`EXP`/`MAN` = sin credencial / JWT HS256 vencido / JWT con firma
+incorrecta. Las credenciales de servicio son las `svc_*` del archivo
+`database/secrets/service_credentials.local.txt` (gitignored).
+Los escenarios de integraciones externas (INT-01/02/06/07) se fijan por
+test editando `stubs_map.json`, que la app recarga por mtime; los fallos
+del almacén de fotos se inyectan con la cabecera `X-ST-Fallo: fotos`
+(solo STUB/PRUEBAS). Las preparaciones que el guion marca como "migrador"
+(ajustar cupos, estados, CUM) se hacen por SQL directo a Postgres.
+
+| Suite | Archivo | Cobertura DS |
+|---|---|---|
+| ST-01 | `test_st01_sesion.py` | DS-01.1–01.15: login por rol, 401 ×3, 403, rate-limit 429 |
+| ST-02 | `test_st02_titulares.py` | DS-02.1–02.32: altas, rangos RN, catálogos/IdP timeout, auth |
+| ST-03 | `test_st03_expediente.py` | DS-03.1–03.17: expediente propio, RN-19, campos bloqueados |
+| ST-04 | `test_st04_fotos.py` | DS-04.1–04.22: formatos, tamaño 5 MB exacto, RN-09/10, EF-10 |
+| ST-05 | `test_st05_citas.py` | DS-05.1–05.11: cupos RN-15, duplicada, 401/403 |
+| ST-06 | `test_st06_carnes.py` | DS-06.1–06.26: emisión/renovación, aranceles, solvencias, idempotencia |
+| ST-07 | `test_st07_cartas.py` | DS-07.1–07.20: carta de egresado, CUM, EF-13, INT-01/02 |
+| ST-08 | `test_st08_ofrecidas.py` | DS-08.1–08.19: INT-03/INT-05, credenciales de servicio RN-21 |
+| ST-09 | `test_st09_verificacion.py` | DS-09.1–09.20: vigencia carné, fronteras D-1/D/D+1, RBAC |
+| ST-10 | `test_st10_entorno.py` | DS-10.1–10.10: /entorno admin, integraciones, 405 |
+
+Desviaciones documentadas (el DDL impide el caso → `pytest.skip`):
+DS-03.9 (no existe cancelación de campos), DS-07.9 y DS-08.9
+(`carrera_finalizada` es `NOT NULL`; el "adaptador de lectura" del diseño
+no puede producir ausencia — el límite real es `cum NULL`, cubierto).
+
+## 9. Protocolos PNF (`tests/pnf/`)
+
+Scripts bash + curl + docker, ejecutables desde la raíz del repo. Cada uno
+imprime un transcript con timestamps; guárdalo como evidencia:
+
+```sh
+PNF02_LOG=docs/evidencias/pnf02.log bash tests/pnf/pnf02_tolerancia_fallos.sh
+PNF06_LOG=docs/evidencias/pnf06.log bash tests/pnf/pnf06_revocacion.sh
+```
+
+### `pnf02_tolerancia_fallos.sh` — PNF-02 opción (b) (EF-03/EF-11, RNF-05)
+
+Login → `docker compose stop postgres` (caída forzada) → verifica que las
+operaciones que requieren BD responden `503 ERR_BD_NO_DISPONIBLE` en
+formato único y que una escritura no queda confirmada a medias →
+`docker start postgres` → la **misma sesión** (viva en Redis) vuelve a
+responder 200 y la API se recupera sola (`pool_pre_ping`).
+
+### `pnf06_revocacion.sh` — PNF-06 (EF-06, RNF-04/05/11, RESTR-05)
+
+Verifica: rotación de nodos en `/info`; `POST /sesion/cierre` → la cookie
+revocada recibe `401 ERR_TOKEN_REVOCADO` en 6 peticiones repartidas por el
+balanceador entre app1/app2/app3 (la revocación `revocado:{jti}` es del
+Redis compartido); 403 de rol sin permiso; 401 de credencial de servicio
+ausente/alterada; redirect HTTP→HTTPS y cabeceras de seguridad; 429 al 6.º
+login fallido por IP; y ausencia de secretos en las respuestas.
+
+> Nota: el rate-limit de login es por IP y ventana de 60 s — los dos
+> protocolos consumen logins; dejar ≥60 s entre corridas consecutivas de
+> PNF-02/PNF-06 (el assert de fuerza bruta es sobre el ÚLTIMO intento).
+
+## 10. Resultados conocidos
 
 | Prueba | Resultado | Evidencia |
 |---|---|---|
+| Suites ST-01..ST-10 | **188 passed, 3 skipped** (skips = desviaciones documentadas §8) en ~63 s | `python scripts/ops.py st` |
+| PNF-02 (b) | **11/11 ok** — 503 `ERR_BD_NO_DISPONIBLE`, sesión viva en Redis, escritura no confirmada | `docs/evidencias/pnf02_20261207_0949.log` |
+| PNF-06 | **25/25 ok** — revocación en los 3 nodos, 403/401 RBAC, HTTPS+cabeceras, 429 fuerza bruta | `docs/evidencias/pnf06_20261207_0946.log` |
 | Suites ST-11..17 | Pasan (pytest verde sobre la BD sembrada) | `pytest tests/unit -v` |
 | Smoke E2E | Flujo completo OK en dev | salida `smoke_e2e.sh` |
 | Balanceo | `node_id` rota 4/4/4 en 12 requests | `/api/v1/info` |
