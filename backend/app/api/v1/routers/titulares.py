@@ -15,7 +15,7 @@ import secrets
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -34,6 +34,20 @@ router = APIRouter(tags=["titulares"])
 # para responder 400/422 controlados en vez de IntegrityError 500.
 TIPOS = {"ESTUDIANTE", "DOCENTE", "EMPLEADO"}
 TIPOS_CARTA = {"NUEVO_INGRESO", "CONTRATACION"}
+# Expresión mínima de correo (algo@algo.algo): el dominio exacto no se
+# verifica — la sintaxis básica basta para rechazar basura obvia (RNF).
+_CORREO_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _correo_valido(v: str | None) -> str | None:
+    """Valida el formato básico de correo; None pasa (campo opcional).
+
+    Se aplica como field_validator en los schemas de titular/contacto: un
+    correo mal formado responde 400 ERR_SOLICITUD_INVALIDA por Pydantic.
+    """
+    if v is not None and not _CORREO_RE.match(v):
+        raise ValueError("correo con formato inválido")
+    return v
 # Campos que el rol USUARIO no puede editar de su propio titular (RN-19/RN-24):
 # identidad, tipo, estado y adscripción son administrativos.
 CAMPOS_BLOQUEADOS_USUARIO = {"identificador", "tipo", "estado", "facultad_codigo",
@@ -54,6 +68,11 @@ class TitularIn(BaseModel):
     carrera_codigo: str | None = Field(None, min_length=1, max_length=20)
     tipo_carta: str
     carta_referencia: str = Field(min_length=1, max_length=50)
+    # RN-04: cuota mensual inicial del estudiante (solo aplica a ESTUDIANTE;
+    # la carta de respaldo la declara — en el diseño viaja dentro de 'carta').
+    cuota_mensual: float | None = Field(None, ge=0.0, le=99_999_999.99)
+
+    _val_correo = field_validator("correo")(_correo_valido)
 
 
 class TitularPatch(BaseModel):
@@ -73,6 +92,8 @@ class TitularPatch(BaseModel):
     tipo_carta: str | None = None
     carta_referencia: str | None = Field(None, max_length=50)
 
+    _val_correo = field_validator("correo")(_correo_valido)
+
 
 class ContactoPatch(BaseModel):
     """Body de PATCH /mi-expediente/contacto: solo los 3 campos que el
@@ -80,6 +101,8 @@ class ContactoPatch(BaseModel):
     telefono: str | None = Field(None, max_length=30)
     correo: str | None = Field(None, max_length=150)
     direccion: str | None = Field(None, max_length=200)
+
+    _val_correo = field_validator("correo")(_correo_valido)
 
 
 def _titular_json(t: Titular) -> dict:
@@ -163,14 +186,15 @@ async def crear_titular(body: TitularIn, request: Request, actor: Actor = Depend
     await _validar_adscripcion(body.facultad_codigo, body.escuela_codigo, body.carrera_codigo)
     # Se crea el titular con auditoría (creado_por = cuenta del staff,
     # ip_origen = IP del cliente); flush() para tener t.id antes de las FK.
-    t = Titular(**body.model_dump(), creado_por=actor.cuenta_id,
+    t = Titular(**body.model_dump(exclude={"cuota_mensual"}), creado_por=actor.cuenta_id,
                 ip_origen=request.client.host if request.client else None)
     db.add(t)
     db.flush()
     # RN-02: todo ESTUDIANTE nace con su fila de datos_academicos (aunque sea
     # con valores por defecto); el trigger de BD lo exige.
     if body.tipo == "ESTUDIANTE":
-        db.add(DatosAcademicos(titular_id=t.id, calidad="ESTUDIANTE", cuota_mensual=0))
+        db.add(DatosAcademicos(titular_id=t.id, calidad="ESTUDIANTE",
+                               cuota_mensual=body.cuota_mensual or 0))
     # INT-06: el IdP asigna el `sub`; es idempotente por identificador, así un
     # reintento tras un fallo de commit reconcilia sin duplicar la cuenta.
     sub = await externals.crear_cuenta_identidad(
@@ -199,7 +223,18 @@ async def crear_titular(body: TitularIn, request: Request, actor: Actor = Depend
     # atómicos — si el IdP falló antes, nada de esto se grabó (no hay
     # titulares huérfanos sin cuenta).
     db.commit()
-    return _titular_json(t)
+    return {**_titular_json(t), "datos_academicos": _datos_json(t.id, db)}
+
+
+def _datos_json(tid: int, db: Session) -> dict | None:
+    """Datos académicos del titular en forma JSON (None si no tiene fila)."""
+    d = db.query(DatosAcademicos).filter(DatosAcademicos.titular_id == tid).first()
+    if not d:
+        return None
+    return {"calidad": d.calidad,
+            "cum": float(d.cum) if d.cum is not None else None,
+            "carrera_finalizada": d.carrera_finalizada,
+            "cuota_mensual": float(d.cuota_mensual)}
 
 
 @router.get("/titulares")
@@ -236,7 +271,7 @@ async def ver_titular(tid: int, actor: Actor = Depends(usuario_actual), db: Sess
         propio = titular_del_actor(actor, db)
         if propio.id != t.id:
             raise_err("ERR_ACCESO_DENEGADO", "Solo puedes ver tu propio expediente", 403)
-    return _titular_json(t)
+    return {**_titular_json(t), "datos_academicos": _datos_json(t.id, db)}
 
 
 @router.patch("/titulares/{tid}")
@@ -245,16 +280,27 @@ async def editar_titular(tid: int, body: TitularPatch, request: Request,
     """RN-19/RN-24: el Encargado edita todo; el Usuario solo sus campos de contacto."""
     t = _get_titular(db, tid)
     cambios = body.model_dump(exclude_unset=True)
+    # Las claves CRUDAS del body: Pydantic descarta en silencio los campos
+    # que no están en el schema (p. ej. "cum" o "estado" enviados por un
+    # usuario no-staff) — hay que mirar el JSON original para no ignorarlos.
+    try:
+        crudas = set((await request.json()) or {})
+    except Exception:
+        crudas = set()
     if not actor.es_staff:
         # Usuario final: solo puede tocar SU titular y solo los campos de
-        # contacto — cualquier campo administrativo en el body es 403.
+        # contacto (RN-19) — cualquier otra clave, conocida o no, es 403.
         propio = titular_del_actor(actor, db)
         if propio.id != t.id:
             raise_err("ERR_ACCESO_DENEGADO", "Solo puedes editar tu propio expediente", 403)
-        bloqueados = set(cambios) & CAMPOS_BLOQUEADOS_USUARIO
+        bloqueados = crudas - {"telefono", "correo", "direccion"}
         if bloqueados:
             raise_err("ERR_CAMPO_BLOQUEADO",
                       f"Campos no editables: {sorted(bloqueados)}", 403)
+    elif "estado" in crudas:
+        # El estado solo cambia por /inactivacion (RN-11): un PATCH con
+        # "estado" es un intento de bypass del flujo → 400 controlado.
+        raise_err("ERR_SOLICITUD_INVALIDA", "El estado no se edita por PATCH", 400)
     # Si el patch toca adscripción o tipo_carta hay que revalidar reglas de
     # negocio (RN-03/RN-04) y el catálogo oficial (RN-24/INT-07) — editar la
     # facultad a una inexistente rompería la integridad referencial lógica.
@@ -356,7 +402,9 @@ class DatosAcademicosIn(BaseModel):
     calidad: str | None = None
     cum: float | None = Field(None, ge=0.0, le=10.0)
     carrera_finalizada: bool | None = None
-    cuota_mensual: float | None = Field(None, ge=0.0)
+    # NUMERIC(10,2) en BD: el tope real es 99,999,999.99 — acotarlo aquí da
+    # un 400 limpio en vez de un error de overflow de Postgres (500).
+    cuota_mensual: float | None = Field(None, ge=0.0, le=99_999_999.99)
 
 
 async def _externo(fn, *args) -> dict:
@@ -587,7 +635,11 @@ async def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usua
     if vigente:
         raise_err("ERR_CITA_DUPLICADA", "Ya tienes una cita vigente", 409)
     f = db.query(FranjaAtencion).filter(FranjaAtencion.id == body.franja_id).first()
-    if not f or not f.activo or f.fecha < date.today():
+    if not f:
+        # franja_id inexistente → 404 (el recurso de la ruta no existe);
+        # una franja real pero inactiva/pasada → 422 de regla de negocio.
+        raise_err("ERR_RECURSO_NO_ENCONTRADO", "La franja no existe", 404)
+    if not f.activo or f.fecha < date.today():
         raise_err("ERR_FRANJA_NO_DISPONIBLE", "La franja no está disponible", 422)
     if f.cupos_ocupados >= f.cupo_max:
         raise_err("ERR_SIN_CUPO", "La franja no tiene cupos disponibles", 409)

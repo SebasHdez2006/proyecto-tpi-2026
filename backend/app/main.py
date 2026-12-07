@@ -19,7 +19,9 @@ El mismo código sirve para internet e intranet: toda diferencia va en
 import logging
 import uuid
 
+import redis as redis_lib
 from fastapi import FastAPI, Request
+from sqlalchemy.exc import OperationalError as SAOperationalError
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -184,9 +186,32 @@ async def http_exc(request: Request, exc: StarletteHTTPException):
 async def valid_exc(request: Request, exc: RequestValidationError):
     """Errores de validación Pydantic (body/params que no cumplen el esquema)
     → 400 con el detalle de campos inválidos para depuración del cliente."""
+    # exc.errors() puede traer en ctx objetos no serializables (p. ej. la
+    # excepción original de un value_error de Pydantic) → se recorta a los
+    # campos estables para que JSONResponse no reviente con un 500.
+    detalle = [{"loc": list(e.get("loc", ())), "msg": e.get("msg"),
+                "type": e.get("type")} for e in exc.errors()]
     err = ApiError("ERR_SOLICITUD_INVALIDA", "La solicitud no es válida", 400,
-                   detalle=exc.errors())
+                   detalle=detalle)
     return JSONResponse(status_code=400, content=error_body(request, err))
+
+
+@app.exception_handler(SAOperationalError)
+async def db_down(request: Request, exc: SAOperationalError):
+    """EF-03: la base de datos no responde (conexión rechazada, pool agotado,
+    BD caída) → 503 ERR_BD_NO_DISPONIBLE, nunca un 500 con traceback ni una
+    escritura confirmada a medias (la transacción aborta sola)."""
+    err = ApiError("ERR_BD_NO_DISPONIBLE", "La base de datos no está disponible", 503)
+    return JSONResponse(status_code=503, content=error_body(request, err))
+
+
+@app.exception_handler(redis_lib.RedisError)
+async def redis_down(request: Request, exc: redis_lib.RedisError):
+    """EF-11: el almacén de sesiones no responde → 503
+    ERR_SESIONES_NO_DISPONIBLE (falla cerrada: ninguna acción protegida se
+    autoriza sin validar la sesión en Redis)."""
+    err = ApiError("ERR_SESIONES_NO_DISPONIBLE", "El almacén de sesiones no está disponible", 503)
+    return JSONResponse(status_code=503, content=error_body(request, err))
 
 
 @app.exception_handler(Exception)

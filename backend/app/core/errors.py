@@ -82,7 +82,8 @@ CATALOGO = {
     "ERR_CITA_DUPLICADA": (409, "El titular ya tiene una cita vigente"),
     "ERR_SIN_CUPO": (409, "La franja no tiene cupos disponibles"),
     # --- 422: la solicitud es válida pero viola una regla de negocio ---
-    "ERR_FOTO_FORMATO_INVALIDO": (422, "Formato de foto no soportado"),
+    "ERR_FOTO_FORMATO_INVALIDO": (400, "Formato de foto no soportado"),
+    "ERR_FOTO_TAMANO_EXCEDIDO": (400, "La foto supera el tamaño máximo"),
     "ERR_PRESENCIA_REQUERIDA": (422, "La confirmación presencial exige presente=true"),
     "ERR_FOTO_SIN_CONFIRMAR": (422, "Sin foto confirmada activa"),
     "ERR_DATOS_ACADEMICOS_INCOMPLETOS": (422, "Datos académicos incompletos"),

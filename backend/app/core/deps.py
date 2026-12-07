@@ -25,7 +25,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.errors import raise_err
+from app.core.errors import ApiError, raise_err
 from app.db.session import get_db
 from app.models.domain import BitacoraAuditoria, ClienteServicio, Cuenta
 from app.services import session_store
@@ -179,7 +179,17 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
     token = _token_de(request)
     if token:
         # --- Vía Bearer: token OIDC en la cabecera ---
-        claims = _validar_jwt(token)
+        try:
+            claims = _validar_jwt(token)
+        except ApiError as e:
+            # Una api_key de servicio (RN-21) no es un JWT: si el Bearer
+            # resulta ser una credencial de servicio VÁLIDA, el error no es
+            # "token inválido" sino "este servicio no puede usar endpoints
+            # de usuario" → 403, más preciso para el integrador (RN-21).
+            if e.error_code == "ERR_TOKEN_INVALIDO" and _servicio_por_key(db, token):
+                raise_err("ERR_ACCESO_DENEGADO",
+                          "Los servicios de integración no acceden a endpoints de usuario", 403)
+            raise
         sub, rol = _claims_a_actor(claims)
         # El sid puede venir en la cookie o como claim del propio token
         # (algunos IdP lo emiten); sin sid no hay sesión que consultar.
@@ -212,6 +222,25 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
     return _actor_desde_cuenta(db, data["sub"], data.get("rol", ""), rid_de(request))
 
 
+def _servicio_por_key(db: Session, token: str):
+    """Devuelve el ClienteServicio activo cuya api_key coincide con ``token``.
+
+    Recorre las filas activas probando el hash Argon2id de cada una (no hay
+    índice posible sobre un hash, RN-21); None si ninguna coincide. Lo usan
+    ``servicio_actual`` y la distinción 401-vs-403 de ``usuario_actual``.
+    """
+    cli = db.query(ClienteServicio).filter(ClienteServicio.activo.is_(True)).all()
+    for c in cli:
+        try:
+            _ph.verify(c.credencial_hash, token)
+            return c
+        except VerifyMismatchError:
+            continue
+        except Exception:
+            continue
+    return None
+
+
 async def servicio_actual(request: Request, db: Session = Depends(get_db)) -> Actor:
     """Cliente de servicio (INT-03/05/08): Bearer = api_key hasheada en clientes_servicio.
 
@@ -223,22 +252,15 @@ async def servicio_actual(request: Request, db: Session = Depends(get_db)) -> Ac
     """
     token = _token_de(request)
     if not token:
-        raise_err("ERR_NO_AUTENTICADO", "Falta la credencial de servicio")
-    # Se cargan todos los clientes activos y se prueba el hash contra cada
-    # uno; VerifyMismatchError simplemente descarta al candidato. Cualquier
-    # otro error de verificación también descarta (defensivo: una fila con
-    # hash corrupto no debe tumbar la autenticación de los demás).
-    cli = db.query(ClienteServicio).filter(ClienteServicio.activo.is_(True)).all()
-    for c in cli:
-        try:
-            _ph.verify(c.credencial_hash, token)
-            return Actor(kind="servicio", servicio_id=c.id, servicio_nombre=c.nombre,
-                         request_id=rid_de(request) or uuid.uuid4())
-        except VerifyMismatchError:
-            continue
-        except Exception:
-            continue
-    raise_err("ERR_CREDENCIAL_SERVICIO_INVALIDA", "Credencial de servicio inválida o revocada")
+        # Credencial ausente en un endpoint de servicio: el código canónico
+        # es ERR_CREDENCIAL_SERVICIO_INVALIDA (cubrel a ausente, incorrecta
+        # y revocada — EF-06/RN-21), no el ERR_NO_AUTENTICADO de usuarios.
+        raise_err("ERR_CREDENCIAL_SERVICIO_INVALIDA", "Falta la credencial de servicio")
+    c = _servicio_por_key(db, token)
+    if c is None:
+        raise_err("ERR_CREDENCIAL_SERVICIO_INVALIDA", "Credencial de servicio inválida o revocada")
+    return Actor(kind="servicio", servicio_id=c.id, servicio_nombre=c.nombre,
+                 request_id=rid_de(request) or uuid.uuid4())
 
 
 def exigir_roles(*roles: str):
@@ -300,4 +322,12 @@ async def cualquiera_auth(request: Request, db: Session = Depends(get_db)) -> Ac
     except ApiError as e:
         if e.http not in (401, 403):
             raise
-    return await servicio_actual(request, db)
+        user_err = e
+    try:
+        return await servicio_actual(request, db)
+    except ApiError:
+        # Si ninguna credencial sirvió, el error que ve el cliente es el del
+        # canal de usuario (ERR_NO_AUTENTICADO/ERR_TOKEN_*): el endpoint
+        # compartido se consume sobre todo desde la PWA y ese es el código
+        # que las suites DS-09.x esperan para credenciales inválidas.
+        raise user_err

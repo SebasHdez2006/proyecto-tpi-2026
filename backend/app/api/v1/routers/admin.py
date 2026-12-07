@@ -23,12 +23,32 @@ async def entorno(actor: Actor = Depends(exigir_admin), db: Session = Depends(ge
     de integración y límites de seguridad. NUNCA incluye tokens, secretos
     ni URLs con credenciales (RNF-10).
     """
+    # Disponibilidad declarada de cada sistema externo: en STUB se consulta
+    # el escenario vigente del stubs_map (un 'timeout' global simula la caída
+    # del sistema → disponible=false); en REAL depende de que la URL esté
+    # configurada. Nunca expone tokens ni URLs con credenciales (RNF-10).
+    def _integ(nombre: str, url: str) -> dict:
+        modo = settings.integracion_modo
+        if modo == "STUB" and settings.app_entorno != "PRODUCCION":
+            esc = externals.escenario_stubs(nombre)
+            return {"modo": modo, "disponible": esc not in ("timeout", "invalido")}
+        return {"modo": modo, "disponible": bool(url)}
+
     return {
         "app_env_mode": settings.app_env_mode,
         "app_entorno": settings.app_entorno,
         "app_fqdn": settings.app_fqdn,
         "app_node_id": settings.app_node_id,
         "integracion_modo": settings.integracion_modo,
+        "modo": settings.app_env_mode,
+        "cdn_url": settings.vite_cdn_base_url,
+        "identidad_url": settings.identidad_api_url or settings.auth_issuer or None,
+        "integraciones": {
+            "colecturia": _integ("colecturia", settings.colecturia_api_url),
+            "biblioteca": _integ("biblioteca", settings.biblioteca_api_url),
+            "catalogos": _integ("catalogos", settings.catalogos_api_url),
+            "identidad": _integ("identidad", settings.identidad_api_url),
+        },
         "foto_max_mb": settings.foto_max_mb,
         "auth_access_ttl_min": settings.auth_access_ttl_min,
         "auth_refresh_ttl_hours": settings.auth_refresh_ttl_hours,

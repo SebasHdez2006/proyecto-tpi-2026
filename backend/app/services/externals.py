@@ -167,15 +167,37 @@ async def _post(url: str, token: str, body: dict, servicio: str, error_code: str
     raise_err(error_code, f"{servicio} rechazó la operación (HTTP {r.status_code})", 503)
 
 
-def _stub_para(servicio: str, identificador: str) -> dict:
-    """Escenario determinista por identificador; default 'solvente'/'sin_multa'."""
+def _stub_para(servicio: str, identificador: str) -> str:
+    """Escenario determinista por identificador; default 'solvente'/'sin_multa'.
+
+    Resolución en dos niveles: primero la fila global ``_global`` del mapa
+    (las suites ST-XX la usan para simular la caída de un sistema completo,
+    p. ej. ``{"_global": {"colecturia": "timeout"}}``) y después la fila del
+    identificador concreto. Sin fila en ninguno → el default favorable.
+    """
     stubs = _stubs().get("stubs", {})
     # El mapa asocia cada identificador de prueba con un escenario por
-    # sistema (colecturia: solvente|deuda_matricula|deuda_mensualidad|timeout;
-    # biblioteca: sin_multa|multa_pendiente|timeout). Sin fila → el default
-    # favorable del servicio consultado.
+    # sistema (colecturia: solvente|deuda_matricula|deuda_mensualidad|timeout|
+    # invalido; biblioteca: sin_multa|multa_pendiente|timeout|invalido;
+    # identidad/catalogos: timeout|rechazado|invalido). Sin fila → default.
+    fila = stubs.get("_global", {})
+    if servicio in fila:
+        return fila[servicio]
     fila = stubs.get(identificador, {})
     return fila.get(servicio, "solvente" if servicio == "colecturia" else "sin_multa")
+
+
+def escenario_stubs(servicio: str, identificador: str = "_global") -> str | None:
+    """Escenario STUB crudo para servicios que no son solvencia/multas
+    (identidad INT-06/INT-04, catálogos INT-07): None si no hay fila aplicable.
+
+    Lo usan ``sesion.py`` (canje OIDC) y las validaciones de catálogo para
+    simular timeout/rechazo sin levantar el sistema real (EF-05/EF-12).
+    """
+    stubs = _stubs().get("stubs", {})
+    if servicio in stubs.get("_global", {}):
+        return stubs["_global"][servicio]
+    return stubs.get(identificador, {}).get(servicio)
 
 
 def _items_stub(codigos: list[str]) -> dict:
@@ -193,9 +215,11 @@ async def solvencia_colecturia(identificador: str, rol: str, tipo_tramite: str) 
     """
     if _modo_stub():
         esc = _stub_para("colecturia", identificador)
-        if esc == "timeout":
-            # Simula la caída del sistema externo (EF-12): 503 controlado.
-            raise_err("ERR_COLECTURIA_NO_DISPONIBLE", "Colecturía no disponible (stub timeout)", 503)
+        if esc in ("timeout", "invalido"):
+            # 'timeout' simula la caída del sistema externo (EF-12); 'invalido'
+            # una respuesta corrupta (200 con cuerpo no-JSON en REAL equivale
+            # al mismo 503 — §3.4.1.4). Ambos → 503 controlado.
+            raise_err("ERR_COLECTURIA_NO_DISPONIBLE", f"Colecturía no disponible (stub {esc})", 503)
         if esc == "deuda_matricula":
             return {"solvente": False, "rubros": [{"concepto": "MATRICULA", "monto": float(settings.arancel_matricula)}]}
         if esc == "deuda_mensualidad":
@@ -217,8 +241,8 @@ async def multas_biblioteca(identificador: str) -> dict:
     """
     if _modo_stub():
         esc = _stub_para("biblioteca", identificador)
-        if esc == "timeout":
-            raise_err("ERR_BIBLIOTECA_NO_DISPONIBLE", "Biblioteca no disponible (stub timeout)", 503)
+        if esc in ("timeout", "invalido"):
+            raise_err("ERR_BIBLIOTECA_NO_DISPONIBLE", f"Biblioteca no disponible (stub {esc})", 503)
         if esc == "multa_pendiente":
             return {"solvente": False, "multas": [{"concepto": "MULTA", "monto": 5.00}]}
         return {"solvente": True, "multas": []}
@@ -240,6 +264,9 @@ async def catalogos(facultad: str | None = None, escuela: str | None = None,
     Respuesta esperada: {"items": [{"codigo": "...", "nombre": "..."}]}.
     """
     if _modo_stub():
+        esc = escenario_stubs("catalogos", facultad or "_global")
+        if esc in ("timeout", "invalido"):
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
         # En STUB el catálogo es de 3 niveles simplificado: facultad → escuela
         # → carrera, con los pools del seed (el catálogo real UES es de 2
         # niveles, pero el stub no modela la jerarquía exacta).
@@ -313,6 +340,9 @@ async def validar_adscripcion(facultad: str, escuela: str | None,
     inexistentes.
     """
     if _modo_stub():
+        esc = escenario_stubs("catalogos", facultad)
+        if esc in ("timeout", "invalido"):
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
         return facultad.upper() in {c.upper() for c in _STUB_FACULTADES}
     # Validación en cascada: cada nivel solo se consulta si el anterior
     # pasó (no tiene sentido pedir carreras de una escuela inexistente).
@@ -337,6 +367,10 @@ async def crear_cuenta_identidad(identificador: str, nombre: str,
     responder 200/201 o 409-con-sub; cualquier otro fallo es 503.
     """
     if _modo_stub():
+        esc = escenario_stubs("identidad", identificador)
+        if esc in ("timeout", "invalido"):
+            # EF-05: el IdP no responde al alta → 503 y rollback del titular.
+            raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", f"Identidad no disponible (stub {esc})", 503)
         # Sub determinista derivado del identificador: permite que los tests
         # y la demo entren con el mismo sub cada vez sin IdP real.
         return "stub_" + "".join(c if c.isalnum() else "_" for c in identificador)

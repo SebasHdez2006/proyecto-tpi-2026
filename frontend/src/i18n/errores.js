@@ -31,6 +31,7 @@ const CATALOGO = {
 
   // Fotografías
   ERR_FOTO_FORMATO_INVALIDO: 'La imagen debe ser JPG o PNG de máximo 5 MB.',
+  ERR_FOTO_TAMANO_EXCEDIDO: 'La imagen supera el tamaño máximo permitido.',
   ERR_FOTO_SIN_CONFIRMAR: 'La fotografía requiere confirmación presencial.',
   ERR_FOTO_VINCULADA: 'La foto está vinculada a un carné emitido.',
   ERR_FOTOS_NO_DISPONIBLE: 'El almacén de fotografías no está disponible. Intenta en unos minutos.',

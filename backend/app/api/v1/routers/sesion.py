@@ -28,7 +28,7 @@ from app.core.deps import Actor, rid_de, usuario_actual
 from app.core.errors import raise_err
 from app.db.session import get_db
 from app.models.domain import Cuenta, Titular
-from app.services import request_ctx, session_store, util
+from app.services import externals, request_ctx, session_store, util
 
 # Router del dominio sesión: agrupa los endpoints bajo /api/v1/sesion*.
 router = APIRouter(tags=["sesion"])
@@ -78,6 +78,14 @@ async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "") -> d
         # el client_secret (o 'dev-secret'). En REAL/PRODUCCION es 503.
         if settings.integracion_modo == "STUB" and settings.app_entorno != "PRODUCCION":
             sub = code.split("|")[0] or code
+            # Escenarios del IdP simulados vía stubs_map (EF-05): timeout →
+            # 503 ERR_IDENTIDAD_NO_DISPONIBLE; rechazado → 401, igual que un
+            # IdP real que niega el canje. Las suites ST-01 los ejercitan.
+            esc = externals.escenario_stubs("identidad", sub)
+            if esc in ("timeout", "invalido"):
+                raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", f"El IdP no responde (stub {esc})", 503)
+            if esc == "rechazado":
+                raise_err("ERR_NO_AUTENTICADO", "El IdP rechazó la autenticación", 401)
             jti = str(uuid.uuid4())
             exp = int(time.time()) + settings.auth_access_ttl_min * 60
             return {"access_token": _dev_token(sub, "", jti, exp),
