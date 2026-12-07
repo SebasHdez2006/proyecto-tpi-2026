@@ -153,7 +153,7 @@ def detect_vpn_ips():
     try:
         out = subprocess.run(["ipconfig"], capture_output=True, text=True,
                              encoding="utf-8", errors="replace",
-                             timeout=15).stdout
+                             timeout=15, **ops_core.sin_ventana()).stdout
     except Exception:
         return []
     ips = []
@@ -244,7 +244,8 @@ def run_cmd(args, cwd=None, env_extra=None, timeout=600):
     try:
         p = subprocess.Popen([str(a) for a in args], cwd=cwd, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding="utf-8", errors="replace")
+                             text=True, encoding="utf-8", errors="replace",
+                             **ops_core.sin_ventana())
     except FileNotFoundError:
         log(f"✗ no se encontró el ejecutable: {args[0]}")
         return 127
@@ -294,7 +295,7 @@ def run_cmd_quiet(args, timeout=30):
     """Como run_cmd pero sin volcar salida — para sondas (docker info)."""
     try:
         return subprocess.run([str(a) for a in args], capture_output=True,
-                              timeout=timeout).returncode
+                              timeout=timeout, **ops_core.sin_ventana()).returncode
     except Exception:
         return 1
 
@@ -313,7 +314,8 @@ def vpn_connect(cfg, log):
         return False
     r = subprocess.run([exe, "/CLIENT", "/CMD", f"AccountConnect {cuenta}"],
                        capture_output=True, text=True, timeout=90,
-                       encoding="utf-8", errors="replace")
+                       encoding="utf-8", errors="replace",
+                       **ops_core.sin_ventana())
     out = (r.stdout or "") + (r.stderr or "")
     for line in out.strip().splitlines()[-4:]:
         log(f"  vpncmd: {line.strip()}")
@@ -334,7 +336,7 @@ def cert_sans():
                               "-ext", "subjectAltName"],
                              capture_output=True, text=True,
                              encoding="utf-8", errors="replace",
-                             timeout=15).stdout
+                             timeout=15, **ops_core.sin_ventana()).stdout
         return out
     except Exception:
         return None
@@ -362,7 +364,8 @@ def regen_cert(ip, dominio, log):
     r = subprocess.run([mkcert, "-cert-file", "server.crt", "-key-file",
                         "server.key"] + names, cwd=CERTS,
                        capture_output=True, text=True, timeout=60,
-                       encoding="utf-8", errors="replace")
+                       encoding="utf-8", errors="replace",
+                       **ops_core.sin_ventana())
     log((r.stdout + r.stderr).strip()[-600:])
     ok = r.returncode == 0 and cert.exists() and key.exists()
     if ok:

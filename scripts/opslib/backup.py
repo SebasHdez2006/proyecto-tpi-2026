@@ -77,7 +77,8 @@ def backup(log=print, conservar=14, destino=None, solo_bd=False):
         try:
             r = subprocess.run(core.compose() + ["exec", "-T", "postgres", "pg_dump", "-U", user,
                                "-d", db, "-F", "c"], cwd=DEPLOY, stdout=f,
-                               stderr=subprocess.PIPE, timeout=3600)
+                               stderr=subprocess.PIPE, timeout=3600,
+                               **core.sin_ventana())
             rc, err = r.returncode, r.stderr.decode("utf-8", "replace")
         except (OSError, subprocess.TimeoutExpired) as e:
             rc, err = 1, str(e)

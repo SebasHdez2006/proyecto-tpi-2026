@@ -111,6 +111,24 @@ def env_set(path, updates):
 
 # -------------------------------------------------------------- subprocess
 
+def sin_ventana():
+    """Kwargs extra para subprocess que ocultan la consola del hijo en Windows.
+
+    El launcher y la tarea programada TPI115-Arranque corren con pythonw
+    (sin consola): sin esto, cada hijo de consola (docker, vpncmd, openssl,
+    mkcert, pg_dump…) abre una ventana CMD visible — el parpadeo constante
+    que produce el watchdog al sondear `docker info` cada 60 s.
+    STARTF_USESHOWWINDOW + SW_HIDE crea la consola oculta y los procesos
+    nieto que la heredan tampoco parpadean. Fuera de Windows devuelve {}.
+    """
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0  # SW_HIDE
+    return {"startupinfo": si}
+
+
 def run(args, cwd=None, env_extra=None, timeout=600, log=print, quiet=False):
     """Lanza un comando volcando su salida a `log`. Devuelve el exit code."""
     args = [str(a) for a in args]
@@ -120,7 +138,8 @@ def run(args, cwd=None, env_extra=None, timeout=600, log=print, quiet=False):
     try:
         p = subprocess.Popen(args, cwd=cwd, env=env, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True,
-                             encoding="utf-8", errors="replace")
+                             encoding="utf-8", errors="replace",
+                             **sin_ventana())
     except FileNotFoundError:
         log(f"✗ no se encontró el ejecutable: {args[0]}")
         return 127
@@ -145,7 +164,8 @@ def capture(args, cwd=None, timeout=60, input_bytes=None, env_extra=None):
     try:
         r = subprocess.run([str(a) for a in args], cwd=cwd, capture_output=True,
                            timeout=timeout, input=input_bytes,
-                           env=dict(os.environ, **(env_extra or {})))
+                           env=dict(os.environ, **(env_extra or {})),
+                           **sin_ventana())
         return r.returncode, r.stdout, r.stderr.decode("utf-8", "replace")
     except FileNotFoundError:
         return 127, b"", f"no se encontró el ejecutable: {args[0]}"
