@@ -145,7 +145,8 @@ echo "== INT-12 carnés =="
 # INT-12/RN-16/RN-22: emisión de carné para titular 1 (estudiante_test) con
 # la foto recién confirmada. Si ya tenía carné vigente, reintenta como
 # RENOVACION. Se valida: código formato XX99999, GET por código, imprimible
-# (con foto_url), verificación pública sin auth, carné del titular,
+# (con foto_url), verificación autenticada del QR (RN-21: usuario o
+# servicio BIBLIOTECA), carné del titular,
 # re-emisión -> 409 ERR_CARNE_YA_EMITIDO y borrado de foto vinculada -> 409
 # ERR_FOTO_VINCULADA.
 # titular 1 (estudiante_test) tiene foto confirmada recién; necesita solvencia stub
@@ -166,7 +167,8 @@ CARNE=$(echo "$R" | head -n -1 | python -c "import sys,json;print(json.load(sys.
 if [ -n "$CARNE" ]; then
   R=$(req -b "$JAR_ADMIN" "$BASE/carnes/$CARNE"); chk "GET /carnes/{codigo}" "$CARNE" "$(body "$R")"
   R=$(req -b "$JAR_ADMIN" "$BASE/carnes/$CARNE/imprimible"); chk "GET /imprimible" 'foto_url' "$(body "$R")"
-  R=$(req "$BASE/carnes/$CARNE/verificacion"); chk "GET /verificacion público" '"vigente":true' "$(body "$R")"
+  R=$(req "$BASE/carnes/$CARNE/verificacion"); chk "  verificacion sin auth -> 401" 'ERR_NO_AUTENTICADO' "$(body "$R")"
+  R=$(req -b "$JAR_ADMIN" "$BASE/carnes/$CARNE/verificacion"); chk "GET /verificacion" '"vigente":true' "$(body "$R")"
   R=$(req -b "$JAR_EST" "$BASE/titulares/1/carne"); chk "GET /titulares/1/carne" "$CARNE" "$(body "$R")"
   R=$(req -b "$JAR_ADMIN" -X POST $BASE/carnes -H 'Content-Type: application/json' -d "{\"titular_id\":1,\"fotografia_id\":$FID,\"tipo_tramite\":\"EMISION\"}")
   chk "  re-emisión -> 409" 'ERR_CARNE_YA_EMITIDO' "$(body "$R")"
@@ -191,10 +193,14 @@ if [ -n "$CARTA" ]; then
   R=$(req -b "$JAR_ADMIN" "$BASE/cartas-egresado/$CARTA"); chk "GET carta" "$CARTA" "$(body "$R")"
   R=$(req -b "$JAR_ADMIN" "$BASE/cartas-egresado/$CARTA/documento"); chk "GET /documento html" 'Carta de egresado' "$(body "$R")"
 fi
-# Casos negativos de elegibilidad: titular 6 (EG24069, CUM 6.9 <7.0) ->
-# 422 ERR_REQUISITOS_CARTA_NO_CUMPLIDOS; repetir la emisión del mismo
-# titular -> ERR_ (duplicada o requisitos).
-R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: application/json' -d '{"titular_id":6}')
+# Casos negativos de elegibilidad: EG24069 (CUM 6.9 <7.0) ->
+# 422 ERR_REQUISITOS_CARTA_NO_CUMPLIDOS. El id depende del orden del seed,
+# así que se resuelve por identificador (el titular_id=6 fijo quedó obsoleto
+# cuando el seed sumó OIDCEST01). Repetir la emisión del mismo titular ->
+# ERR_ (duplicada o requisitos).
+TID_EG=$(docker compose -f deploy/docker-compose.yml exec -T postgres psql -U tpi115 -d tpi115 -t -A \
+         -c "SELECT id FROM titulares WHERE identificador='EG24069'" 2>/dev/null | tr -d '[:space:]')
+R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: application/json' -d "{\"titular_id\":$TID_EG}")
 chk "  CUM 6.9 -> 422" 'ERR_REQUISITOS_CARTA_NO_CUMPLIDOS' "$(body "$R")"
 R=$(req -b "$JAR_ADMIN" -X POST $BASE/cartas-egresado -H 'Content-Type: application/json' -d "{\"titular_id\":$TID}")
 chk "  duplicada -> ERR_" 'ERR_' "$(body "$R")"
@@ -206,12 +212,14 @@ echo "== INT-03/05/08 ofrecidas (Bearer servicio) =="
 # archivo gitignored database/secrets/service_credentials.local.txt —
 # nunca hardcodear credenciales en el repo (AGENTS.md).
 SVC_FILE="$(dirname "$0")/../../database/secrets/service_credentials.local.txt"
-SVC_KEY=$(grep '^colecturia_test=' "$SVC_FILE" | cut -d= -f2 | tr -d '[:space:]')
-if [ -z "$SVC_KEY" ]; then echo "  XX  sin service_credentials.local.txt"; FAIL=$((FAIL+1)); else
-SVC="Authorization: Bearer $SVC_KEY"
-R=$(req -H "$SVC" "$BASE/estudiantes/ST24001/cuota-mensual"); chk "cuota-mensual" 'cuota_mensual' "$(body "$R")"
-R=$(req -H "$SVC" "$BASE/estudiantes/EG24070/datos-academicos"); chk "datos-academicos" '"calidad":"EGRESADO"' "$(body "$R")"
-[ -n "$CARNE" ] && { R=$(req -H "$SVC" "$BASE/carnes/$CARNE/vigencia"); chk "carnes/vigencia" '"estado":"EMITIDO"' "$(body "$R")"; }
+svc_key() { grep "^$1=" "$SVC_FILE" | cut -d= -f2 | tr -d '[:space:]'; }
+KEY_COLECT=$(svc_key colecturia_test); KEY_PROCESO=$(svc_key proceso_grado_test); KEY_BIBLIO=$(svc_key biblioteca_test)
+if [ -z "$KEY_COLECT" ] || [ -z "$KEY_PROCESO" ] || [ -z "$KEY_BIBLIO" ]; then echo "  XX  sin service_credentials.local.txt"; FAIL=$((FAIL+1)); else
+# RN-21: cada endpoint ofrecido exige la credencial de SU servicio —
+# cuota→colecturía, datos académicos→proceso de grado, vigencia→biblioteca.
+R=$(req -H "Authorization: Bearer $KEY_COLECT" "$BASE/estudiantes/ST24001/cuota-mensual"); chk "cuota-mensual" 'cuota_mensual' "$(body "$R")"
+R=$(req -H "Authorization: Bearer $KEY_PROCESO" "$BASE/estudiantes/EG24070/datos-academicos"); chk "datos-academicos" '"calidad":"EGRESADO"' "$(body "$R")"
+[ -n "$CARNE" ] && { R=$(req -H "Authorization: Bearer $KEY_BIBLIO" "$BASE/carnes/$CARNE/vigencia"); chk "carnes/vigencia" '"estado":"EMITIDO"' "$(body "$R")"; }
 R=$(req "$BASE/estudiantes/ST24001/cuota-mensual"); chk "  sin credencial -> 401" 'ERR_' "$(body "$R")"
 R=$(req -H "Authorization: Bearer svc_mala" "$BASE/estudiantes/ST24001/cuota-mensual")
 chk "  credencial mala -> 401" 'ERR_CREDENCIAL_SERVICIO_INVALIDA' "$(body "$R")"
