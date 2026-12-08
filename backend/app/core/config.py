@@ -115,6 +115,10 @@ class Settings(BaseSettings):
     service_api_key: str = ""               # dev fallback si no hay clientes_servicio
     # Nombre de la cookie HttpOnly que porta el sid de sesión (BFF).
     session_cookie_name: str = "carne_sesion"
+    # Observabilidad: registrar cada petición en consumo_api (quién consume
+    # la API, endpoint, status, IP). Desactivable por entorno si el volumen
+    # de escritura en BD fuera un problema.
+    consumo_api_log: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:

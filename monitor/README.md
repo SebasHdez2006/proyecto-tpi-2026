@@ -16,6 +16,10 @@ app ni de los otros grupos (útil mientras los equipos 1 y 3 no respondan).
 - **Sesiones de carga PNF-01**: crea sesiones `{sid}` en Redis para las 40
   cuentas `estudiante_load_*` y escribe `tests/load/tokens.json` — lo que
   necesita `tests/load/pnf01_concurrencia.js` para k6.
+- **Consumo de la API** (vista "◔ Consumo"): agregados sobre `consumo_api`
+  — top IPs clientes, top rutas, peticiones por método/nodo/status/hora —
+  más las últimas peticiones en bruto. `consumo_api` la llena el middleware
+  de la app (una fila por request; ver `docs/tecnico/observabilidad.md`).
 
 ## Ejecutar
 

@@ -8,6 +8,13 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 
 ### Added
 
+- **Observabilidad de consumo de la API**: tabla `consumo_api` (append-only,
+  migración `0002_consumo_api`) que registra cada petición HTTP con nodo,
+  método, plantilla de ruta, status, duración, IP real y `request_id` — la
+  escribe un middleware best-effort de la app (`CONSUMO_API_LOG=false` la
+  desactiva). El monitor gana la vista "◔ Consumo" con agregados
+  (`GET /api/consumo/resumen`: top IPs, top rutas, por método/nodo/status y
+  serie por hora) y la tabla en el CRUD.
 - **Automatización operativa** (proc. 20): `scripts/ops.py` como único punto
   de entrada (`init`, `up`, `down`, `health`, `watchdog`, `migrate`, `seed`,
   `backup`, `restore`, `test`, `smoke`, `ui`, `readiness`, `integracion`…)

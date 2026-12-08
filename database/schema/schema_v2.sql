@@ -313,7 +313,30 @@ CREATE INDEX IF NOT EXISTS idx_bitacora_evento    ON bitacora_auditoria(evento);
 CREATE INDEX IF NOT EXISTS idx_bitacora_entidad   ON bitacora_auditoria(entidad, entidad_id);
 
 -- ============================================================================
--- 9. ÍNDICES de apoyo a las consultas críticas de los RNF (RNF-03/RNF-11)
+-- 9. CONSUMO DE LA API — una fila por petición HTTP atendida por la app
+--    (observabilidad: quién consume el servicio, qué endpoint y con qué
+--    resultado). La escribe el middleware de consumo de la app; los
+--    healthchecks (/api/v1/health, /api/v1/salud) no se registran para no
+--    inundar la tabla de ruido operativo. Append-only como la bitácora.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS consumo_api (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    creado_en       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    node_id         VARCHAR(30)  NOT NULL,             -- app1/app2/app3 que atendió (settings.node_id)
+    metodo          VARCHAR(10)  NOT NULL,             -- GET|POST|PUT|DELETE|...
+    ruta            VARCHAR(200) NOT NULL,             -- plantilla de la ruta (/api/v1/titulares/{titular_id})
+    status          INTEGER      NOT NULL,             -- código HTTP devuelto al cliente
+    duracion_ms     INTEGER,                           -- latencia total de la petición
+    ip_origen       INET,                              -- IP real del cliente (X-Forwarded-For vía nginx)
+    user_agent      VARCHAR(300),                      -- UA del cliente (navegador/sistema consumidor)
+    request_id      UUID                               -- correlación con X-Request-Id y logs del nodo
+);
+CREATE INDEX IF NOT EXISTS idx_consumo_creado_en ON consumo_api(creado_en);
+CREATE INDEX IF NOT EXISTS idx_consumo_ip        ON consumo_api(ip_origen);
+CREATE INDEX IF NOT EXISTS idx_consumo_ruta      ON consumo_api(ruta);
+
+-- ============================================================================
+-- 10. ÍNDICES de apoyo a las consultas críticas de los RNF (RNF-03/RNF-11)
 --    (sub e identificador ya tienen índice por su restricción UNIQUE)
 -- ============================================================================
 -- Índice para la verificación pública del QR: GET /carnes/{codigo}/verificacion
@@ -323,7 +346,7 @@ CREATE INDEX IF NOT EXISTS idx_carnes_codigo_estado ON carnes(codigo, estado);
 CREATE INDEX IF NOT EXISTS idx_franjas_fecha ON franjas_atencion(fecha) WHERE activo;
 
 -- ============================================================================
--- 10. MÍNIMO PRIVILEGIO — app_user solo ejecuta DML; sin DDL, TRUNCATE ni
+-- 11. MÍNIMO PRIVILEGIO — app_user solo ejecuta DML; sin DDL, TRUNCATE ni
 --     SUPERUSER (RESTR-02, 3.3.3). DELETE únicamente donde una RN lo permite.
 -- ============================================================================
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
@@ -349,9 +372,10 @@ GRANT SELECT, INSERT, UPDATE ON carnes             TO app_user;
 GRANT SELECT, INSERT, UPDATE, DELETE ON fotografias        TO app_user;
 GRANT SELECT, INSERT                ON fotografia_archivos TO app_user;
 
--- Documentos emitidos y bitácora: de solo adición (no se editan ni borran).
+-- Documentos emitidos, bitácora y consumo: de solo adición (no se editan ni borran).
 GRANT SELECT, INSERT ON cartas_egresado   TO app_user;
 GRANT SELECT, INSERT ON bitacora_auditoria TO app_user;
+GRANT SELECT, INSERT ON consumo_api        TO app_user;
 
 -- Los clientes de servicio solo leen su credencial para validarla (RN-21);
 -- el alta/baja/rotación de credenciales es una tarea de migración/admin.

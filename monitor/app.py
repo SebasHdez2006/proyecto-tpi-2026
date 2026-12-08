@@ -301,7 +301,8 @@ def rows(nombre: str, q: str = "", page: int = Query(1, ge=1),
     if q and t["search"]:
         where = " WHERE " + " OR ".join(f"{c}::text ILIKE %s" for c in t["search"])
         params = [f"%{q}%"] * len(t["search"])
-    order = f"{pk} DESC" if nombre == "bitacora_auditoria" else pk
+    # bitacora_auditoria y consumo_api se consultan "lo último primero".
+    order = f"{pk} DESC" if nombre in ("bitacora_auditoria", "consumo_api") else pk
     sql = (f"SELECT {cols} FROM {nombre}{where} ORDER BY {order} "
            f"LIMIT %s OFFSET %s")
     with psycopg.connect(_db_url()) as con, con.cursor(row_factory=dict_row) as cur:
@@ -414,6 +415,58 @@ def foto_archivos():
         cur.execute("SELECT fotografia_id, octet_length(contenido) AS tamano, "
                     "checksum_sha256 FROM fotografia_archivos ORDER BY fotografia_id")
         return [_serializar(dict(r)) for r in cur.fetchall()]
+
+
+# ---------------------------------------------------------------------------
+# Consumo de la API: agregados sobre consumo_api (la escribe el middleware
+# de la app — una fila por petición HTTP atendida).
+# ---------------------------------------------------------------------------
+
+@app.get("/api/consumo/resumen")
+def consumo_resumen(horas: int = Query(24, ge=1, le=24 * 30)):
+    """Resumen de consumo de la API en las últimas `horas` horas.
+
+    Devuelve: total de peticiones, top IPs clientes (quién consume), top
+    rutas+ método (qué se consume), distribución por método, por status,
+    por nodo app y serie por hora. Todo sobre consumo_api — la tabla
+    append-only que llena el middleware de la app.
+    """
+    ventana = "creado_en >= now() - make_interval(hours => %s)"
+    with psycopg.connect(_db_url()) as con, con.cursor(row_factory=dict_row) as cur:
+        def q(sql, params=(horas,)):
+            cur.execute(sql, params)
+            return [_serializar(dict(r)) for r in cur.fetchall()]
+
+        cur.execute(f"SELECT count(*) AS total, count(DISTINCT ip_origen) AS ips, "
+                    f"count(DISTINCT ruta) AS rutas FROM consumo_api WHERE {ventana}", (horas,))
+        total = _serializar(dict(cur.fetchone()))
+        return {
+            "horas": horas,
+            **total,
+            "top_ips": q(
+                f"SELECT ip_origen::text AS ip, count(*) AS n, "
+                f"max(creado_en) AS ultima, count(DISTINCT ruta) AS rutas "
+                f"FROM consumo_api WHERE {ventana} GROUP BY ip_origen "
+                f"ORDER BY n DESC LIMIT 10"),
+            "top_rutas": q(
+                f"SELECT metodo, ruta, count(*) AS n, "
+                f"count(*) FILTER (WHERE status >= 400) AS errores, "
+                f"round(avg(duracion_ms)) AS duracion_media_ms "
+                f"FROM consumo_api WHERE {ventana} GROUP BY metodo, ruta "
+                f"ORDER BY n DESC LIMIT 15"),
+            "por_metodo": q(
+                f"SELECT metodo, count(*) AS n FROM consumo_api "
+                f"WHERE {ventana} GROUP BY metodo ORDER BY n DESC"),
+            "por_status": q(
+                f"SELECT status, count(*) AS n FROM consumo_api "
+                f"WHERE {ventana} GROUP BY status ORDER BY n DESC LIMIT 10"),
+            "por_nodo": q(
+                f"SELECT node_id, count(*) AS n FROM consumo_api "
+                f"WHERE {ventana} GROUP BY node_id ORDER BY n DESC"),
+            "serie_hora": q(
+                f"SELECT date_trunc('hour', creado_en) AS hora, count(*) AS n "
+                f"FROM consumo_api WHERE {ventana} GROUP BY hora ORDER BY hora"),
+        }
 
 
 # ---------------------------------------------------------------------------

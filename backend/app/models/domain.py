@@ -1,4 +1,4 @@
-"""Modelos SQLAlchemy de las once tablas (schema_v2.sql).
+"""Modelos SQLAlchemy de las doce tablas (schema_v2.sql).
 
 Cada clase mapea 1:1 una tabla del DDL canónico (``database/schema/
 schema_v2.sql``). Las convenciones del esquema que el modelo refleja:
@@ -293,4 +293,32 @@ class BitacoraAuditoria(Base):
     detalle: Mapped[dict | None] = mapped_column(JSONB)
     ip_origen: Mapped[str | None] = mapped_column(INET)
     # UUID del X-Request-Id: correlaciona la bitácora con los logs del nodo.
+    request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+
+class ConsumoApi(Base):
+    """Registro de consumo HTTP de la API: una fila por petición atendida.
+
+    La escribe el middleware de consumo (``app/main.py``) de forma
+    best-effort: si la tabla no existe o la escritura falla, la petición se
+    sirve igual — la observabilidad nunca puede tirar abajo la API. Guarda
+    quién consume el servicio (``ip_origen``, ``user_agent``), qué pidió
+    (``metodo`` + ``ruta`` como plantilla, no la URL con ids) y cómo le fue
+    (``status``, ``duracion_ms``). Los healthchecks no se registran.
+    """
+    __tablename__ = "consumo_api"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # app1/app2/app3 que atendió la petición (settings.node_id).
+    node_id: Mapped[str] = mapped_column(String(30))
+    metodo: Mapped[str] = mapped_column(String(10))       # GET|POST|PUT|DELETE|...
+    # Plantilla de la ruta con parámetros ({id}), no la URL concreta: así las
+    # agregaciones del monitor agrupan por endpoint y no por recurso.
+    ruta: Mapped[str] = mapped_column(String(200))
+    status: Mapped[int] = mapped_column(Integer)
+    duracion_ms: Mapped[int | None] = mapped_column(Integer)
+    # IP real del cliente (nginx reenvía X-Forwarded-For; uvicorn --proxy-headers).
+    ip_origen: Mapped[str | None] = mapped_column(INET)
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    # UUID del X-Request-Id: correlaciona con bitácora_auditoria y los logs.
     request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

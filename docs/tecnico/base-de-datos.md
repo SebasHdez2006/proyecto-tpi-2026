@@ -197,6 +197,29 @@ la misma transacción.
 (ST-16 `test_ds_35_16_bitacora_append_only`). Es la bitácora que ve el rol
 ADMINISTRADOR en la vista "Bitácora".
 
+### `consumo_api` — registro de consumo HTTP (append-only)
+
+Una fila por petición HTTP atendida por la app, escrita por el middleware
+de consumo (`app/main.py`, best-effort: si falla, la petición se sirve
+igual). Los healthchecks (`/api/v1/health`, `/api/v1/salud`) no se
+registran. La consulta el monitor en su vista "◔ Consumo".
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `id` | BIGINT PK | |
+| `creado_en` | TIMESTAMPTZ | `now()` por defecto |
+| `node_id` | VARCHAR(30) | app1/app2/app3 que atendió |
+| `metodo` | VARCHAR(10) | GET/POST/PUT/DELETE… |
+| `ruta` | VARCHAR(200) | **plantilla** de la ruta (`/api/v1/titulares/{id}`), no la URL con ids — así agregan bien las consultas |
+| `status` | INTEGER | código HTTP devuelto |
+| `duracion_ms` | INTEGER NULL | latencia total de la petición |
+| `ip_origen` | INET | IP real del cliente (X-Forwarded-For de nginx) |
+| `user_agent` | VARCHAR(300) | UA del cliente |
+| `request_id` | UUID | correlación con `X-Request-Id`, logs del nodo y `bitacora_auditoria` |
+
+Índices en `creado_en`, `ip_origen` y `ruta`. Grants: `SELECT, INSERT` a
+`app_user` (append-only). Se desactiva con `CONSUMO_API_LOG=false`.
+
 ## 3. Datos semilla
 
 `database/seed/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`) genera:

@@ -104,13 +104,31 @@ function renderNav() {
     u.classList.add('active')
     $('#vista-tablas').hidden = true
     $('#vista-utils').hidden = false
+    $('#vista-consumo').hidden = true
     $('#btn-nuevo').disabled = true
   }
   nav.appendChild(u)
+  // Entrada fija '◔ Consumo': vista de agregados sobre consumo_api
+  // (quién consume la API, top IPs/rutas, distribución por método/nodo).
+  const c = document.createElement('a')
+  c.textContent = '◔ Consumo'
+  c.className = 'utils'
+  c.onclick = () => {
+    state.tabla = null
+    document.querySelectorAll('#nav a').forEach((a) => a.classList.remove('active'))
+    c.classList.add('active')
+    $('#vista-tablas').hidden = true
+    $('#vista-utils').hidden = true
+    $('#vista-consumo').hidden = false
+    $('#btn-nuevo').disabled = true
+    cargarConsumo()
+  }
+  nav.appendChild(c)
   // state._volver permite volver a la vista de tablas desde Utilidades.
   const volver = () => {
     $('#vista-tablas').hidden = false
     $('#vista-utils').hidden = true
+    $('#vista-consumo').hidden = true
   }
   state._volver = volver
 }
@@ -128,6 +146,7 @@ async function cargarRows() {
   if (!t) return
   $('#vista-tablas').hidden = false
   $('#vista-utils').hidden = true
+  $('#vista-consumo').hidden = true
   // '+ Nueva fila' solo si la tabla admite INSERT (insertable del meta).
   $('#btn-nuevo').disabled = !t.insertable
   const data = t.custom === 'foto_archivos'
@@ -291,6 +310,65 @@ async function borrarModal(t, pk) {
   } catch (e) { toast(e.message, true) }
 }
 
+// ---------------------------------------------------------------- consumo
+/**
+ * Vista '◔ Consumo': agregados de GET /api/consumo/resumen (top IPs,
+ * top rutas, por método/nodo/status, serie por hora) más las últimas 50
+ * peticiones de consumo_api en bruto. Se recarga al cambiar la ventana
+ * de horas o con el botón ↻.
+ */
+async function cargarConsumo() {
+  const horas = $('#consumo-horas').value
+  try {
+    const [r, data] = await Promise.all([
+      api(`/consumo/resumen?horas=${horas}`),
+      api('/tables/consumo_api/rows?size=50'),
+    ])
+    // KPIs principales de la ventana seleccionada.
+    $('#consumo-kpis').innerHTML =
+      `<div class="kpi"><b>${r.total.toLocaleString()}</b><span>peticiones</span></div>` +
+      `<div class="kpi"><b>${r.ips}</b><span>IPs distintas</span></div>` +
+      `<div class="kpi"><b>${r.rutas}</b><span>rutas distintas</span></div>`
+
+    // Tabla mini genérica: headers + filas ya renderizadas como <td>.
+    const mini = (heads, rows) => rows.length
+      ? `<table class="mini"><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>` +
+        rows.map((cells) => `<tr>${cells.map((c) => `<td>${c ?? '—'}</td>`).join('')}</tr>`).join('') +
+        '</table>'
+      : '<p class="muted">Sin datos en la ventana.</p>'
+
+    $('#consumo-metodos').innerHTML = mini(['método', 'n'],
+      r.por_metodo.map((x) => [x.metodo, x.n]))
+    $('#consumo-nodos').innerHTML = mini(['nodo', 'n'],
+      r.por_nodo.map((x) => [x.node_id, x.n]))
+    $('#consumo-status').innerHTML = mini(['status', 'n'],
+      r.por_status.map((x) => [x.status, x.n]))
+    // Serie por hora: solo las últimas 24 cubetas para no inundar la tarjeta.
+    $('#consumo-serie').innerHTML = mini(['hora', 'n'],
+      r.serie_hora.slice(-24).map((x) => [x.hora.slice(5, 16).replace('T', ' '), x.n]))
+    $('#consumo-ips').innerHTML = mini(['ip', 'n', 'rutas', 'última'],
+      r.top_ips.map((x) => [x.ip ?? '—', x.n, x.rutas, (x.ultima || '').slice(5, 16).replace('T', ' ')]))
+    $('#consumo-rutas').innerHTML = mini(['método', 'ruta', 'n', 'errores', 'ms medio'],
+      r.top_rutas.map((x) => [x.metodo, `<code>${x.ruta}</code>`, x.n, x.errores, x.duracion_media_ms]))
+
+    // Últimas peticiones en bruto (orden pk DESC = más recientes primero).
+    // esc() porque user_agent/ruta vienen del cliente y van a innerHTML.
+    const esc = (s) => String(s).replace(/[&<>"']/g,
+      (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+    const cols = ['creado_en', 'node_id', 'metodo', 'ruta', 'status', 'duracion_ms', 'ip_origen', 'user_agent']
+    const table = $('#consumo-grid')
+    table.innerHTML =
+      `<thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead>` +
+      `<tbody>${data.items.map((row) =>
+        `<tr>${cols.map((c) => {
+          const v = esc(fmt(row[c]))
+          return `<td title="${v}">${v}</td>`
+        }).join('')}</tr>`).join('')}</tbody>`
+  } catch (e) {
+    toast(`Consumo no disponible: ${e.message}`, true)
+  }
+}
+
 // ---------------------------------------------------------------- utilidades
 /**
  * Lista los usuarios oidc.* del IdP y su estado de cuenta en la BD.
@@ -365,6 +443,10 @@ async function init() {
       toast('Cuenta creada'); pintarOidc()
     } catch (e) { toast(e.message, true) }
   }
+  // Vista de consumo: select de ventana y botón de refresco.
+  $('#consumo-horas').onchange = cargarConsumo
+  $('#btn-consumo-refresh').onclick = cargarConsumo
+
   // Utilidad PNF-01: genera tokens.json con sesiones Redis para k6.
   $('#btn-load-sessions').onclick = async () => {
     try {

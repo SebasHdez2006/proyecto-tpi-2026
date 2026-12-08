@@ -688,7 +688,7 @@ def main() -> None:
         cur.execute(
             "TRUNCATE titulares, cuentas, clientes_servicio, datos_academicos, "
             "franjas_atencion, citas_foto, fotografias, fotografia_archivos, "
-            "carnes, cartas_egresado, bitacora_auditoria "
+            "carnes, cartas_egresado, bitacora_auditoria, consumo_api "
             "RESTART IDENTITY CASCADE")
         cur.execute("ALTER SEQUENCE seq_comprobante_cita RESTART")
         cur.execute("ALTER SEQUENCE seq_carta_egresado RESTART")

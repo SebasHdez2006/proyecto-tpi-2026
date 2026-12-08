@@ -16,7 +16,9 @@ El mismo código sirve para internet e intranet: toda diferencia va en
 ``.env`` (``APP_ENV_MODE``, ``INTEGRACION_MODO``) y overrides de compose
 (RESTR-09).
 """
+import asyncio
 import logging
+import time
 import uuid
 
 import redis as redis_lib
@@ -25,11 +27,14 @@ from sqlalchemy.exc import OperationalError as SAOperationalError
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import ApiError, api_error_handler, error_body
+from app.db.session import SessionLocal
+from app.models.domain import ConsumoApi
 from app.services import request_ctx
 from app.services.redis_client import get_redis
 
@@ -156,6 +161,99 @@ async def request_id_middleware(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Content-Security-Policy", "default-src 'self'")
+    return response
+
+
+# Rutas excluidas de consumo_api: son healthchecks de infraestructura que
+# golpean docker/nginx cada pocos segundos — su volumen taparía el consumo
+# real de los equipos en el monitor.
+_CONSUMO_SKIP = {"/api/v1/health", "/api/v1/salud"}
+
+
+def _ruta_plantilla(request: Request) -> str:
+    """Plantilla de la ruta (``/api/v1/titulares/{id}``) en vez de la URL con ids.
+
+    Prefiere ``scope["route"]`` si el router lo expone; si no, busca la ruta
+    registrada de ``app.routes`` cuyo endpoint coincide con
+    ``scope["endpoint"]``. Como último recurso devuelve el path crudo —
+    menos agrupable, pero siempre informativo.
+    """
+    path = getattr(request.scope.get("route"), "path", None)
+    if path:
+        return path
+    endpoint = request.scope.get("endpoint")
+    if endpoint is not None:
+        for r in app.routes:
+            if getattr(r, "endpoint", None) is endpoint:
+                return r.path
+    return request.url.path
+
+
+def _registrar_consumo(datos: dict) -> None:
+    """INSERT best-effort en ``consumo_api``; nunca propaga errores.
+
+    Corre en un threadpool (``run_in_threadpool``): la sesión de SQLAlchemy
+    es síncrona y no debe bloquear el event loop. Si la tabla aún no existe
+    (migración pendiente) o Postgres falla, solo queda una línea en el log
+    del nodo — la observabilidad no puede tirar abajo la API.
+    """
+    try:
+        with SessionLocal() as db:
+            db.add(ConsumoApi(**datos))
+            db.commit()
+    except Exception:
+        logging.getLogger("uvicorn.error").warning(
+            "consumo_api: no se pudo registrar la petición", exc_info=True)
+
+
+def _consumo_log(request: Request, status: int, inicio: float) -> None:
+    """Arma la fila de consumo y dispara el INSERT en segundo plano."""
+    if not settings.consumo_api_log or request.url.path in _CONSUMO_SKIP:
+        return
+    rid = getattr(request.state, "request_id", None)
+    try:
+        rid = uuid.UUID(str(rid)) if rid else None
+    except (ValueError, AttributeError, TypeError):
+        rid = None
+    datos = {
+        "node_id": settings.node_id,
+        "metodo": request.method,
+        "ruta": _ruta_plantilla(request),
+        "status": status,
+        "duracion_ms": int((time.perf_counter() - inicio) * 1000),
+        "ip_origen": request.client.host if request.client else None,
+        "user_agent": (request.headers.get("user-agent") or "")[:300] or None,
+        "request_id": rid,
+    }
+    # Fire-and-forget: NO se espera el INSERT. La respuesta sale ya y la
+    # escritura ocurre en segundo plano — si Postgres está lento o caído,
+    # la API no se degrada por la observabilidad. _registrar_consumo ya
+    # captura sus errores; el callback evita el warning de "exception was
+    # never retrieved" si algo escapara antes de entrar a su try.
+    task = asyncio.create_task(run_in_threadpool(_registrar_consumo, datos))
+    task.add_done_callback(
+        lambda t: None if t.cancelled() else t.exception())
+
+
+@app.middleware("http")
+async def consumo_middleware(request: Request, call_next):
+    """Observabilidad de consumo: una fila en ``consumo_api`` por petición.
+
+    Se define el último a propósito: es el middleware más externo, así que
+    registra también las peticiones que el rate-limit rechaza con 429 —
+    justo el tráfico abusivo que interesa vigilar. La escritura es
+    best-effort y en threadpool: no añade latencia perceptible ni puede
+    romper la respuesta.
+    """
+    if not settings.consumo_api_log or request.url.path in _CONSUMO_SKIP:
+        return await call_next(request)
+    inicio = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        _consumo_log(request, 500, inicio)
+        raise
+    _consumo_log(request, response.status_code, inicio)
     return response
 
 

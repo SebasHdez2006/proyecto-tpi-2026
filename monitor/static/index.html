@@ -70,6 +70,47 @@
         </div>
       </div>
     </section>
+    <!-- Vista de consumo (oculta por defecto): agregados de
+         /api/consumo/resumen sobre consumo_api — quién consume la API,
+         qué endpoints pega, desde qué IP/nodo y con qué status. -->
+    <section id="vista-consumo" hidden>
+      <div class="cards">
+        <div class="card">
+          <h2>Consumo de la API</h2>
+          <div class="row">
+            <label>Ventana
+              <select id="consumo-horas">
+                <option value="1">1 h</option>
+                <option value="6">6 h</option>
+                <option value="24" selected>24 h</option>
+                <option value="72">3 días</option>
+                <option value="168">7 días</option>
+              </select>
+            </label>
+            <button id="btn-consumo-refresh">↻ Actualizar</button>
+          </div>
+          <div id="consumo-kpis" class="kpis"></div>
+          <h3>Por método</h3><div id="consumo-metodos"></div>
+          <h3>Por nodo</h3><div id="consumo-nodos"></div>
+          <h3>Por status</h3><div id="consumo-status"></div>
+          <h3>Peticiones por hora</h3><div id="consumo-serie"></div>
+        </div>
+        <div class="card">
+          <h2>Top IPs clientes</h2>
+          <p class="muted">Quién consume el servicio (IP real vía X-Forwarded-For).</p>
+          <div id="consumo-ips"></div>
+        </div>
+        <div class="card">
+          <h2>Top rutas</h2>
+          <p class="muted">Qué endpoints se consumen más (plantilla, no la URL con ids).</p>
+          <div id="consumo-rutas"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:1rem">
+        <h2>Últimas peticiones</h2>
+        <div class="grid-wrap" style="max-height:40vh"><table id="consumo-grid"></table></div>
+      </div>
+    </section>
   </main>
 </div>
 

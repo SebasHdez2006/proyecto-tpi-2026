@@ -233,6 +233,27 @@ TABLAS = {
             ("request_id", "uuid", {"ro": True}),
         ],
     },
+    # ------------------------------------------------------------------
+    # Consumo: una fila por petición HTTP atendida por la API (la escribe el
+    # middleware de la app). Append-only: no se edita ni se borra.
+    # ------------------------------------------------------------------
+    "consumo_api": {
+        "label": "Consumo de la API", "grupo": "Consumo",
+        "pk": "id", "deletable": False,
+        "search": ["ruta", "ip_origen", "user_agent"],
+        "cols": [
+            ("id", "bigint", {"ro": True}),
+            ("creado_en", "datetime", {"ro": True}),
+            ("node_id", "text", {"ro": True}),
+            ("metodo", "text", {"ro": True}),
+            ("ruta", "text", {"ro": True}),
+            ("status", "int", {"ro": True}),
+            ("duracion_ms", "int", {"ro": True}),
+            ("ip_origen", "text", {"ro": True}),
+            ("user_agent", "text", {"ro": True}),
+            ("request_id", "uuid", {"ro": True}),
+        ],
+    },
     # Meta-tabla: fotografia_archivos tiene BYTEA — solo se muestran tamaño
     # y hash (custom='foto_archivos' -> endpoint dedicado, no CRUD genérico).
     "fotografia_archivos": {
@@ -248,4 +269,4 @@ TABLAS = {
 }
 
 # Orden de los grupos en la UI (menú lateral).
-GRUPOS = ["Negocio", "Documentos", "Integración", "Auditoría"]
+GRUPOS = ["Negocio", "Documentos", "Integración", "Auditoría", "Consumo"]

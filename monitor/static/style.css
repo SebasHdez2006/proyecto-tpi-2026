@@ -88,6 +88,13 @@ td:hover, tr:hover td { background: #f4f8ff; }
          padding: .6rem 1rem; border-radius: 8px; max-width: 480px; z-index: 20; }
 #toast.err { background: #b3122e; }
 
+/* KPIs de la vista Consumo: tarjetas con número grande + etiqueta. */
+.kpis { display: flex; gap: .8rem; margin: .4rem 0 .9rem; flex-wrap: wrap; }
+.kpi { background: #f4f7ff; border: 1px solid #d7e3ff; border-radius: 8px;
+       padding: .45rem 1rem; text-align: center; min-width: 96px; }
+.kpi b { display: block; font-size: 1.25rem; color: #0b5bd3; }
+.kpi span { font-size: .72rem; color: #777; }
+
 /* Tabla mini del listado OIDC y badges de estado de cuenta. */
 table.mini { width: 100%; border-collapse: collapse; font-size: .82rem; }
 table.mini td, table.mini th { padding: .25rem .5rem; border-bottom: 1px solid #eee;
