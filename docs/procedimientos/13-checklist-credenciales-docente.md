@@ -227,8 +227,17 @@ no del Keycloak local — hay que darles de alta.
 
 ### Opción A — Monitor CRUD (recomendado)
 
+Con el stack Docker arriba (lo más simple — no requiere puertos publicados):
+
 ```sh
-cd ..   # raíz del proyecto
+python scripts/ops.py monitor --sin-navegador   # o con navegador
+# → http://localhost:8090  (contenedor efímero tpi115-monitor)
+```
+
+Equivale al botón "Panel monitor" del launcher y a `Monitor.bat`. También
+sirve la vía manual si los puertos están publicados:
+
+```sh
 pip install -r monitor/requirements.txt   # solo la primera vez
 MONITOR_DATABASE_URL=postgresql://tpi115:<clave-migrador>@localhost:5432/tpi115 \
 REDIS_URL=redis://localhost:6379/0 \
@@ -236,9 +245,9 @@ python monitor/app.py
 # → http://localhost:8090
 ```
 
-> Postgres/Redis no publican puerto al host: si `localhost:5432` no conecta,
-> publicar temporalmente `5432:5432`/`6379:6379` en compose, o correr el
-> monitor dentro de la red (`docker run --network deploy_backend ...`).
+> Postgres/Redis no publican puerto al host: `ops monitor` evita el problema
+> corriendo dentro de la red Docker. Si usas la vía manual y `localhost:5432`
+> no conecta, publica temporalmente `5432:5432`/`6379:6379` en compose.
 
 - [ ] Abrir `http://localhost:8090` → tabla **Cuentas** → **+ Nueva fila**
 - [ ] Por cada usuario de prueba: `sub` = UUID del IdP (lo da el docente o
@@ -311,7 +320,7 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 - [ ] Lighthouse/DevTools → Application → Service Worker: `activated`,
       sin errores de certificado
 - [ ] Prueba de carga PNF-01 (si toca en esta ventana):
-      `python monitor/app.py` → Utilidades → "Generar tokens.json" →
+      `python scripts/ops.py monitor` → Utilidades → "Generar tokens.json" →
       `k6 run -e BASE_URL=https://registro-g2.campus.dpdns.org:9443 tests/load/pnf01_concurrencia.js`
 
 ## 10. Actualizar documentación y commitear

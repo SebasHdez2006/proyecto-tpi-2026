@@ -8,6 +8,10 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 
 ### Added
 
+- **Arranque del monitor en un comando**: `ops monitor` (y botón "Panel
+  monitor :8090" en el launcher, `scripts/windows/Monitor.bat`) levanta el
+  panel en un contenedor efímero dentro de la red `backend` del stack —
+  sin puertos publicados ni dependencias en el host.
 - **Observabilidad de consumo de la API**: tabla `consumo_api` (append-only,
   migración `0002_consumo_api`) que registra cada petición HTTP con nodo,
   método, plantilla de ruta, status, duración, IP real y `request_id` — la

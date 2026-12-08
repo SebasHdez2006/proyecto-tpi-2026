@@ -99,6 +99,7 @@ Leído por los contenedores `app1/2/3` (vía `env_file`) y parcialmente por
 | `ARANCEL_PRIMERA_EMISION` | `0.00` | Derecho de primera emisión |
 | `CARNE_VIGENCIA_DIAS` | `365` | Vigencia del carné emitido |
 | `SERVICE_API_KEY` | `""` | Fallback dev para APIs ofrecidas si `clientes_servicio` está vacío |
+| `CONSUMO_API_LOG` | `true` | Registrar cada petición HTTP en `consumo_api` (observabilidad del consumo; `false` la desactiva) |
 
 ### 1.7 Variables presentes en la plantilla pero NO leídas por el código actual
 

@@ -117,7 +117,7 @@ api/v1/routers/       ← endpoints (sesion, titulares, documentos, admin, ofrec
 core/config.py        ← Settings (pydantic-settings, lee env vars)
 core/deps.py          ← autenticación/autorización (Actor, exigir_*)
 core/errors.py        ← ApiError + CATALOGO de error_code
-models/domain.py      ← modelos SQLAlchemy (11 tablas)
+models/domain.py      ← modelos SQLAlchemy (12 tablas)
 services/             ← session_store (Redis), externals (STUB/REAL), redis_client, util
 db/session.py         ← engine + get_db (Depends)
 ```

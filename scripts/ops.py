@@ -5,6 +5,7 @@
 
 Ciclo de vida   init · up · down · restart · ps · logs · health · watchdog
 Datos           migrate · seed · backup · restore · backups
+Herramientas    monitor
 Pruebas         test · build · vitest · contraste · api · unit · smoke · ui · st
 Integración     readiness · integracion {check|ensayo|ofrecidas|consumidas}
 
@@ -17,7 +18,7 @@ from pathlib import Path
 
 # opslib está en el mismo directorio que este script (no es paquete instalado).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from opslib import backup, core, integracion, pruebas, readiness, stack, st  # noqa: E402
+from opslib import backup, core, integracion, monitor, pruebas, readiness, stack, st  # noqa: E402
 
 
 def log(msg):
@@ -80,6 +81,11 @@ def main(argv=None):
     a.add_argument("--si", action="store_true", help="confirmar el reemplazo de datos")
     a = sub.add_parser("backups", help="lista los respaldos")
     a.add_argument("--destino")
+
+    # ---------- Herramientas ----------
+    a = sub.add_parser("monitor", help="levanta el panel monitor/ en http://localhost:8090")
+    a.add_argument("--sin-navegador", action="store_true",
+                   help="no abrir el navegador automáticamente")
 
     # ---------- Pruebas ----------
     a = sub.add_parser("test", help="cadena completa: build, vitest, contraste, api, unit, smoke")
@@ -158,6 +164,8 @@ def main(argv=None):
             dump = d / backup.DUMP
             log(f"  {d.name}  {dump.stat().st_size / 1024:8.0f} KiB" if dump.exists() else f"  {d.name}  (sin dump)")
         ok = True
+    elif c == "monitor":
+        ok = monitor.monitor(log, abrir=not o.sin_navegador)
     elif c == "test":
         ok = pruebas.todo(log, o.solo, o.local, o.ui)
     elif c in ("api", "unit"):

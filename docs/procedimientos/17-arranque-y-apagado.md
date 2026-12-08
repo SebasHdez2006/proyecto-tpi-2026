@@ -92,9 +92,9 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
 > OIDC falla para todos. Es idempotente — crea lo que falte, no reinicia
 > lo que ya corre.
 >
-> Si vas a usar el **monitor** o las **pruebas unitarias desde el host**,
-> añade el override dev (publica 55432/57379):
-> `-f docker-compose.dev.yml`
+> Si vas a usar las **pruebas unitarias desde el host**, añade el override
+> dev (publica 55432/57379): `-f docker-compose.dev.yml`. El **monitor** ya
+> no lo necesita — `ops monitor` corre dentro de la red del stack.
 
 ### Paso 3 — Verificación
 
@@ -203,7 +203,7 @@ otra IP del rango — no es un error, es DHCP.
 | Redirect URIs del client | Keycloak admin / `keycloak_setup.py` | ✅ login redirect falla | agregar `https://10.77.2.X:9443/*` (§5 paso 5) |
 | Cookies / sesiones | usuarios finales | ⚠️ leve | cookies son host-only → re-login normal, nada que hacer |
 | Datos (Postgres) | volumen | ❌ | intactos |
-| k6 / monitor | — | ❌ | `BASE_URL` es parámetro; monitor usa `localhost`/`55432` |
+| k6 / monitor | — | ❌ | `BASE_URL` es parámetro; el monitor es local (`ops monitor` → `localhost:8090`, sin puertos publicados) |
 | CORS | `env/.env` | ❌ | la app es same-origin vía nginx |
 | Docs (proc. 12, guiones) | repo | referencias viejas | actualizar cuando la IP se estabilice |
 | DNS Technitium | solo modo internet | futuro | registro A → nueva IP (proc. 01 §1) |

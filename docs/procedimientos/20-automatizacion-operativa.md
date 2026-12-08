@@ -40,6 +40,7 @@ python scripts/ops.py <comando> --help  # opciones de cada uno
 | `backup [--conservar N] [--destino DIR] [--solo-bd]` | Ver §4. |
 | `restore [dump\|carpeta\|ultimo] --si [--config]` | Ver §4. |
 | `backups` | Lista los respaldos. |
+| `monitor [--sin-navegador]` | Levanta el panel `monitor/` en un contenedor efímero dentro de la red `backend` (sin puertos publicados ni dependencias en el host) → `http://localhost:8090` y abre el navegador. Equivale al botón "Panel monitor" del launcher y a `scripts/windows/Monitor.bat`. Se detiene con `docker stop tpi115-monitor`. |
 | `test [--ui] [--solo PASO…]` | Cadena completa: `build`, `vitest`, `contraste`, `api`, `unit`, `smoke`. No se detiene en el primer fallo y resume al final. |
 | `build` · `vitest` · `contraste` · `api` · `unit` · `smoke` · `ui [suite…]` | Cada paso por separado. |
 | `readiness [--real] [--red] [--env ARCHIVO]` | Ver §5. |

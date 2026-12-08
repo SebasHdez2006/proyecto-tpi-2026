@@ -24,8 +24,11 @@ flowchart LR
 ```
 
 - **CRUD genérico** sobre las tablas declaradas en `monitor/tables_config.py`
-  (las 11 del esquema). La BD sigue siendo la que manda: constraints, CHECKs
+  (las 12 del esquema). La BD sigue siendo la que manda: constraints, CHECKs
   y triggers rechazan lo inválido y el error se muestra tal cual.
+- **Vista ◔ Consumo**: agregados de `consumo_api` — qué IPs y rutas consumen
+  la API, con qué frecuencia y latencia (quién usa el servicio, no solo
+  auditoría de escrituras).
 - **Cuentas OIDC**: lista los usuarios `oidc.*` del IdP y los sincroniza a
   `cuentas`, más alta manual de cualquier cuenta por `sub`.
 - **Sesiones de carga**: genera `tests/load/tokens.json` para k6 (PNF-01).
@@ -34,14 +37,31 @@ flowchart LR
 
 ## 1. Arrancar el monitor
 
-### Requisitos
+Hay **tres vías**, todas equivalentes (la preferida es la primera):
 
-- Python 3.12+ con `pip`
-- La BD y Redis accesibles (el stack Docker del proc. 15, o producción VPN)
-- Para las utilidades OIDC: Keycloak arriba (`--profile idp`) y credenciales
-  `KC_ADMIN_*`
+### Vía recomendada — `ops monitor` (o el launcher / Monitor.bat)
 
-### Instalación y ejecución
+Con el stack Docker arriba (proc. 15/17):
+
+```sh
+python scripts/ops.py monitor            # abre el navegador solo
+python scripts/ops.py monitor --sin-navegador
+```
+
+Equivale al botón **"Panel monitor :8090"** del launcher (pestaña
+Operación) y a `scripts/windows/Monitor.bat` (doble clic). Lanza el panel
+como contenedor efímero `tpi115-monitor` **dentro de la red `backend`** del
+stack: reutiliza la imagen del backend, monta el repo en `/repo`, usa el
+usuario migrador para la BD y el Keycloak interno para el sync OIDC.
+Publica `127.0.0.1:8090` — no requiere puertos de Postgres/Redis en el host
+ni `pip install`. Si ya había un contenedor con ese nombre lo recrea.
+
+Apagarlo: `docker stop tpi115-monitor` (o el botón equivalente si lo
+lanzaste desde el launcher).
+
+### Vía manual — `python monitor/app.py`
+
+Útil fuera del stack Docker o con la BD/Redis publicados al host:
 
 ```sh
 cd "D:\Backup_Sebas\UES\Ciclo 6\TPI115\Proyecto_TPI115_2026"
@@ -49,6 +69,7 @@ pip install -r monitor/requirements.txt      # una sola vez
 
 MONITOR_DATABASE_URL=postgresql://tpi115:<clave-migrador>@localhost:5432/tpi115 \
 REDIS_URL=redis://localhost:6379/0 \
+KC_ADMIN_URL=http://localhost:8081 \
 python monitor/app.py
 # → http://localhost:8090
 ```
@@ -58,7 +79,8 @@ python monitor/app.py
 >   `ports: ["5432:5432"]` en postgres y `["6379:6379"]` en redis →
 >   `docker compose up -d` → conectar como arriba.
 > - O correr el monitor dentro de la red Docker (`docker run --network
->   deploy_backend -v %CD%/monitor:/app ...`).
+>   backend -v %CD%:/repo -w /repo monitor python monitor/app.py ...`) —
+>   es exactamente lo que hace `ops monitor`.
 >
 > `MONITOR_DATABASE_URL` admite `SEED_DATABASE_URL`, `ADMIN_DATABASE_URL` o
 > `DATABASE_URL` como fallback — pero el usuario debe ser el **migrador**
@@ -101,12 +123,16 @@ python monitor/app.py
 │  Clientes    │                                             │
 │ AUDITORÍA    │                                             │
 │  Bitácora    │                                             │
+│ CONSUMO      │                                             │
+│  Consumo API │                                             │
+│ ◔ Consumo    │  ← vista agregada (KPIs, top IPs/rutas)      │
 │ ⚙ Utilidades │                                             │
 └──────────────┴─────────────────────────────────────────────┘
 ```
 
 - **Menú izquierdo**: tablas agrupadas (Negocio / Documentos / Integración /
-  Auditoría) + `⚙ Utilidades`.
+  Auditoría / Consumo) + las vistas especiales **◔ Consumo** (agregados de
+  `consumo_api`) y **⚙ Utilidades**.
 - **Buscador**: filtra por ILIKE en las columnas configuradas por tabla
   (ej. cuentas busca por `sub`; titulares por identificador/nombre/correo).
 - **Paginación**: 50 filas por página, `‹ ›` para navegar.
@@ -137,10 +163,30 @@ python monitor/app.py
 | Cartas de egresado | ✓ | — | — | — (append-only) |
 | Clientes de servicio | ✓ | ✓ | ✓ | ✓ |
 | Bitácora de auditoría | ✓ | — | — | — (append-only) |
+| Consumo de la API | ✓ | — | — | — (append-only) |
 
-> `cartas_egresado` y `bitacora_auditoria` son append-only por regla de
-> negocio (RN/RF) — solo se consultan. `fotografia_archivos` muestra solo
-> metadatos (`fotografia_id`, tamaño, checksum) para no exponer el BYTEA.
+> `cartas_egresado`, `bitacora_auditoria` y `consumo_api` son append-only por
+> regla de negocio (RN/RF) — solo se consultan. `fotografia_archivos` muestra
+> solo metadatos (`fotografia_id`, tamaño, checksum) para no exponer el
+> BYTEA.
+
+### Vista ◔ Consumo — quién consume la API
+
+El backend registra cada petición en `consumo_api` (middleware
+`consumo_middleware`, ver `docs/tecnico/observabilidad.md` §3). La vista
+◔ Consumo la agrega para responder "¿quién usa mi servicio?":
+
+- **KPIs**: total de peticiones, IPs y rutas distintas en la ventana
+  (selector 1 h / 6 h / 24 h / 7 d).
+- **Top IPs clientes**: qué equipos (`10.77.x.x` por la VPN) pegan más —
+  con método, peticiones, errores y última actividad.
+- **Top rutas**: endpoints más consumidos con errores y latencia media.
+- **Distribuciones**: por método HTTP, nodo (`app1/2/3`), status y hora.
+- **Bruto**: últimas 50 peticiones (ruta plantilla, status, duración, IP,
+  user-agent).
+
+Datos frescos con **↻ Actualizar**. La tabla `consumo_api` también es
+navegable en el CRUD (grupo Consumo) para búsquedas por IP/ruta/user-agent.
 
 ## 3. CRUD paso a paso
 
@@ -287,10 +333,12 @@ y escribe `tests/load/tokens.json` para k6:
 - **Credencial migrador**: usa `tpi115` (dueño del esquema) porque necesita
   INSERT/UPDATE/DELETE que `app_user` no tiene. Guárdala en
   `secrets/credenciales.md`, nunca en el repo ni en capturas.
-- **No exponer**: corre solo en `localhost`. No publicar el puerto ni
-  montarlo en nginx — bypasea toda la autenticación de la app.
+- **No exponer**: corre en `127.0.0.1:8090` (loopback). Ni `ops monitor`
+  ni la vía manual deben publicar el puerto en otra interfaz ni montarlo en
+  nginx — bypasea toda la autenticación de la app.
 - **Append-only respetado**: el monitor no ofrece crear/editar/borrar en
-  `bitacora_auditoria` ni `cartas_egresado` — igual que la app.
+  `bitacora_auditoria`, `cartas_egresado` ni `consumo_api` — igual que la
+  app.
 - **Secretos no editables por accidente**: `credencial_hash`, `datos_qr`,
   `comprobante`, `ip_origen` y campos de auditoría vienen `🔒` salvo donde
   la alta manual lo requiere (`credencial_hash`, `datos_qr` son editables
@@ -315,6 +363,7 @@ Swagger interactivo en `http://localhost:8090/api/docs`. Endpoints:
 | POST | `/api/util/cuentas` | Alta manual `{sub, rol, titular_identificador?, activa?}` |
 | GET/POST | `/api/util/load_accounts` · `/api/util/load_sessions` | Cuentas de carga / generar tokens.json |
 | GET | `/api/util/tokens` | Descargar tokens.json actual |
+| GET | `/api/consumo/resumen?horas=N` | Agregados de consumo (24 por defecto, máx. 168) — alimenta la vista ◔ Consumo |
 
 ```sh
 # Ejemplo: crear cuenta por API (curl)
@@ -328,12 +377,12 @@ curl "http://localhost:8090/api/tables/cuentas/rows?q=load&size=50"
 
 ## 8. Checklist rápido
 
-- [ ] `pip install -r monitor/requirements.txt` una vez
-- [ ] `MONITOR_DATABASE_URL` con usuario **migrador** + `REDIS_URL`
-- [ ] `python monitor/app.py` → `http://localhost:8090` → `BD ✓ Redis ✓`
+- [ ] `ops monitor` (o launcher / `Monitor.bat`) → `http://localhost:8090` → `BD ✓ Redis ✓`
+- [ ] (Alternativa) `MONITOR_DATABASE_URL` con usuario **migrador** + `REDIS_URL` → `python monitor/app.py`
 - [ ] Crear cuenta: Cuentas → `+ Nueva fila` → sub+titular+rol+activa → Guardar
 - [ ] Editar: clic en fila → cambiar → Guardar
 - [ ] Borrar: clic en fila → Eliminar → confirmar (solo donde `deletable`)
 - [ ] OIDC: ⚙ Utilidades → Listar → Sincronizar (o alta manual)
 - [ ] Carga: ⚙ Utilidades → Generar tokens.json → `k6 run …`
-- [ ] Apagar el monitor al terminar (`Ctrl+C`) — no dejarlo expuesto
+- [ ] ◔ Consumo → revisar top IPs/rutas (quién consume la API)
+- [ ] Apagar el monitor al terminar (`docker stop tpi115-monitor` o `Ctrl+C` en la vía manual) — no dejarlo expuesto

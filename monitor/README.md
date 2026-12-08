@@ -8,9 +8,10 @@ app ni de los otros grupos (útil mientras los equipos 1 y 3 no respondan).
 
 - **CRUD genérico** sobre las tablas declaradas en `tables_config.py`
   (titulares, cuentas, datos académicos, franjas, citas, fotos-meta, carnés,
-  cartas, clientes de servicio, bitácora). Las tablas append-only
-  (`bitacora_auditoria`, `cartas_egresado`) son de solo lectura, igual que
-  `fotografia_archivos` (solo metadatos: tamaño + checksum, nunca el BYTEA).
+  cartas, clientes de servicio, bitácora, consumo). Las tablas append-only
+  (`bitacora_auditoria`, `cartas_egresado`, `consumo_api`) son de solo
+  lectura, igual que `fotografia_archivos` (solo metadatos: tamaño +
+  checksum, nunca el BYTEA).
 - **Cuentas OIDC**: lista los usuarios `oidc.*` del IdP (Keycloak admin API)
   y los sincroniza a `cuentas` (`POST /api/util/oidc/sync`), más alta manual.
 - **Sesiones de carga PNF-01**: crea sesiones `{sid}` en Redis para las 40
@@ -23,12 +24,23 @@ app ni de los otros grupos (útil mientras los equipos 1 y 3 no respondan).
 
 ## Ejecutar
 
+**La forma fácil** (stack Docker arriba):
+
+```sh
+python scripts/ops.py monitor          # → http://localhost:8090 (+abre el navegador)
+scripts\windows\Monitor.bat            # lo mismo con doble clic
+```
+
+Lanza un contenedor efímero `tpi115-monitor` en la red `backend` del stack
+(reutiliza la imagen del backend y monta el repo en `/repo`), con la URL del
+usuario **migrador** — el CRUD completo funciona. Para detenerlo:
+`docker stop tpi115-monitor`.
+
+**A mano** (sin Docker, contra un Postgres/Redis accesibles):
+
 ```sh
 pip install -r monitor/requirements.txt
 
-# Contra el stack Docker local (postgres/redis NO publican puerto al host:
-# usar la red del compose o publicar 5432/6379, o correr el monitor en un
-# contenedor más). Lo más simple: apuntar a los puertos publicados si existen.
 MONITOR_DATABASE_URL=postgresql://tpi115:<clave>@localhost:5432/tpi115 \
 REDIS_URL=redis://localhost:6379/0 \
 python monitor/app.py            # → http://localhost:8090

@@ -13,10 +13,10 @@
 | `app1` | `python:3.12-slim` + FastAPI 0.115.6 / Uvicorn | `8000` (sin publicar en prod; `8001` en dev) | API REST nodo 1 (`NODE_ID=app1`) | ✅ |
 | `app2` | idem | `8000` | API REST nodo 2 | ✅ |
 | `app3` | idem | `8000` | API REST nodo 3 | ✅ |
-| `postgres` | `postgres:16-alpine` | `5432` (sin publicar; `55432` en dev) | 11 tablas + migraciones Alembic | ✅ |
+| `postgres` | `postgres:16-alpine` | `5432` (sin publicar; `55432` en dev) | 12 tablas + migraciones Alembic | ✅ |
 | `redis` | `redis:7-alpine` (`--appendonly yes`) | `6379` (sin publicar; `57379` en dev) | Sesiones, rate-limit, `jti` revocados | ✅ |
 | `keycloak` | `quay.io/keycloak/keycloak:26.0.7` (perfil `idp`) | `8080→8081` | IdP OIDC del realm `tpi115` (solo INTRANET) | ✅ |
-| `monitor` | FastAPI local (host, no compose) | `8090` | Panel CRUD de cuentas/objetos + sync OIDC + tokens k6 | ✅ herramienta |
+| `monitor` | FastAPI (contenedor efímero `tpi115-monitor` vía `ops monitor`, o host) | `8090` (127.0.0.1) | Panel CRUD de cuentas/objetos + sync OIDC + tokens k6 + vista Consumo (`consumo_api`) | ✅ herramienta |
 | `launcher` | tkinter local (host) | — | GUI de arranque del servidor (proc. 17) | ✅ herramienta |
 | `vpnserver_x64` | SoftEther VPN Server (host) | `443` + puertos VPN | VPN local del equipo (ocupa el 443 → nginx usa 9443) | ✅ host |
 

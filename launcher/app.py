@@ -54,6 +54,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from opslib import backup as ops_backup          # noqa: E402
 from opslib import core as ops_core              # noqa: E402
 from opslib import integracion as ops_integracion  # noqa: E402
+from opslib import monitor as ops_monitor        # noqa: E402
 from opslib import pruebas as ops_pruebas        # noqa: E402
 from opslib import readiness as ops_readiness    # noqa: E402
 from opslib import stack as ops_stack            # noqa: E402
@@ -863,6 +864,7 @@ class App(tk.Tk):
             ("Reiniciar apps", lambda: self._tarea("restart", lambda: ops_stack.restart(None, log))),
             ("Migrar BD (alembic)", lambda: self._tarea("migrate", lambda: ops_stack.migrate(log))),
             ("Re-sembrar datos…", self._seed),
+            ("Panel monitor :8090", self._monitor),
             ("Detener stack", self._down),
         ])
         # Respaldo: destino backups/ (contiene secretos -> gitignored).
@@ -1046,6 +1048,11 @@ class App(tk.Tk):
             self.wd.set(False)
             self._watchdog()
             self._tarea("down", lambda: ops_stack.down(log))
+
+    def _monitor(self):
+        """Botón 'Panel monitor': lanza monitor/ en un contenedor efímero
+        en la red backend (equivale a `ops monitor`) y abre :8090."""
+        self._tarea("monitor", lambda: ops_monitor.monitor(log))
 
     def _seed(self):
         """Botón 'Re-sembrar': confirma (BORRA datos) y re-siembra el seed."""

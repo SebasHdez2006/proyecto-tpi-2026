@@ -91,7 +91,7 @@ docker compose --profile idp up -d    # agrega keycloak :8081
 ```sh
 cd ..   # raíz del proyecto
 
-# 4a. Esquema (Alembic baseline — crea las 11 tablas + grants)
+# 4a. Esquema (Alembic — baseline crea las 12 tablas + grants)
 docker compose -f deploy/docker-compose.yml exec app1 alembic upgrade head
 
 # 4b. Seed de datos (DESTRUCTIVO: TRUNCATE — solo PRUEBAS/DESARROLLO)
@@ -130,8 +130,16 @@ npm run build                                # verifica que compila
 
 ## 6. Monitor CRUD (herramienta de soporte)
 
-Panel fuera de la app para gestionar cuentas/objetos directo en la BD —
-ver `monitor/README.md` para detalle.
+Panel fuera de la app para gestionar cuentas/objetos directo en la BD y
+ver el consumo de la API — ver `monitor/README.md` y proc. 16 para detalle.
+
+```sh
+# Recomendado (stack arriba): contenedor efímero en la red del stack
+python scripts/ops.py monitor        # → http://localhost:8090 (abre navegador)
+# También: botón "Panel monitor" del launcher o scripts/windows/Monitor.bat
+```
+
+Vía manual (requiere Postgres/Redis publicados al host o en la red Docker):
 
 ```sh
 pip install -r monitor/requirements.txt
@@ -142,9 +150,9 @@ python monitor/app.py
 # → http://localhost:8090
 ```
 
-> Postgres/Redis no publican puertos al host en el compose actual: o
-> publicas `5432:5432`/`6379:6379` temporalmente, o corres el monitor
-> dentro de la red Docker. Es **solo local** — nunca exponerlo.
+> Postgres/Redis no publican puertos al host en el compose actual — por eso
+> `ops monitor` es la vía recomendada: corre dentro de la red Docker y solo
+> publica `127.0.0.1:8090`. Es **solo local** — nunca exponerlo.
 
 ## 7. Desarrollo con hot-reload
 
@@ -180,7 +188,7 @@ npm run dev      # → http://localhost:5173 (CORS ya permite :5173)
 | `pip install -r backend/requirements.txt` falla en psycopg | Python 3.14 sin wheel → usa Python 3.13 o `pip install "psycopg[binary]>=3.2.10"` |
 | Tests unitarios se saltan todos | `TEST_DATABASE_URL` no definida o postgres sin puerto publicado → ver §5 nota |
 | Login OIDC local no redirige | Falta el perfil `idp` de compose o `VITE_IDP_*`/`AUTH_*` del `.env` — ver `scripts/oidc/keycloak_setup.py` para provisionar el realm |
-| Puerto 8090 ocupado | `MONITOR_PORT=8091 python monitor/app.py` |
+| Puerto 8090 ocupado | `docker stop tpi115-monitor` y reintentar `ops monitor`; o `MONITOR_PORT=8091 python monitor/app.py` (vía manual) |
 
 ## 9. Checklist de entorno listo
 

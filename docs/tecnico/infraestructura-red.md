@@ -47,7 +47,7 @@ flowchart LR
 | `55432` | postgres :5432 | TCP | **solo dev** (`compose.dev`) | Seed y tests desde el host |
 | `57379` | redis :6379 | TCP | **solo dev** (`compose.dev`) | Ídem |
 | `8001` | app1 :8000 | HTTP | **solo dev** (`compose.dev`) | Smoke tests directos |
-| `8090` | monitor (host) | HTTP | localhost | Panel CRUD local |
+| `8090` | monitor (contenedor efímero o host) | HTTP | 127.0.0.1 | Panel CRUD local + vista Consumo |
 | `443`, `5555`, `992`, `1194`… | `vpnserver_x64` | VPN | host | SoftEther local del equipo |
 
 ### 3.2 Internos Docker (sin publicar)

@@ -214,7 +214,8 @@ PNF06_LOG=docs/evidencias/pnf06.log bash tests/pnf/pnf06_revocacion.sh
 Es el único protocolo sin evidencia generada. Pasos:
 
 1. **Generar `tests/load/tokens.json`**: el monitor
-   (`monitor/app.py`, ver `monitor/README.md`) crea sesiones `{sid}` en
+   (`python scripts/ops.py monitor` → `:8090`, ver `monitor/README.md` y
+   proc. 16) crea sesiones `{sid}` en
    Redis para las 40 cuentas `estudiante_load_*` del seed y escribe
    `tests/load/tokens.json` en formato `{sub: credencial}`.
    Alternativa: login STUB por cada cuenta y armar el JSON a mano.

@@ -20,7 +20,7 @@ vez abre con lo último usado.
 | Pestaña | Qué hace |
 |---|---|
 | **Arranque** | Lo de siempre: modo, campos, **INICIAR TODO**, cert, Keycloak. Antes de levantar comprueba el readiness de integración y se niega a arrancar en `REAL` incompleto. |
-| **Operación** | Estado/health, contenedores, logs, reiniciar apps, migrar, re-sembrar (pide confirmación), detener; **Respaldar ahora** / **Restaurar…** con rotación; cadena de pruebas y regresión UI; **Watchdog** (vigila `/health` cada 60 s y recupera el stack). |
+| **Operación** | Estado/health, contenedores, logs, reiniciar apps, migrar, re-sembrar (pide confirmación), detener; **Panel monitor** (levanta `monitor/` en `:8090`); **Respaldar ahora** / **Restaurar…** con rotación; cadena de pruebas y regresión UI; **Watchdog** (vigila `/health` cada 60 s y recupera el stack). |
 | **Integración** | Readiness del `.env` actual o «como REAL», conformidad de las APIs que ofrecemos y consumimos, ensayo contra el mock de los otros grupos, abrir informes. |
 
 Operación e Integración llaman al mismo núcleo que `python scripts/ops.py`

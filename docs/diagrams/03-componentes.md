@@ -99,7 +99,7 @@ flowchart TB
 - **`externals.py`** concentra TODA la comunicación con sistemas externos
   (Colecturía, Biblioteca, Catálogos) y el mapa STUB/REAL; ningún router
   llama a `httpx` directamente.
-- **`models/domain.py`** define las 11 tablas; el DDL canónico es
+- **`models/domain.py`** define las 12 tablas; el DDL canónico es
   `database/schema/schema_v2.sql` y las migraciones Alembic viven en
   `backend/alembic/`.
 - En el frontend, la separación por rol es por **carpeta de vistas** +

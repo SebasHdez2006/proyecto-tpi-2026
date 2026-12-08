@@ -25,7 +25,7 @@
 |---|---|
 | [`tecnologias.md`](tecnico/tecnologias.md) | **El stack completo explicado**: qué es cada tecnología, cómo se comporta, para qué se usa y dónde vive en el código. Punto de partida recomendado. |
 | [`arquitectura.md`](tecnico/arquitectura.md) | Arquitectura **tal como está construida**: flujo de una petición de punta a punta, sesiones, balanceo, PWA offline y topología de despliegue. |
-| [`base-de-datos.md`](tecnico/base-de-datos.md) | Modelo de datos: las 11 tablas, relaciones, restricciones que implementan las RN y datos semilla. |
+| [`base-de-datos.md`](tecnico/base-de-datos.md) | Modelo de datos: las 12 tablas, relaciones, restricciones que implementan las RN y datos semilla. |
 | [`api.md`](tecnico/api.md) | Referencia de la API REST `/api/v1`: endpoints, autenticación, roles y catálogo de errores. |
 | [`integraciones.md`](tecnico/integraciones.md) | Sistemas externos: modos STUB/REAL, `stubs_map.json`, credenciales de servicio e identidad OIDC. |
 | [`seguridad.md`](tecnico/seguridad.md) | Autenticación, autorización por roles, sesiones en Redis, cookies, rate limiting, cabeceras y secretos. |

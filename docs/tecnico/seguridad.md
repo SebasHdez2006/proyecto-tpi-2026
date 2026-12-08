@@ -145,6 +145,10 @@ Middleware en `main.py`, ventana fija en Redis por IP:
   (login, emisión de trámites, cambios de estado).
 - **Auditoría de datos**: `creado_por`/`modificado_por`/`ip_origen` en las
   tablas de negocio → quién y desde dónde.
+- **Consumo de la API**: `consumo_api` registra cada petición (IP de origen,
+  ruta, método, status, duración, user-agent) — la escriben los nodos app
+  vía middleware, no el monitor. Es observabilidad, no auditoría de negocio:
+  no contiene credenciales ni payloads.
 
 ## 9. Superficie de ataque — notas honestas
 

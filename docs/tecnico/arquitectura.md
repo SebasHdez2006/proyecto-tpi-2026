@@ -17,7 +17,7 @@ flowchart TB
         A2[app2:8000<br/>FastAPI + NODE_ID=app2]
         A3[app3:8000<br/>FastAPI + NODE_ID=app3]
         RD[(Redis 7<br/>sesiones + rate limit + AOF)]
-        PG[(PostgreSQL 16<br/>11 tablas + volumen)]
+        PG[(PostgreSQL 16<br/>12 tablas + volumen)]
     end
     IDP[IdP OIDC<br/>Keycloak local :8081 ✓<br/>campus — pendiente docente]
     EXT[APIs otros equipos<br/>Colecturía · Biblioteca · Catálogos]
@@ -142,6 +142,9 @@ flowchart LR
 - nginx envía `X-Forwarded-For`/`X-Real-IP` y los apps corren uvicorn con
   `--proxy-headers`: el rate-limit por IP y la `ip_origen` de la bitácora
   registran la IP real del cliente, no la del contenedor nginx.
+- El middleware más externo (`consumo_middleware`) registra cada petición
+  en `consumo_api` — quién consume la API, endpoint, status y duración —
+  de forma best-effort y en segundo plano (ver `observabilidad.md` §3).
 - Comprobación empírica: `GET /api/v1/info` devuelve `node_id`
   (`app1`/`app2`/`app3`) rotando; `tests/load/nodes.js` (k6) lo mide.
 

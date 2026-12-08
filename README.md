@@ -115,12 +115,18 @@ regresión UI (Playwright), `pytest tests/api`, y el stack completo en Compose
 
 `monitor/` es un panel web **local** (FastAPI + SPA en `http://localhost:8090`)
 para gestionar cuentas y objetos de la base de datos sin pasar por la app:
-CRUD por tabla, sync de usuarios OIDC del IdP, alta manual de cuentas y
-generador de sesiones para las pruebas k6. Requiere la credencial del
-usuario **migrador** — nunca se expone. Guía completa:
+CRUD por tabla, sync de usuarios OIDC del IdP, alta manual de cuentas,
+generador de sesiones para las pruebas k6 y la **vista ◔ Consumo** (quién
+consume la API, por IP/ruta/nodo — tabla `consumo_api`). Requiere la
+credencial del usuario **migrador** — nunca se expone. Guía completa:
 [`docs/procedimientos/16-monitor-crud.md`](docs/procedimientos/16-monitor-crud.md).
 
+Con el stack Docker arriba, la vía recomendada es un comando (también hay
+botón en el launcher y `scripts/windows/Monitor.bat`):
+
 ```sh
+python scripts/ops.py monitor     # contenedor efímero en la red del stack → :8090
+# o manual:
 pip install -r monitor/requirements.txt
 MONITOR_DATABASE_URL=postgresql://tpi115:<clave>@localhost:55432/tpi115 \
 REDIS_URL=redis://localhost:57379/0 \
@@ -184,7 +190,8 @@ cd backend && alembic upgrade head --sql
 backend/    FastAPI — api/v1 (info, sesion, titulares, documentos, admin, ofrecidas, health), core/config+deps+errors, db, models, services, alembic/
 frontend/   React+Vite PWA — App.jsx, api.js, vistas/, components/, i18n/, lib/, styles/
 deploy/     nginx (plantilla envsubst), Dockerfile multi-stage, docker-compose + overrides, envs, certs
-monitor/    Panel CRUD standalone (:8090) — cuentas/objetos, sync OIDC, tokens k6 (proc.16)
+monitor/    Panel CRUD standalone (:8090) — cuentas/objetos, sync OIDC, tokens k6,
+            vista Consumo de la API (proc.16)
 launcher/   GUI de arranque del servidor — modos intranet/internet, botón "Iniciar todo" (proc.17)
 database/   schema/schema_v2.sql (DDL idempotente), seed/ (seed_data_v2.py + requirements),
             stubs/stubs_map.json (montado en contenedores), secrets/ (gitignored)

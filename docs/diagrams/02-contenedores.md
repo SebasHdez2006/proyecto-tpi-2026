@@ -23,7 +23,7 @@ flowchart TB
         end
         subgraph Datos["Datos (red docker: backend)"]
             RD[("Redis 7<br/>sesiones · rate-limit · AOF")]
-            PG[("PostgreSQL 16<br/>11 tablas · volumen")]
+            PG[("PostgreSQL 16<br/>12 tablas · volumen")]
         end
         subgraph IdP["Identidad (perfil idp, opcional)"]
             KC["Keycloak 26<br/>realm tpi115 :8080→8081"]
@@ -31,7 +31,7 @@ flowchart TB
     end
 
     subgraph HostTools["Herramientas del host (fuera de compose)"]
-        MON["monitor/ — FastAPI :8090<br/>panel CRUD local"]
+        MON["monitor/ — FastAPI :8090<br/>panel CRUD + consumo<br/>(contenedor efímero vía ops monitor)"]
         LCH["launcher/ — GUI tkinter<br/>arranque del servidor"]
     end
 
@@ -70,6 +70,8 @@ flowchart TB
 - **Keycloak** solo existe con `--profile idp` (modo INTRANET). En modo
   INTERNET el IdP es el institucional del campus (pendiente del docente) o
   se opera en STUB solo fuera de producción.
-- `monitor/` y `launcher/` corren en el host (no en compose): el monitor es
-  un panel local de operación y el launcher automatiza el arranque
-  (procedimientos 16 y 17).
+- `monitor/` se lanza como contenedor efímero `tpi115-monitor` dentro de la
+  red `backend` (`ops monitor`, botón del launcher o `Monitor.bat`; también
+  puede correr en el host con `python monitor/app.py`) — panel local de
+  operación con vista de consumo de la API. El launcher automatiza el
+  arranque (procedimientos 16 y 17).

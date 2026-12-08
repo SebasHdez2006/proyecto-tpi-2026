@@ -35,11 +35,14 @@ erDiagram
 
 ## Notas
 
-- **11 tablas**: `titulares`, `cuentas`, `clientes_servicio`,
+- **12 tablas**: `titulares`, `cuentas`, `clientes_servicio`,
   `datos_academicos`, `franjas_atencion`, `citas_foto`, `fotografias`,
-  `fotografia_archivos`, `carnes`, `cartas_egresado`, `bitacora_auditoria`.
-- **Append-only**: `bitacora_auditoria` (trigger prohíbe UPDATE/DELETE) y
-  `cartas_egresado` (una por titular, sin edición).
+  `fotografia_archivos`, `carnes`, `cartas_egresado`, `bitacora_auditoria`,
+  `consumo_api`.
+- **Append-only**: `bitacora_auditoria` (trigger prohíbe UPDATE/DELETE),
+  `cartas_egresado` (una por titular, sin edición) y `consumo_api` (la
+  escribe el middleware de la app; no tiene FKs — por eso no aparece en el
+  diagrama de arriba).
 - **Restricciones de negocio en el DDL**: CHECKs de dominio (`tipo`,
   `rol`, `estado`), unicidad parcial "un solo carné EMITIDO por titular",
   invariante de cupo en franjas (`cupos_ocupados <= cupo_max`).

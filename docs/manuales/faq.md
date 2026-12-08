@@ -155,6 +155,13 @@ Dump con `pg_dump` → restore con `pg_restore`/`psql`. Los datos de
 prueba se regeneran con el seed (destructivo: TRUNCATE). →
 [09-respaldo-y-restauracion.md](../procedimientos/09-respaldo-y-restauracion.md)
 
+**¿Cómo veo qué equipos consumen mi API?**
+`python scripts/ops.py monitor` → `:8090` → vista **◔ Consumo**: top IPs
+(`10.77.x.x` por la VPN), rutas, métodos, nodos y latencia — una fila por
+petición en `consumo_api`, escrita por el middleware del backend.
+→ [16-monitor-crud.md](../procedimientos/16-monitor-crud.md),
+[observabilidad.md](../tecnico/observabilidad.md) §3
+
 **¿Dónde están las credenciales de prueba?**
 `secrets/credenciales.md` (gitignored): VPN, BD, cuentas OIDC, service
 keys. Nunca se copian a `docs/`. → `AGENTS.md`
