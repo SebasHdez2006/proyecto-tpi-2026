@@ -124,11 +124,11 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
 - [x] TLS: su servidor usa el cert que le emitimos (`deploy/certs/
       biblioteca-grupo4.crt|key`, firmado por nuestra CA mkcert).
 - [x] IDs de prueba: `EST-001` (solvente) y `EST-002` (multa 12.5) —
-      verificados 200 OK a través de nuestro adaptador REAL.
-- [ ] **Pendiente menor**: e2e por la UI — nuestros titulares usan
-      identificadores `ST24001`-style que su BD no conoce (404 → fail-closed
-      correcto). Para la demo completa haría falta que nuestra tabla
-      `titulares` use los mismos IDs o que ellos carguen los nuestros.
+      titulares sintéticos creados en nuestra BD (ids 1501/1502) y
+      verificados **e2e** vía `GET /titulares/{id}/elegibilidad`:
+      `EST-001` → `solvente:true`; `EST-002` → `solvente:false` + multa;
+      `ST24001` (sin registro en Biblioteca) → `disponible:false`
+      (404 → fail-closed, correcto).
 
 ### 1.5 Entregables de Proceso de grado
 
