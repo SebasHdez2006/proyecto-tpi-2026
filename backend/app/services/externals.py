@@ -78,14 +78,24 @@ def _stubs() -> dict:
     return _STUBS
 
 
-def _modo_stub() -> bool:
+def _modo_stub(servicio: str = "") -> bool:
     """True solo si las integraciones son simuladas y el entorno NO es producción.
 
     La doble condición es una regla dura del proyecto: STUB está prohibido en
     PRODUCCION aunque alguien lo configure por error en el .env (defensa en
     profundidad junto a la validación de readiness).
+
+    Excepción por servicio: ``integracion_modo_real`` (env, lista separada por
+    comas) fuerza REAL para ese sistema aunque el modo global sea STUB — la
+    integración con cada grupo se activa cuando su API está publicada.
     """
-    return settings.integracion_modo == "STUB" and settings.app_entorno != "PRODUCCION"
+    if settings.integracion_modo != "STUB" or settings.app_entorno == "PRODUCCION":
+        return False
+    if servicio:
+        reales = {s.strip().upper() for s in settings.integracion_modo_real.split(",") if s.strip()}
+        if servicio.upper() in reales:
+            return False
+    return True
 
 
 def _headers(token: str) -> dict:
@@ -213,7 +223,7 @@ async def solvencia_colecturia(identificador: str, rol: str, tipo_tramite: str) 
     su rol y el trámite (EMISION vs RENOVACION vs CARTA cambian el criterio).
     En STUB el escenario viene de stubs_map.json por identificador.
     """
-    if _modo_stub():
+    if _modo_stub("colecturia"):
         esc = _stub_para("colecturia", identificador)
         if esc in ("timeout", "invalido"):
             # 'timeout' simula la caída del sistema externo (EF-12); 'invalido'
@@ -239,7 +249,7 @@ async def multas_biblioteca(identificador: str) -> dict:
     Consulta a Biblioteca si el titular tiene multas pendientes que bloqueen
     la emisión de carné o carta (RF-17).
     """
-    if _modo_stub():
+    if _modo_stub("biblioteca"):
         esc = _stub_para("biblioteca", identificador)
         if esc in ("timeout", "invalido"):
             raise_err("ERR_BIBLIOTECA_NO_DISPONIBLE", f"Biblioteca no disponible (stub {esc})", 503)
@@ -263,7 +273,7 @@ async def catalogos(facultad: str | None = None, escuela: str | None = None,
     catálogo oficial UES es de 2 niveles: carreras cuelgan de la facultad).
     Respuesta esperada: {"items": [{"codigo": "...", "nombre": "..."}]}.
     """
-    if _modo_stub():
+    if _modo_stub("catalogos"):
         esc = escenario_stubs("catalogos", facultad or "_global")
         if esc in ("timeout", "invalido"):
             raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
@@ -303,7 +313,7 @@ async def _codigos_catalogo(nivel: str, facultad: str | None = None,
     Devuelve un set de códigos en mayúsculas para comparación insensible a
     mayúsculas: el usuario puede escribir 'fing' y se valida contra 'FING'.
     """
-    if _modo_stub():
+    if _modo_stub("catalogos"):
         pools = {"facultades": _STUB_FACULTADES, "escuelas": _STUB_ESCUELAS,
                  "carreras": _STUB_CARRERAS}
         return {c.upper() for c in pools[nivel]}
@@ -339,7 +349,7 @@ async def validar_adscripcion(facultad: str, escuela: str | None,
     código de adscripción: evita guardar referencias a facultades/carreras
     inexistentes.
     """
-    if _modo_stub():
+    if _modo_stub("catalogos"):
         esc = escenario_stubs("catalogos", facultad)
         if esc in ("timeout", "invalido"):
             raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
@@ -366,7 +376,7 @@ async def crear_cuenta_identidad(identificador: str, nombre: str,
     Por eso el POST se hace con el identificador en el cuerpo y el IdP debe
     responder 200/201 o 409-con-sub; cualquier otro fallo es 503.
     """
-    if _modo_stub():
+    if _modo_stub("identidad"):
         esc = escenario_stubs("identidad", identificador)
         if esc in ("timeout", "invalido"):
             # EF-05: el IdP no responde al alta → 503 y rollback del titular.
@@ -398,7 +408,7 @@ async def inactivar_cuenta_identidad(sub: str) -> dict:
     es la fuente de verdad y la desincronización queda en bitácora (EF-05).
     El ``sub`` va URL-encoded porque puede contener caracteres reservados.
     """
-    if _modo_stub():
+    if _modo_stub("identidad"):
         return {"ok": True}
     base = settings.identidad_cuentas_api_url.rstrip("/")
     if not base or not settings.identidad_api_token:

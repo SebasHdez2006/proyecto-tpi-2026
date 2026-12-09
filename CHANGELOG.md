@@ -60,6 +60,18 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 - **`docs/anexos/catalogo_ues.json`**: catálogo oficial UES derivado del
   anexo del docente (12 facultades, 428 códigos de carrera) como formato
   de intercambio para INT-07.
+- **Integración INT-02 en REAL con Biblioteca (grupo 4)**: adaptador
+  `multas_biblioteca` apuntando a `https://10.77.4.10:9443/api/v1`
+  (IP fija `10.77.4.10`, cert TLS emitido por nuestra CA mkcert en
+  `deploy/certs/biblioteca-grupo4.*`). Credenciales `svc_*` intercambiadas
+  en ambos sentidos (INT-02 consumida / INT-08 ofrecida).
+- **Activación por servicio de integraciones reales**: nueva variable
+  `INTEGRACION_MODO_REAL` (lista separada por comas: `COLECTURIA`,
+  `BIBLIOTECA`, `CATALOGOS`, `IDENTIDAD`) que fuerza REAL por integración
+  aunque `INTEGRACION_MODO=STUB` — cada grupo se conecta cuando publica su
+  API, sin esperar a los demás ni romper los stubs.
+- **Inventario de IPs fijas de la VPN** en `docs/vpn/PLAN-IP-FIJAS-GRUPO2.md`
+  §8: IPs reportadas por los grupos 1–7 (con alerta de colisión G1/G3).
 
 ### Changed
 

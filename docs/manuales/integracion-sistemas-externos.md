@@ -33,7 +33,7 @@ consumen. La correspondencia según el diseño (documento de diseño §3.4.1.4):
 | **1 y 3** — Identidad y Catálogos (IdP) | INT-04 login OIDC · INT-06 altas/bajas de cuentas · INT-07 catálogos | Nosotros → ellos; su `sub` identifica a las personas | Implementado (INT-06/07 con contrato supuesto) |
 | 2 (este) — Carné institucional | INT-10 a INT-17 propios | — | — |
 | **Colecturía** | INT-01 solvencia (consumida) · INT-03 cuota mensual (ofrecida) | Ambos sentidos | Implementado |
-| **Biblioteca** | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | Implementado |
+| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **INT-02 en REAL** (dic-2026: `https://10.77.4.10:9443/api/v1`); INT-08 entregada |
 | **Proceso de grado** | INT-05 datos académicos (ofrecida) | Ellos → nosotros | Implementado |
 
 > **Regla de oro**: hay **un solo código**. Toda diferencia entre STUB y REAL,
@@ -114,12 +114,21 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
 - [ ] Ejemplo de respuesta real + un identificador de prueba solvente y otro
       con deuda.
 
-### 1.4 Entregables de Biblioteca
+### 1.4 Entregables de Biblioteca — ✅ recibidos (dic-2026)
 
-- [ ] **URL base** + **credencial de servicio**.
-- [ ] Confirmación del contrato `GET /multas` (§3.5): parámetro `identificador`
-      y respuesta `{solvente, multas[]}`.
-- [ ] Ejemplo de respuesta real + identificador de prueba con y sin multas.
+- [x] **URL base** `https://10.77.4.10.nip.io:9443/api/v1` (IP fija
+      `10.77.4.10`, HTTPS :9443) + **credencial** `svc_biblioteca_…`
+      (guardada en `secrets/credenciales.md` §7b y `deploy/env/.env`).
+- [x] Contrato `GET /multas` (§3.5) confirmado por ellos: `?identificador=`
+      y respuesta `{solvente, multas[{concepto, monto}]}`.
+- [x] TLS: su servidor usa el cert que le emitimos (`deploy/certs/
+      biblioteca-grupo4.crt|key`, firmado por nuestra CA mkcert).
+- [x] IDs de prueba: `EST-001` (solvente) y `EST-002` (multa 12.5) —
+      verificados 200 OK a través de nuestro adaptador REAL.
+- [ ] **Pendiente menor**: e2e por la UI — nuestros titulares usan
+      identificadores `ST24001`-style que su BD no conoce (404 → fail-closed
+      correcto). Para la demo completa haría falta que nuestra tabla
+      `titulares` use los mismos IDs o que ellos carguen los nuestros.
 
 ### 1.5 Entregables de Proceso de grado
 
@@ -160,9 +169,23 @@ Biblioteca, Proceso de grado) hay que entregarles:
 
 El modo es **global por sistema**, no por integración: al pasar a `REAL` hay
 que tener **todas** las URLs reales configuradas o los endpoints que las usan
-dar `503`. Mientras tanto, se puede ensayar cada integración por separado
-apuntando solo las variables del grupo ya entregado (las demás seguirán dando
-503 si se les llama, lo cual es el comportamiento correcto EF-04/05/12).
+dar `503`.
+
+**Excepción — activación por servicio** (`INTEGRACION_MODO_REAL`, dic-2026):
+como cada grupo publica su API en momentos distintos, una lista separada por
+comas en `.env` fuerza REAL solo para esos servicios aunque el modo global
+siga `STUB`:
+
+```sh
+INTEGRACION_MODO=STUB
+INTEGRACION_MODO_REAL=BIBLIOTECA        # o COLECTURIA,CATALOGOS,IDENTIDAD...
+```
+
+Nombres válidos (los que usa `_modo_stub()` en `externals.py`): `COLECTURIA`,
+`BIBLIOTECA`, `CATALOGOS`, `IDENTIDAD`. `PROCESO_GRADO` no aplica (INT-05 es
+ofrecida: ellos nos consumen, no hay llamada saliente). El resto de los
+servicios sigue en STUB — la activación es gradual y no exige esperar a que
+estén todas las integraciones.
 
 **Antes de cambiar a `REAL`**, comprobar que no falta nada:
 
@@ -450,9 +473,10 @@ Errores: timeout/caída/JSON inválido → `503 ERR_COLECTURIA_NO_DISPONIBLE`
 (equivalente al escenario `timeout` del stub). En la pantalla de elegibilidad
 un 503 se muestra como `disponible: false`, no tumba la vista (RN-08).
 
-### 3.5 Multas Biblioteca (INT-02) — implementada
+### 3.5 Multas Biblioteca (INT-02) — implementada y verificada en REAL
 
-`externals.multas_biblioteca` (~línea 147). Llamada GET:
+`externals.multas_biblioteca` (~línea 256). Llamada GET — **confirmada en vivo
+dic-2026** contra `https://10.77.4.10:9443/api/v1` (grupo 4):
 
 `GET {BIBLIOTECA_API_URL}/multas?identificador=…`
 
@@ -469,6 +493,17 @@ Respuesta:
 | `multas[].monto` | Monto | — |
 
 Mismo manejo de errores que INT-01 (`ERR_BIBLIOTECA_NO_DISPONIBLE`).
+
+**Contrato confirmado por Biblioteca (dic-2026)** — verificado en vivo:
+
+- `GET /multas?identificador=EST-001` → `200 {"solvente":true,"multas":[]}`
+- `GET /multas?identificador=EST-002` → `200 {"solvente":false,"multas":[{"concepto":"Retraso en devolución (2 día(s))","monto":12.5}]}`
+- Identificador inexistente → `404 {"error_code":"STUDENT_NOT_FOUND"}`.
+  **Decisión de contrato**: "sin registro" NO equivale a solvente — un 200
+  con `solvente:true` exige que Biblioteca haya encontrado al usuario y
+  confirmado cero multas. Nuestro adaptador propaga el 404 como
+  `503 ERR_BIBLIOTECA_NO_DISPONIBLE` (**fail-closed**: no se puede verificar
+  → no se aprueba la emisión), que es el comportamiento deseado.
 
 ---
 
@@ -507,6 +542,11 @@ verifica con Argon2id contra `clientes_servicio.credencial_hash`.
 Mismos errores que INT-03.
 
 ### 4.3 Vigencia de carné (INT-08) — Biblioteca
+
+> **Estado dic-2026**: entregada al grupo 4 (URL `https://10.77.2.10:9443/api/v1`,
+> credencial `svc_biblioteca_test_…`, carné de prueba `EM26001`, CA mkcert
+> `mkcert-rootCA.pem`). Verificada en vivo: responde `vigente:true` para
+> `EM26001`. Detalle en `secrets/credenciales.md` §7b.
 
 `GET /api/v1/carnes/{codigo}/vigencia`
 
@@ -636,9 +676,12 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
    COLECTURIA_API_TOKEN=<token>
    BIBLIOTECA_API_URL=https://biblioteca.campus…/api
    BIBLIOTECA_API_TOKEN=<token>
+   INTEGRACION_MODO_REAL=BIBLIOTECA      # activa solo las ya entregadas (§2)
    ```
    > Las URLs son la base que contiene `/solvencia` y `/multas`
-   > respectivamente.
+   > respectivamente. Con `INTEGRACION_MODO_REAL` basta con activar los
+   > servicios ya entregados; el pase global a `REAL` queda para el final
+   > (Fase 6).
 4. **Reiniciar**: `docker compose up -d`.
 5. **Verificar**: `GET /api/v1/titulares/{id}/elegibilidad` (como Encargado)
    y `GET /api/v1/mi-solvencia` (como titular) deben mostrar solvencia y
@@ -741,7 +784,7 @@ bash tests/e2e/smoke_e2e.sh
 | Login OIDC falla tras cambio de `.env` | `VITE_IDP_*` son **build args**: falta `--build` del frontend | `docker compose up -d --build` |
 | `sub` del IdP no coincide con `cuentas.sub` | El grupo emite subs distintos a los sembrados | Sincronizar `cuentas.sub` (`OIDC_CUENTAS_JSON` en el seed) o pedirles el mapeo |
 | baja de cuenta no llega al IdP | `CUENTA_INACTIVACION_FALLIDA` en `/api/v1/bitacora` | La baja local ya se aplicó; reconciliar a mano o reintentar la inactivación |
-| Todo da 503 tras pasar a REAL | Alguna `*_API_URL` quedó vacía | El modo es global: REAL exige **todas** las integraciones configuradas |
+| Todo da 503 tras pasar a REAL | Alguna `*_API_URL` quedó vacía | Con `INTEGRACION_MODO=REAL` global se exigen **todas**; para integración gradual usar `INTEGRACION_MODO_REAL=<servicios>` (§2) |
 | `401 ERR_CREDENCIAL_SERVICIO_INVALIDA` a un grupo | `svc_` mal copiada, revocada, o seed re-ejecutado (rota claves) | Verificar en `service_credentials.local.txt` y `clientes_servicio.activo` |
 | `vigente: true` en carné vencido | Corregido: INT-08 ahora usa la misma regla que `/verificacion` (`EMITIDO` + `fecha_vencimiento >= hoy`) | Si persiste, el backend corre código viejo — rebuild/redeploy |
 

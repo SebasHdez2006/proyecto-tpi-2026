@@ -6,15 +6,22 @@ from urllib.parse import urlsplit
 from . import core
 from .core import APP_ENV
 
-# (integración, grupo responsable, variable URL, variable token, obligatoria)
+# (integración, grupo responsable, clave INTEGRACION_MODO_REAL, variable URL,
+#  variable token, obligatoria)
 INTEGRACIONES = [
-    ("INT-06 cuentas", "Identidad (grupos 1 y 3)", "IDENTIDAD_CUENTAS_API_URL", "IDENTIDAD_API_TOKEN", True),
-    ("INT-07 catálogos", "Catálogos (grupos 1 y 3)", "CATALOGOS_API_URL", "CATALOGOS_API_TOKEN", True),
-    ("INT-01 solvencia", "Colecturía", "COLECTURIA_API_URL", "COLECTURIA_API_TOKEN", True),
-    ("INT-02 multas", "Biblioteca", "BIBLIOTECA_API_URL", "BIBLIOTECA_API_TOKEN", True),
+    ("INT-06 cuentas", "Identidad (grupos 1 y 3)", "IDENTIDAD",
+     "IDENTIDAD_CUENTAS_API_URL", "IDENTIDAD_API_TOKEN", True),
+    ("INT-07 catálogos", "Catálogos (grupos 1 y 3)", "CATALOGOS",
+     "CATALOGOS_API_URL", "CATALOGOS_API_TOKEN", True),
+    ("INT-01 solvencia", "Colecturía", "COLECTURIA",
+     "COLECTURIA_API_URL", "COLECTURIA_API_TOKEN", True),
+    ("INT-02 multas", "Biblioteca", "BIBLIOTECA",
+     "BIBLIOTECA_API_URL", "BIBLIOTECA_API_TOKEN", True),
     # Proceso de grado solo CONSUME nuestra API (INT-05): no se le llama.
-    ("INT-05 proceso de grado", "Proceso de grado", "PROCESO_GRADO_API_URL", "PROCESO_GRADO_API_TOKEN", False),
+    ("INT-05 proceso de grado", "Proceso de grado", "PROCESO_GRADO",
+     "PROCESO_GRADO_API_URL", "PROCESO_GRADO_API_TOKEN", False),
 ]
+CLAVES_REAL = {i[2] for i in INTEGRACIONES}
 OIDC_VARS = ["AUTH_ISSUER", "AUTH_JWKS_URL", "IDENTIDAD_API_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET"]
 
 ERROR, AVISO, OK = "ERROR", "AVISO", "OK"
@@ -50,14 +57,25 @@ def evaluar(env=None, modo_objetivo=None, red=False):
     if entorno == "PRODUCCION" and modo == "STUB":
         h.append((ERROR, "INTEGRACION_MODO", "STUB está prohibido con APP_ENTORNO=PRODUCCION: "
                   "el backend lo ignora y todas las integraciones darían 503"))
-    if modo != "REAL":
+    # Servicios forzados a REAL aunque el modo global sea STUB
+    # (INTEGRACION_MODO_REAL, lista separada por comas — integración gradual).
+    reales = {s.strip().upper() for s in env.get("INTEGRACION_MODO_REAL", "").split(",") if s.strip()}
+    for s in sorted(reales - CLAVES_REAL):
+        h.append((AVISO, "INTEGRACION_MODO_REAL", f"{s!r} no es una clave válida "
+                  f"({', '.join(sorted(CLAVES_REAL))}) — se ignora"))
+    solo_stub = modo != "REAL" and not reales
+    if solo_stub:
         h.append((OK, "INTEGRACION_MODO", "STUB: no se llama a ningún sistema externo"))
         return h
 
     for var in OIDC_VARS:
-        if _vacio(env.get(var, "")):
+        if modo == "REAL" and _vacio(env.get(var, "")):
             h.append((ERROR, var, "vacía — el login OIDC (INT-04) fallará; la entrega el grupo de Identidad"))
-    for nombre, grupo, v_url, v_tok, obligatoria in INTEGRACIONES:
+    for nombre, grupo, servicio, v_url, v_tok, obligatoria in INTEGRACIONES:
+        # Con modo global STUB solo se revisan los servicios activados en
+        # INTEGRACION_MODO_REAL; con REAL global se revisan todos.
+        if modo != "REAL" and servicio not in reales:
+            continue
         url, tok = env.get(v_url, ""), env.get(v_tok, "")
         if _vacio(url):
             if obligatoria:

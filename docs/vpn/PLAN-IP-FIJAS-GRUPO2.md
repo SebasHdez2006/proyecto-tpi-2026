@@ -178,3 +178,29 @@ sugeridas (ver `../tecnico/modelo-amenazas.md` §2.6):
 | Registro DNS campus | docente (Technitium) | manual (§3.5) |
 | `KC_HOSTNAME` default compose | `deploy/docker-compose.intranet.yml` | ya apunta a `.10` |
 | Plantillas `.env.intranet`/`.env.example` | `deploy/env/` | ya actualizadas |
+
+## 8. IPs fijas reportadas por los demás grupos
+
+IPs **estáticas** que cada grupo notificó para sus servidores (rango
+`10.77.<grupo>.2–99`). Son datos reportados por ellos — no verificables
+hasta que sus sistemas estén arriba; la conectividad es plana `/16`.
+
+| Grupo | IPs fijas reportadas | Estado |
+|---|---|---|
+| Grupo 1 | `10.77.1.10` (coord.), `.11`, `.12`, `.13` | reportado |
+| Grupo 2 (nosotros) | `10.77.2.10` servidor; `.11–.19` reserva | **vigente** (§2) |
+| Grupo 3 | `10.77.1.10`–`.13` (mismo reporte que G1 — ¿error o comparten?) | reportado, **dudoso** |
+| Grupo 4 (Biblioteca) | `10.77.4.10` — **confirmado**; API `https://10.77.4.10.nip.io:9443/api/v1` (INT-02 en REAL) | activo |
+| Grupo 5 | `10.77.5.10` (coord.), `.11`, `.12`, `.13` | reportado |
+| Grupo 6 | `10.77.6.60` (coord.), `.61`, `.62`, `.63` | reportado |
+| Grupo 7 | `10.77.7.70` + "otras del mismo segmento" | reportado, incompleto |
+| Grupo 8 | — | sin reporte |
+
+> ⚠️ **Grupo 3 reportó las mismas IPs que Grupo 1** (`10.77.1.x`) — si es
+> un error de digitación no pasa nada, pero si ambos grupos configuran
+> `10.77.1.10` habrá colisión en la red plana. Conviene confirmar con el
+> docente o con el grupo 3 su subred real (`10.77.3.x` según el esquema).
+>
+> El coordinador de cada grupo elige su offset dentro del rango `2–99`
+> (G6 usa `.60`, G7 `.70`); no hay registro central — este cuadro es el
+> único inventario conocido.

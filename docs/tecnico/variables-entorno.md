@@ -79,6 +79,7 @@ Leído por los contenedores `app1/2/3` (vía `env_file`) y parcialmente por
 | `BIBLIOTECA_API_URL` / `_TOKEN` | `""` | Multas de biblioteca (INT-02) |
 | `PROCESO_GRADO_API_URL` / `_TOKEN` | `""` | Datos académicos (INT-05, ofrecida) |
 | `INTEGRACION_MODO` | `STUB` | `STUB` / `REAL` (prohibido STUB en producción) |
+| `INTEGRACION_MODO_REAL` | `""` | Servicios forzados a REAL con modo global STUB (lista separada por comas: `COLECTURIA`, `BIBLIOTECA`, `CATALOGOS`, `IDENTIDAD`) — integración gradual por grupo |
 | `INTEGRACION_TIMEOUT_MS` | `5000` | Timeout por llamada externa |
 | `INTEGRACION_REINTENTOS_GET` | `2` | Reintentos (solo GET, nunca escrituras) |
 

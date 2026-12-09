@@ -109,6 +109,7 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 | `DATABASE_URL` | `postgresql+psycopg://app_user:***@postgres:5432/tpi115` | Conexión app→BD |
 | `REDIS_URL` | `redis://redis:6379/0` | Sesiones + rate limit |
 | `INTEGRACION_MODO` | `STUB` | `REAL` para llamar APIs verdaderas |
+| `INTEGRACION_MODO_REAL` | `BIBLIOTECA` | Servicios en REAL aunque el modo global sea STUB (integración gradual por grupo) |
 | `IDENTIDAD_API_URL` / `AUTH_*` | Keycloak local (`:8081`, realm `tpi115`) | IdP OIDC real — campus pendiente docente |
 | `COLECTURIA/BIBLIOTECA/CATALOGOS_API_*` | vacío | URLs/tokens de sistemas reales |
 | `CORS_ALLOWED_ORIGINS` | `https://localhost` | Orígenes permitidos |

@@ -54,6 +54,8 @@ red del campus. Identidad prevista: Keycloak propio del ecosistema
 APP_ENV_MODE=INTRANET
 APP_ENTORNO=DESARROLLO          # o PRUEBAS para la defensa
 INTEGRACION_MODO=STUB
+INTEGRACION_MODO_REAL=BIBLIOTECA   # INT-02 real (grupo 4); resto sigue en STUB
+BIBLIOTECA_API_URL=https://10.77.4.10:9443/api/v1
 IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
 AUTH_ISSUER=http://10.77.2.10:8081/realms/tpi115   # = KC_HOSTNAME del IdP local

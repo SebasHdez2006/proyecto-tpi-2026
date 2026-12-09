@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     # STUB responde desde stubs_map.json sin llamar a los sistemas reales;
     # está PROHIBIDO en PRODUCCION (se valida en varios puntos del código).
     integracion_modo: str = "STUB"          # REAL | STUB (STUB prohibido en PRODUCCION)
+    # Lista separada por comas de servicios forzados a REAL aunque el modo
+    # global sea STUB (p.ej. "BIBLIOTECA,COLECTURIA"): permite integrar un
+    # sistema externo apenas su grupo lo publica, sin esperar a los demás.
+    integracion_modo_real: str = ""
     integracion_timeout_ms: int = 5000      # timeout por llamada saliente (ms)
     integracion_reintentos_get: int = 2     # reintentos solo en GET (las escrituras no reintentan)
 
