@@ -64,7 +64,9 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
   `multas_biblioteca` apuntando a `https://10.77.4.10:9443/api/v1`
   (IP fija `10.77.4.10`, cert TLS emitido por nuestra CA mkcert en
   `deploy/certs/biblioteca-grupo4.*`). Credenciales `svc_*` intercambiadas
-  en ambos sentidos (INT-02 consumida / INT-08 ofrecida).
+  en ambos sentidos (INT-02 consumida / INT-08 ofrecida). Verificado e2e
+  con titulares sintéticos `EST-001`/`EST-002` (evidencia en
+  `docs/evidencias/int02_grupo4_e2e_20261209.md`).
 - **Activación por servicio de integraciones reales**: nueva variable
   `INTEGRACION_MODO_REAL` (lista separada por comas: `COLECTURIA`,
   `BIBLIOTECA`, `CATALOGOS`, `IDENTIDAD`) que fuerza REAL por integración

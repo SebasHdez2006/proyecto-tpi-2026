@@ -118,10 +118,13 @@ Recorrer el ciclo del carné (detalle por rol en
 
 ## Acto 7 — Integraciones y seguridad (3 min)
 
-- **STUB vs REAL**: `INTEGRACION_MODO=STUB` responde Colecturía/Biblioteca
-  desde `database/stubs/stubs_map.json` — mostrar `ST24075` (deuda),
-  `ST24077` (multa), `ST24078` (timeout) en el expediente/elegibilidad.
-  Cambiar el JSON cambia el comportamiento **sin rebuild**.
+- **STUB vs REAL**: `INTEGRACION_MODO=STUB` responde Colecturía/Catálogos/
+  Identidad desde `database/stubs/stubs_map.json` — mostrar `ST24075`
+  (deuda), `ST24078` (timeout) en el expediente/elegibilidad. **Biblioteca
+  ya va en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA`, dic-2026): los
+  titulares sintéticos `EST-001` (solvente) y `EST-002` (multa 12.5)
+  consultan la API verdadera del grupo 4 en `10.77.4.10:9443` — se puede
+  mostrar el contraste STUB/REAL en vivo.
 - **APIs para otros equipos**: `GET /estudiantes/{id}/cuota-mensual` con
   `Bearer svc_...` — demuestra consumo de API por otro equipo (requisito).
   Las credenciales están en `database/secrets/service_credentials.local.txt`.

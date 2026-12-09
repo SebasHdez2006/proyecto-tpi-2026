@@ -1,9 +1,11 @@
 # Manual de integración con los sistemas de los demás grupos
 
-> Estado: **En revisión**. Explica **qué debe entregar cada grupo**, qué
-> contrato espera este sistema (Grupo 2 — carné institucional) campo por campo
-> y el procedimiento paso a paso para conectar sus sistemas reales en lugar de
-> los STUB.
+> Estado: **En curso** — INT-02 (Biblioteca, grupo 4) ya integrada en REAL
+y verificada e2e (dic-2026); el resto de integraciones sigue en STUB a la
+espera de que sus grupos publiquen. Explica **qué debe entregar cada grupo**,
+qué contrato espera este sistema (Grupo 2 — carné institucional) campo por
+campo y el procedimiento paso a paso para conectar sus sistemas reales en
+lugar de los STUB.
 >
 > Referencias: técnica [`../tecnico/integraciones.md`](../tecnico/integraciones.md) ·
 > variables [`../tecnico/variables-entorno.md`](../tecnico/variables-entorno.md) ·

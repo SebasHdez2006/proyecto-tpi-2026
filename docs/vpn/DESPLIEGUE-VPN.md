@@ -79,6 +79,13 @@ flowchart LR
     OTROS --> GRUPO
 ```
 
+> **Servidores de otros grupos**: la red es plana `10.77.0.0/16` — cualquier
+> `10.77.<grupo>.x` es alcanzable desde `10.77.2.10`. El inventario de IPs
+> fijas reportadas por cada grupo está en
+> [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) §8. Primer caso real:
+> **Biblioteca (grupo 4)** en `10.77.4.10:9443` — INT-02 en producción desde
+> dic-2026.
+
 ### Pendiente del docente (solicitado)
 
 Para pasar de `10.77.2.10:9443` autofirmado a un dominio real con cert

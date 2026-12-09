@@ -24,6 +24,13 @@
   `node_id` entre app1/app2/app3; `/api/v1/session` mantiene el contador
   aunque responda otro nodo.
 - Migraciones: `alembic` dentro del contenedor app (`alembic upgrade head`).
+- Integraciones externas: `INTEGRACION_MODO=STUB` global; para activar una
+  sola en REAL usar `INTEGRACION_MODO_REAL=<servicios>` en `deploy/env/.env`
+  (nombres: `COLECTURIA`, `BIBLIOTECA`, `CATALOGOS`, `IDENTIDAD`).
+  **BIBLIOTECA ya está en REAL** (grupo 4, `10.77.4.10:9443`, INT-02
+  verificado e2e con titulares `EST-001`/`EST-002`). Ojo: app1/2/3 tienen
+  imágenes propias (`deploy-appN`) — un cambio de código exige rebuild de
+  los tres (`docker compose build app1 app2 app3`).
 - Prueba de carga: `tests/load/nodes.js` (k6) reporta hits por nodo.
 - Commits: autor y committer siempre el dueño del repo (el `git config` local
   ya lo define). Prohibido añadir trailers `Co-Authored-By`, `Generated with`
