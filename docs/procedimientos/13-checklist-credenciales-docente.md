@@ -1,5 +1,18 @@
 # Procedimiento 13 — Checklist post-credenciales del docente
 
+> **⏩ ESTADO (dic-2026) — checklist parcialmente ejecutado**:
+> - ✅ **DNS + cert**: resueltos por el proxy del ecosistema — la ruta
+>   asignada es `https://registro.campus.dpdns.org:8443` (NO
+>   `registro-g2.*`). Las secciones **§1 y §2 ya no aplican**.
+> - ✅ **Modo**: `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` ya
+>   activos y verificados e2e (login OIDC local + cookies Secure +
+>   balanceo por el proxy). §4a quedó **parcialmente hecha** — ver nota.
+> - ⏳ **Pendiente real**: §3 (client OIDC en realm `campus` — puede tener
+>   otro nombre que `registro-g2`), §7–§9 con usuarios del realm campus.
+> - ℹ️ Redirect URIs del Keycloak **local** ya incluyen
+>   `https://registro.campus.dpdns.org:8443/*` y `:443` (los del realm
+>   `campus` se configurarán cuando llegue el client).
+>
 > **Qué es**: la lista de tareas marca-una-a-una para activar los recursos
 > que entregue el docente (dominio DNS, certificado TLS, cliente OIDC,
 > usuarios de prueba). El **porqué** de cada paso está en
@@ -16,12 +29,12 @@
 
 | # | Pieza | Valor esperado |
 |---|-------|----------------|
-| 1 | Dominio | `registro-g2.campus.dpdns.org` |
-| 2 | DNS | Registro A creado **o** credenciales Technitium (`dns.campus.dpdns.org:5380`) |
-| 3 | TLS | `server.crt` + `server.key` para ese dominio (CA del ecosistema) |
-| 4 | OIDC | `client_id` (esperado `registro-g2`), `client_secret`, realm `campus` en `idp.campus.dpdns.org:8443` |
-| 5 | Usuarios | ≥2 cuentas de prueba + su `sub` |
-| 6 | IP VPN | Confirmación de que `10.77.2.10` es estable |
+| 1 | Dominio | ✅ Ya no `registro-g2.*` — ruta asignada `registro.campus.dpdns.org:8443` (proxy del ecosistema) |
+| 2 | DNS | ✅ Resuelto por el proxy (`10.77.0.3`) — no requiere registro propio |
+| 3 | TLS | ✅ Wildcard `*.campus.dpdns.org` lo termina el proxy — `deploy/certs/` sigue interno |
+| 4 | OIDC | ⏳ `client_id`/`client_secret` en realm `campus` de `idp.campus.dpdns.org:8443` (nombre por confirmar — `registro-web` es del docente) |
+| 5 | Usuarios | ⏳ ≥2 cuentas de prueba del realm `campus` + su `sub` |
+| 6 | IP VPN | ✅ `10.77.2.10` fija (esquema docente dic-2026) |
 
 Si falta una pieza → ver §11 (integración parcial). Si falta todo →
 [`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md).
@@ -33,7 +46,7 @@ Si falta una pieza → ver §11 (integración parcial). Si falta todo →
 - [ ] VPN SoftEther conectada al hub `HUB_GRUPO2`
 - [ ] `ipconfig | findstr "10.77"` muestra `10.77.2.10`
 - [ ] `docker compose -f deploy/docker-compose.yml ps` → 6 contenedores `Up`
-- [ ] `curl -k https://10.77.2.10:9443/api/v1/health` → `{"status":"ok"}`
+- [ ] `curl -s https://registro.campus.dpdns.org:8443/api/v1/health` → `{"status":"ok"}` (oficial) · `curl -k https://10.77.2.10:9443/api/v1/health` → fallback directo
 - [ ] Respaldo de la config actual (por si hay que volver atrás):
   ```sh
   cp deploy/env/.env deploy/env/.env.pre-credenciales.bak
@@ -43,7 +56,11 @@ Si falta una pieza → ver §11 (integración parcial). Si falta todo →
   ```
 - [ ] `git status` limpio o cambios commiteados (el `.env` real nunca se commitea)
 
-## 1. DNS — registro A en Technitium
+## 1. DNS — registro A en Technitium — ⛔ NO APLICA
+
+> La ruta `registro.campus.dpdns.org:8443` ya está asignada (proxy
+> compartido). Referencia histórica — usa el nombre hipotético
+> `registro-g2.campus.dpdns.org`.
 
 Objetivo: `registro-g2.campus.dpdns.org` → `10.77.2.10`.
 
@@ -60,7 +77,10 @@ Objetivo: `registro-g2.campus.dpdns.org` → `10.77.2.10`.
   ```
 - [ ] Si el DNS no resuelve tras 5 min: `ipconfig /flushdns` y reintentar
 
-## 2. Certificado TLS — instalar en nginx
+## 2. Certificado TLS — instalar en nginx — ⛔ NO APLICA
+
+> El cert `*.campus.dpdns.org` lo termina el proxy; el nuestro solo aplica
+> al fallback directo `:9443`. Referencia histórica.
 
 Objetivo: nginx sirve el cert real de la CA del ecosistema en `:9443`.
 
@@ -90,7 +110,8 @@ Objetivo: nginx sirve el cert real de la CA del ecosistema en `:9443`.
   ```
 - [ ] **Verificar** — ya no debe decir "self-signed":
   ```sh
-  curl -v https://registro-g2.campus.dpdns.org:9443/api/v1/health
+  curl -v https://registro.campus.dpdns.org:8443/api/v1/health   # vía proxy: cert wildcard válido
+  # (el cert propio en deploy/certs solo aplica al fallback directo :9443)
   # "SSL certificate verify ok" y {"status":"ok"}
   ```
 
@@ -110,10 +131,10 @@ ya lo creó, solo verificar).
 - [ ] **Valid redirect URIs** — registrar TODAS las variantes que se vayan a usar
   (deben coincidir **exactamente**: esquema + host + puerto + path):
   ```
-  https://registro-g2.campus.dpdns.org/
-  https://registro-g2.campus.dpdns.org:9443/
+  https://registro.campus.dpdns.org:8443/
+  https://registro.campus.dpdns.org:8443/*
+  https://registro.campus.dpdns.org/*
   https://10.77.2.10:9443/
-  https://registro-g2.campus.dpdns.org/*
   ```
   > Recomendado: `VITE_IDP_REDIRECT_URI`/`AUTH_REDIRECT_URI` **vacíos** → el
   > frontend envía `location.origin` dinámicamente y cualquier origen listado
@@ -136,38 +157,41 @@ ya lo creó, solo verificar).
 Actualizar las líneas de identidad — valores concretos para el ecosistema campus:
 
 ```ini
-APP_FQDN=registro-g2.campus.dpdns.org
-CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org:9443,https://10.77.2.10:9443,https://10.77.2.10.nip.io:9443
+APP_FQDN=registro.campus.dpdns.org
+CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,https://10.77.2.10:9443
 
-# Identidad OIDC real (realm campus)
+# Identidad OIDC real (realm campus) — pendiente client propio del docente
 AUTH_ISSUER=https://idp.campus.dpdns.org:8443/realms/campus
 AUTH_JWKS_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs
 AUTH_AUDIENCE=account                 # ← confirmar el aud real del paso 3
-AUTH_CLIENT_ID=registro-g2            # ← el client_id entregado
+AUTH_CLIENT_ID=<client_id entregado>  # pendiente
 AUTH_CLIENT_SECRET=<secreto entregado>
-AUTH_REDIRECT_URI=                    # VACÍO = el frontend envía location.origin (recomendado)
+AUTH_REDIRECT_URI=https://registro.campus.dpdns.org:8443/   # debe coincidir con redirect registrada
 IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect
 ```
 
-- [ ] `APP_ENV_MODE=INTRANET` — **sin tocar** (la app vive en la VPN; las
-      cookies no necesitan `Secure` y el TLS saliente no verifica la CA
-      interna del ecosistema)
-- [ ] `APP_ENTORNO=PRUEBAS` — **sin tocar**. ⚠️ NO poner `PRODUCCION`: eso
+- [x] `APP_ENV_MODE=INTERNET` — **ya activo** (dic-2026): cookies `Secure` +
+      verify TLS saliente. Es lo correcto tras el proxy con cert válido —
+      y obligatorio si el ecosistema migra a `campus.ues` con CA propia
+      (verify fallaría con certs internos si siguiera INTRANET... en cuyo
+      caso revisar).
+- [x] `APP_ENTORNO=PRUEBAS` — activo. ⚠️ NO poner `PRODUCCION`: eso
       desactiva STUB y las APIs de Colecturía/Biblioteca/Proceso de grado
       darían 503 porque el docente no entrega esas integraciones.
-- [ ] `INTEGRACION_MODO=STUB` — se mantiene
-- [ ] `KC_*` no aplica (el Keycloak local queda como perfil `idp` apagado o
-      solo para dev; el `AUTH_*` apunta al campus)
+- [x] `INTEGRACION_MODO=STUB` (+ `INTEGRACION_MODO_REAL=BIBLIOTECA`)
+- [ ] `KC_*` no aplica (el Keycloak local queda como perfil `idp`; el
+      `AUTH_*`/`IDENTIDAD_API_URL` se moverán al realm `campus` cuando
+      llegue el client — §4a líneas `AUTH_*` de arriba)
 
 ### 4b. `deploy/.env` (interpolación de compose + build args del frontend)
 
 ```ini
 HTTP_PORT=8080
 HTTPS_PORT=9443                       # mantener 9443 mientras vpnserver_x64 ocupe 443
-DOMAIN=registro-g2.campus.dpdns.org   # cosmético (CN del autofirmado); actualizar igual
+DOMAIN=localhost                     # solo cert interno del fallback directo (el TLS oficial lo hace el proxy :8443)
 
 VITE_IDP_AUTHORIZE_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/auth
-VITE_IDP_CLIENT_ID=registro-g2
+VITE_IDP_CLIENT_ID=<client_id campus>
 VITE_IDP_REDIRECT_URI=                # VACÍO = location.origin dinámico (recomendado)
 ```
 
@@ -198,8 +222,8 @@ docker compose logs app1 --tail 20   # sin errores de arranque
 ## 6. Verificación técnica (antes del login)
 
 ```sh
-# 1. DNS + cert válidos
-curl -v https://registro-g2.campus.dpdns.org:9443/api/v1/health
+# 1. DNS + cert válidos (ruta oficial ya activa)
+curl -v https://registro.campus.dpdns.org:8443/api/v1/health
 #    → SSL certificate verify ok · {"status":"ok"}
 
 # 2. Discovery del IdP del campus (desde el host, VPN conectada)
@@ -208,7 +232,8 @@ curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-confi
 #    → el "issuer" debe ser EXACTAMENTE lo que pusiste en AUTH_ISSUER
 
 # 3. El backend (dentro de Docker) alcanza el IdP y su JWKS
-#    (los contenedores resuelven DNS por el host; INTRANET no verifica la CA)
+#    (los contenedores resuelven DNS por el host; INTERNET verifica la CA —
+#    el wildcard Let's Encrypt del proxy es público, así que OK)
 docker exec deploy-app1-1 python -c "import urllib.request;print(urllib.request.urlopen('https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs',timeout=10).status)"
 #    → 200. Si falla: revisar DNS/VPN o poner la IP interna en IDENTIDAD_API_URL/AUTH_JWKS_URL
 
@@ -286,7 +311,7 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 
 ## 8. Prueba de login de punta a punta
 
-- [ ] Abrir `https://registro-g2.campus.dpdns.org:9443` en el navegador
+- [ ] Abrir `https://registro.campus.dpdns.org:8443` en el navegador
       (VPN conectada) → **sin advertencia de certificado**
 - [ ] Click en **"Iniciar sesión con tu cuenta institucional"** → redirige al
       Keycloak del campus (login del docente)
@@ -312,7 +337,7 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 ## 9. Verificación con el resto del grupo + PWA
 
 - [ ] Cada integrante del grupo (con su usuario VPN) abre
-      `https://registro-g2.campus.dpdns.org:9443` → cert válido, login OIDC
+      `https://registro.campus.dpdns.org:8443` → cert válido, login OIDC
 - [ ] Desde `https://10.77.2.10:9443` también funciona (fallback por IP)
 - [ ] **PWA instalable**: en Chrome/Android "Instalar app" — con cert válido
       el Service Worker registra sin excepciones (con autofirmado había que
@@ -321,12 +346,12 @@ SELECT id, identificador FROM titulares WHERE identificador IN
       sin errores de certificado
 - [ ] Prueba de carga PNF-01 (si toca en esta ventana):
       `python scripts/ops.py monitor` → Utilidades → "Generar tokens.json" →
-      `k6 run -e BASE_URL=https://registro-g2.campus.dpdns.org:9443 tests/load/pnf01_concurrencia.js`
+      `k6 run -e BASE_URL=https://registro.campus.dpdns.org:8443 tests/load/pnf01_concurrencia.js`
 
 ## 10. Actualizar documentación y commitear
 
 - [ ] `docs/vpn/DESPLIEGUE-VPN.md`:
-  - §1 tabla: URL → `https://registro-g2.campus.dpdns.org:9443`, cert → CA del ecosistema
+  - §1 tabla: URL → `https://registro.campus.dpdns.org:8443` (ya hecho), cert → wildcard del proxy (ya hecho)
   - §4 "Pendiente del docente" → marcar como entregado/ejecutado
   - §6 acceso del grupo → nueva URL
 - [ ] `docs/procedimientos/01-integracion-docente.md` → nota de estado
@@ -338,13 +363,13 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 
 | Pieza que llega | Se activa | Resultado |
 |---|---|---|
-| Solo DNS | §1 | Dominio resuelve; cert sigue autofirmado (advertencia) |
-| DNS + cert | §1–2 | URL bonita + candado válido; login sigue STUB |
-| DNS + cert + OIDC | §1–8 | Sistema completo con identidad real |
-| Solo OIDC (sin DNS/cert) | §3–8 con `10.77.2.10:9443` | Login real pero URL fea + advertencia |
+| ~~Solo DNS~~ ya no aplica | — | La ruta `registro.campus.dpdns.org:8443` ya está asignada (proxy compartido) |
+| ~~DNS + cert~~ ya resueltos | — | Cert wildcard del proxy, sin gestión propia |
+| DNS + cert + OIDC | §3–9 | Sistema completo con identidad real del campus |
+| Solo OIDC (sin client campus) | §3–9 con Keycloak local | **Estado actual**: URL oficial + cert válido + login OIDC real local |
 | Solo usuarios de prueba | §7 | Solo sirve junto con el client OIDC |
 
-Prioridad: **cert + DNS primero** (visible en la defensa), luego OIDC.
+Prioridad: **OIDC campus** (única pieza que falta para el modo completo).
 
 ## 12. Rollback (si algo falla tras el cambio)
 

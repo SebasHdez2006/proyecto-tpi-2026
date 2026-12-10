@@ -8,13 +8,17 @@
 
 | Entorno | URL | Qué es | Cuándo usarlo |
 |---|---|---|---|
+| **Oficial (proxy ecosistema)** | `https://registro.campus.dpdns.org:8443` | Ruta asignada: proxy → nginx → app1/2/3, cert wildcard válido | Pruebas "de usuario real", defensa — modo `INTERNET`+`PRUEBAS` activo |
+| **VPN directo** | `https://10.77.2.10:9443` | Fallback: nginx directo, cert autofirmado | Depuración, si el proxy cae |
 | **Dev local** | `https://localhost:9443` (equipo servidor) | Stack Docker completo en la misma PC | Día a día, regresión rápida |
-| **VPN grupo** | `https://10.77.2.10:9443` | El despliegue real que ve el grupo | Pruebas "de usuario real", defensa |
 | **API cruda** | `http://localhost:8001` (solo `.dev.yml`) | FastAPI sin nginx | Pruebas de contrato/rendimiento |
-| **Internet (futuro)** | `https://<dominio>/` | Producción pública | Aún no existe (proc. 05) |
+| **Internet público** | — | Producción pública real | No existe: todo es red `10.77.0.0/16` (proc. 05) |
 
-> En todos los entornos actuales el login es **STUB** (identificador =
-> credencial). Las cuentas de prueba están en `manuales/usuario.md` §1.
+> En el entorno oficial el login es **OIDC** (Keycloak local realm
+> `tpi115`: `oidc.estudiante`/`oidc.encargado`/`oidc.admin`). Si el IdP
+> cae, el modo STUB sigue disponible con identificadores
+> (`estudiante_test`, `admin_test`, `ST24001`…) — claves en
+> `secrets/credenciales.md` §4 y `manuales/usuario.md` §1.
 
 ## 2. Cuentas por rol
 
@@ -35,8 +39,9 @@
 ### Fase A — Humo (5 min, tras cada deploy)
 
 ```sh
-curl -k https://10.77.2.10:9443/api/v1/health    # {"status":"ok"}
-curl -k https://10.77.2.10:9443/api/v1/info      # rota app1/app2/app3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"} — oficial
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # rota app1/app2/app3
+# fallback directo: curl -k https://10.77.2.10:9443/api/v1/health
 ```
 
 - [ ] Login con `estudiante_test` → Inicio carga

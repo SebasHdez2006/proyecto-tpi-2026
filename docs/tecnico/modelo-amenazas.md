@@ -73,18 +73,18 @@
 |---|---|---|---|
 | Acceso no autorizado a la red | E | VPN SoftEther con credenciales del hub `HUB_GRUPO2` | Credenciales en gestor del equipo (no en docs) |
 | Escucha en la VPN | I | SoftEther cifra el túnel; HTTPS extremo a extremo encima | Bajo |
-| Servidor del grupo expuesto a internet | E | No hay NAT/publish hacia internet en INTRANET; modo INTERNET pendiente de dominio real | ⚠️ revisar al pasar a internet |
+| Servidor del grupo expuesto a internet | E | Todo sigue en red privada `10.77.0.0/16`; la ruta `registro.campus.dpdns.org:8443` es un proxy interno (IP privada `10.77.0.3`), no internet público | ✅ verificado dic-2026 |
 
 ## 3. Riesgos residuales aceptados (consciente)
 
 | # | Riesgo | Justificación / mitigación futura |
 |---|---|---|
-| R-A1 | Cert TLS autofirmado | PoC/VPN; el cert real del ecosistema docente lo resuelve (proc. 01) |
+| R-A1 | ~~Cert TLS autofirmado~~ **resuelto en la URL oficial** | El acceso por `registro.campus.dpdns.org:8443` usa el wildcard Let's Encrypt del proxy; el autofirmado solo queda en el fallback directo `10.77.2.10:9443` |
 | R-A2 | Redis sin autenticación | Solo red Docker interna; no publicado al host ni a la VPN |
-| R-A3 | `verify=False` TLS saliente en INTRANET | Necesario para CA interna/step-ca; en INTERNET se verifica |
+| R-A3 | `verify=False` TLS saliente | Ya no aplica en el modo activo (`APP_ENV_MODE=INTERNET` → `verify=True`); el respaldo INTRANET lo reactiva solo si se vuelve atrás |
 | R-A4 | JWT HS256 en modo STUB | Solo DESARROLLO/PRUEBAS; inalcanzable con IdP real |
 | R-A5 | Rate-limit fail-open | Disponibilidad > rate-limit si Redis cae (decisión documentada) |
-| R-A6 | Cookies `Secure` off en INTRANET | El canal ya es VPN+TLS; el flag se activa en INTERNET |
+| R-A6 | Cookies `Secure` | **Activo** en `APP_ENV_MODE=INTERNET` — solo viajan por HTTPS (la URL oficial ya lo es) |
 | R-A7 | Postgres/Redis/nginx = SPOF | Alcance académico; mejora opcional: Sentinel/réplica (fase0/arquitectura.md) |
 | R-A8 | Datos personales en PoC | Minimización: solo lo necesario para el dominio; política en `docs/politicas/privacidad-datos.md` |
 

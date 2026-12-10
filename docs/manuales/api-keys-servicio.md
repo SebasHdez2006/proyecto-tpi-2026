@@ -135,8 +135,9 @@ Por **canal privado del equipo** (nunca repo, issues ni docs):
 
 1. La clave `svc_...` en claro (una sola vez — no se puede regenerar, solo
    rotar).
-2. La URL base de la API: `https://<dominio>/api/v1` o
-   `https://10.77.2.10:9443/api/v1` (intranet).
+2. La URL base de la API: **`https://registro.campus.dpdns.org:8443/api/v1`**
+   (oficial, cert válido) o fallback `https://10.77.2.10:9443/api/v1`
+   (VPN directa, cert interno — requiere `-k`/CA mkcert en clientes).
 3. El contrato de lo que consumen — manual
    [`apis-ofrecidas.md`](apis-ofrecidas.md) (se les puede entregar impreso
    o por el canal privado).

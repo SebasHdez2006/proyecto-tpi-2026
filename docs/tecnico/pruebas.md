@@ -170,7 +170,8 @@ Los `*.func.js` son funciones `(page) => {...}` ejecutadas con
 La guía de la UES pide que **otros grupos consuman la API** del grupo 2:
 
 1. El equipo del coordinador mantiene el stack arriba en la VPN
-   (`https://10.77.2.10:9443`).
+   (`https://registro.campus.dpdns.org:8443` oficial, o fallback
+   `https://10.77.2.10:9443`).
 2. Otro grupo, conectado a `HUB_GRUPO2` o con ruta a `10.77.2.x`, ejecuta:
    - `GET /api/v1/info` → verifica que responde y rota nodos.
    - `GET /api/v1/health` → redis+postgres ok.
@@ -277,7 +278,7 @@ login fallido por IP; y ausencia de secretos en las respuestas.
 | Smoke E2E | Flujo completo OK en dev | salida `smoke_e2e.sh` |
 | Balanceo | `node_id` rota 4/4/4 en 12 requests | `/api/v1/info` |
 | Sesión entre nodos | `carne_sesion` válida en app1/2/3 | Redis compartido |
-| Stack VPN | `https://10.77.2.10:9443` accesible con cert autofirmado | despliegue real |
+| Stack VPN | `https://registro.campus.dpdns.org:8443` accesible con cert válido vía proxy (fallback `10.77.2.10:9443` autofirmado) | despliegue real |
 | PWA | `manifest` + `sw.js` 200, instalable | build de nginx |
 
 > Las pruebas de carga completas (30 VUs × 5 min) y la inter-grupos formal

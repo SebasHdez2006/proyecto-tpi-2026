@@ -68,18 +68,28 @@ flowchart LR
 | `vpnserver_x64` ocupa :443 del host | ⚠️ hecho físico | nginx corre en 9443; documentado en `deploy/.env` |
 | Firewall de Windows | ✅ endurecido | `scripts/vpn/endurecer-red.ps1` (admin): deshabilita reglas inbound de IIS/RDP/SQL Server/Hyper-V/MSMQ/SoftEther Server/CDP, detiene `simptcp` y W3SVC, y restringe Delivery Optimization a `LocalSubnet`. Postgres local (:5434), sqlservr, SMB (:139/:445) y vpnserver_x64 quedan sin regla allow → bloqueados por defecto |
 | Reglas "Docker Desktop Backend" | ⚠️ `RemoteAddress=Any` | Son reglas especiales "defer to user" que no admiten restricción; son el mecanismo que publica los puertos de la app (9443/8081/8080) — deben aceptar `10.77.0.0/16` |
-| Sin exposición a internet (INTRANET) | ✅ | Solo alcanzable dentro de la VPN del aula |
-| Modo INTERNET (futuro) | ⏳ | Requiere dominio real + cert + abrir puertos en el router del sitio — ver proc. 05 |
+| Sin exposición a internet público | ✅ | Todo es red privada `10.77.0.0/16` — el "modo INTERNET" de la app va tras el proxy del ecosistema, que también es IP privada |
+| Ruta oficial `registro.campus.dpdns.org:8443` | ✅ activa (dic-2026) | Proxy reverso `10.77.0.3` (Caddy) → `10.77.2.10:9443`; TLS `*.campus.dpdns.org` en el proxy |
+| Modo INTERNET completo (`PRODUCCION`+`REAL`+IdP campus) | ⏳ | Falta client OIDC realm `campus` y APIs reales — ver proc. 05 |
 
 ## 5. DNS y nombres
 
 | Nombre | Resuelve a | Uso |
 |---|---|---|
-| `10.77.2.10` | IP VPN del servidor | URL directa del grupo |
+| `registro.campus.dpdns.org:8443` | proxy `10.77.0.3` → `10.77.2.10:9443` | **URL oficial** (nuestro sistema "registro") |
+| `10.77.2.10` | IP VPN fija del servidor | URL directa fallback (`:9443`) |
 | `10.77.2.10.nip.io` | misma IP (wildcard DNS público) | Dominio provisional sin registro |
 | `*.duckdns.org` | IP dinámica | Alternativa si nip.io falla |
+| `idp.campus.dpdns.org:8443` | proxy → Keycloak realm `campus` | IdP institucional (client propio pendiente) |
+| `biblioteca.campus.dpdns.org:8443` | proxy → grupo 4 | `BIBLIOTECA_API_URL` en modo INTERNET |
 | `app.intranet.local` / `app.ejemplo.com` | — | Defaults de los overrides compose |
 | `KC_HOSTNAME` | `http://10.77.2.10:8081` | Issuer OIDC del Keycloak local |
+
+> La zona `campus.dpdns.org` usa **registros puntuales** (sin wildcard
+> DNS): `registro`, `idp`, `biblioteca`, `dns`, `colecturia`,
+> `seminario`, `asignacion`, `email`. El respaldo `*.campus.ues` existe
+> en DNS (`registro.campus.ues` → `10.77.0.2`) pero el nameserver no
+> respondió en la prueba del 09-dic-2026.
 
 ## 6. Qué cambiar si…
 
@@ -88,4 +98,4 @@ flowchart LR
 | La IP VPN del servidor cambia | Reescribir `.env` (launcher lo hace con **Detectar IP**) + `KC_HOSTNAME` + cert | proc. 17, launcher |
 | El 443 queda libre | `HTTPS_PORT=443` en `deploy/.env` | proc. 04 |
 | Se abre un puerto nuevo | Documentarlo aquí + en `inventario.md` §3 + matriz de arriba | esta página |
-| Pasar a INTERNET | `env/.env.internet` + override + dominio/cert reales + reglas de firewall del sitio | proc. 05 |
+| Pasar a INTERNET completo | IdP realm `campus` + APIs reales + `APP_ENTORNO=PRODUCCION` (la ruta TLS ya está cubierta por el proxy) | proc. 05 |

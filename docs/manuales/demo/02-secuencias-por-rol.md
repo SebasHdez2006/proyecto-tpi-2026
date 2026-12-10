@@ -152,8 +152,8 @@ flowchart LR
 
 ### 3.1 Entorno
 
-- Muestra `APP_ENV_MODE=INTRANET`, `APP_ENTORNO`, `NODE_ID`, modo de
-  integración y **salud de cada integración** (Redis, Postgres,
+- Muestra `APP_ENV_MODE=INTERNET`, `APP_ENTORNO` (`PRUEBAS`), `NODE_ID`,
+  modo de integración y **salud de cada integración** (Redis, Postgres,
   Colecturía, Biblioteca).
 - Frase demo: *"Un solo código para internet e intranet — esta pantalla
   es la prueba: todo lo que cambia entre despliegues está en `.env`."*
@@ -192,13 +192,13 @@ Demuestran que el sistema expone APIs consumibles por otros sistemas
 ```sh
 SVC=$(grep '^colecturia_test=' database/secrets/service_credentials.local.txt | cut -d= -f2)
 
-# Cuota mensual de un estudiante (Colecturía consume esto)
-curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
+# Cuota mensual de un estudiante (Colecturía consume esto) — URL oficial
+curl -s https://registro.campus.dpdns.org:8443/api/v1/estudiantes/ST24001/cuota-mensual \
   -H "Authorization: Bearer $SVC"
 
 # Solvencia / multas / datos académicos / vigencia de carné
-curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24075/solvencia -H "Authorization: Bearer $SVC"
-curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24077/multas   -H "Authorization: Bearer $SVC"
+curl -s https://registro.campus.dpdns.org:8443/api/v1/estudiantes/ST24075/solvencia -H "Authorization: Bearer $SVC"
+curl -s https://registro.campus.dpdns.org:8443/api/v1/estudiantes/ST24077/multas   -H "Authorization: Bearer $SVC"
 ```
 
 - Credenciales `svc_<nombre>_<sufijo>` en
@@ -212,12 +212,12 @@ curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24077/multas   -H "Authoriz
 ## 6. Balanceo y resiliencia (comandos)
 
 ```sh
-# Rotación de nodos
-for i in 1 2 3 4 5 6; do curl -k https://10.77.2.10:9443/api/v1/info; echo; done
+# Rotación de nodos (URL oficial — sin -k)
+for i in 1 2 3 4 5 6; do curl -s https://registro.campus.dpdns.org:8443/api/v1/info; echo; done
 
 # Tumbar un nodo en vivo
 cd deploy && docker compose stop app2
-curl -k https://10.77.2.10:9443/api/v1/info   # sigue app1/app3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info   # sigue app1/app3
 docker compose start app2
 ```
 

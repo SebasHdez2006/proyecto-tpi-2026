@@ -288,11 +288,16 @@ sola máquina — el equipo del coordinador en la VPN.
   (`g2_david_hernandez` → hub `HUB_GRUPO2`) que le da la IP `10.77.2.10`, y
   el **servidor** SoftEther local (`vpnserver_x64`) que ocupa el puerto 443 →
   por eso la app publica HTTPS en **9443**.
-- La app Docker publica `8080` (redirect) y `9443` (TLS) en la IP VPN; el
-  resto del grupo entra por `https://10.77.2.10:9443`.
-- El DNS de la VPN (`10.77.0.2`, Technitium) resuelve tanto la zona
-  `campus.dpdns.org` como dominios externos → la app podría usar un FQDN
-  interno cuando el docente asigne el subdominio.
+- La app Docker publica `8080` (redirect) y `9443` (TLS) en la IP VPN fija
+  `10.77.2.10`; el resto del grupo entra por
+  **`https://registro.campus.dpdns.org:8443`** — el proxy reverso del
+  ecosistema (`10.77.0.3`, Caddy) que termina el TLS `*.campus.dpdns.org`
+  y reenvía a `10.77.2.10:9443` (fallback directo: `:9443` con cert
+  interno).
+- El DNS de la VPN (`10.77.0.2`, Technitium) resuelve la zona
+  `campus.dpdns.org` (registros puntuales por sistema) y también dominios
+  externos → los nombres `*.campus.dpdns.org` ya son los oficiales del
+  ecosistema.
 
 **Documentos relacionados.** Guía de la prueba y requisitos del docente en
 [`vpn/`](../vpn/); despliegue realizado en

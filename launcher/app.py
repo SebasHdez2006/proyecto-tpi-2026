@@ -101,7 +101,7 @@ FIELDS = {
         ("vpncmd",        "Ruta vpncmd.exe",              r"C:\Program Files\SoftEther VPN Client\vpncmd.exe"),
     ],
     "internet": [
-        ("dominio",       "Dominio público",              "registro-g2.campus.dpdns.org"),
+        ("dominio",       "Dominio público",              "registro.campus.dpdns.org"),
         ("idp_url",       "URL base del IdP",             "https://idp.campus.dpdns.org:8443"),
         ("realm",         "Realm OIDC",                   "campus"),
         ("client_id",     "Client ID OIDC",               "registro-g2"),

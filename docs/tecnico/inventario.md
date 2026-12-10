@@ -15,7 +15,7 @@
 | `app3` | idem | `8000` | API REST nodo 3 | ✅ |
 | `postgres` | `postgres:16-alpine` | `5432` (sin publicar; `55432` en dev) | 12 tablas + migraciones Alembic | ✅ |
 | `redis` | `redis:7-alpine` (`--appendonly yes`) | `6379` (sin publicar; `57379` en dev) | Sesiones, rate-limit, `jti` revocados | ✅ |
-| `keycloak` | `quay.io/keycloak/keycloak:26.0.7` (perfil `idp`) | `8080→8081` | IdP OIDC del realm `tpi115` (solo INTRANET) | ✅ |
+| `keycloak` | `quay.io/keycloak/keycloak:26.0.7` (perfil `idp`) | `8080→8081` | IdP OIDC del realm `tpi115` (login actual; el del campus `idp.campus.dpdns.org:8443` está pendiente) | ✅ |
 | `monitor` | FastAPI (contenedor efímero `tpi115-monitor` vía `ops monitor`, o host) | `8090` (127.0.0.1) | Panel CRUD de cuentas/objetos + sync OIDC + tokens k6 + vista Consumo (`consumo_api`) | ✅ herramienta |
 | `launcher` | tkinter local (host) | — | GUI de arranque del servidor (proc. 17) | ✅ herramienta |
 | `vpnserver_x64` | SoftEther VPN Server (host) | `443` + puertos VPN | VPN local del equipo (ocupa el 443 → nginx usa 9443) | ✅ host |
@@ -38,15 +38,17 @@
 
 | Acceso | URL | Notas |
 |---|---|---|
-| App (grupo, VPN) | `https://10.77.2.10:9443` | IP VPN del servidor; cert autofirmado |
+| App (oficial — proxy ecosistema) | `https://registro.campus.dpdns.org:8443` | Wildcard Let's Encrypt del proxy `10.77.0.3`; VPN requerida (IP privada); **modo INTERNET+PRUEBAS** |
+| App (grupo, VPN directa) | `https://10.77.2.10:9443` | Fallback: nginx directo, cert interno autofirmado/mkcert |
 | App (localhost servidor) | `https://localhost:9443` | Desde el propio equipo |
 | App (dev local) | `https://localhost` / `:8443` según compose | Override `dev` |
 | Redirect HTTP | `http://…:8080` → 301 a `:9443` | — |
 | API docs | `https://<host>/api/docs` | OpenAPI Swagger UI |
 | Health | `/api/v1/health` · `/api/v1/info` · `/nginx-health` | Verificación |
-| Keycloak | `http://<IP-VPN>:8081` (admin `/admin`) | Solo perfil `idp` |
+| Keycloak local | `http://10.77.2.10:8081` (admin `/admin`) | Solo perfil `idp`, realm `tpi115` |
+| IdP campus (pendiente) | `https://idp.campus.dpdns.org:8443/realms/campus` | Realm institucional — falta client propio |
 | Monitor CRUD | `http://localhost:8090` | Solo host |
-| Dominios alternos | `10.77.2.10.nip.io`, DuckDNS | DNS wildcard / dinámico |
+| Dominios alternos | `10.77.2.10.nip.io`, `registro-g2.duckdns.org` | Provisionales — ya no oficiales |
 
 ## 5. Versiones clave del stack
 

@@ -1,9 +1,14 @@
 # Manual de conexiones — cómo conectarse, paso a paso
 
 > Todas las vías por las que se puede llegar al sistema, **cómo se hacen**
-> y qué se necesita en cada caso. Hoy el sistema corre en modo **INTRANET**
-> (solo dentro de la VPN del grupo); el modo **INTERNET** está documentado
-> como el camino futuro (§4) — mismo código, solo cambia la configuración.
+> y qué se necesita en cada caso. El sistema corre en modo **INTERNET +
+> PRUEBAS** (dic-2026): la URL oficial es
+> `https://registro.campus.dpdns.org:8443` — el proxy reverso del
+> ecosistema (`10.77.0.3`, cert `*.campus.dpdns.org` válido) reenvía a
+> nuestro nginx. **Sigue requiriendo VPN**: las IPs `10.77.x.x` son
+> privadas — lo que cambió es la configuración de la app, no la
+> exposición. El acceso directo `https://10.77.2.10:9443` queda como
+> fallback.
 >
 > Complementos: [`despliegue.md`](despliegue.md) (operación del stack),
 > [`../procedimientos/12-acceso-app.md`](../procedimientos/12-acceso-app.md)
@@ -15,13 +20,18 @@
 
 ```
                         ┌─────────────────────────────────────┐
+                        │   Proxy reverso del ecosistema      │
+   VPN (cualquier hub)─►│   10.77.0.3 :8443                   │
+   red plana 10.77/16   │   TLS *.campus.dpdns.org (LE)       │
+                        │        │ registro.campus.dpdns.org   │
+                        └────────┼────────────────────────────┘
+                                 ▼
+                        ┌─────────────────────────────────────┐
                         │   PC coordinador 10.77.2.10        │
                         │   (servidor Docker)                 │
                         │                                     │
-  Internet público ────►│  ❌ NO HAY RUTA (modo INTRANET)     │
-                        │                                     │
-  VPN HUB_GRUPO2 ──────►│  nginx :9443/:8080 ──► app1/2/3     │
-  (10.77.2.x)           │                     ──► postgres    │
+   Acceso directo ─────►│  nginx :9443/:8080 ──► app1/2/3     │
+   10.77.2.10:9443      │                     ──► postgres    │
                         │                     ──► redis       │
                         │                     ──► keycloak:8081│
                         └─────────────────────────────────────┘
@@ -36,19 +46,21 @@ flowchart LR
         MOVIL["Teléfono<br/>(VPN móvil → PWA)"]
         COORD["PC coordinador<br/>(localhost, sin VPN)"]
         OTROS["Otros sistemas campus<br/>(Colecturía, Biblioteca…)"]
-        PUB["Internet público<br/>(futuro — no desplegado)"]
     end
-    subgraph Red["VPN HUB_GRUPO2 — 10.77.2.x"]
+    subgraph Red["VPN / red plana 10.77.0.0/16"]
+        PROXY["Proxy ecosistema 10.77.0.3<br/>registro.campus.dpdns.org:8443"]
         NGX["nginx :9443 (TLS)<br/>:8080 → redirect"]
         APPS["app1 · app2 · app3 :8000"]
         DATOS["postgres :5432 · redis :6379"]
         KC["keycloak :8081 (perfil idp)"]
     end
-    PC -->|"VPN SoftEther"| NGX
-    MOVIL -->|"VPN SoftEther"| NGX
+    PC -->|"VPN SoftEther"| PROXY
+    MOVIL -->|"VPN SoftEther"| PROXY
+    OTROSGRUPO["Cualquier equipo 10.77.x.x<br/>(otros grupos)"] -.->|"misma URL"| PROXY
     COORD -->|"sin VPN"| NGX
+    PC -->|"directo :9443"| NGX
+    PROXY -->|"→ 10.77.2.10:9443"| NGX
     OTROS -->|"API Bearer svc_…"| APPS
-    PUB -.->|"sin ruta hoy"| NGX
     NGX --> APPS
     APPS --> DATOS
     APPS -.->|"canje OIDC"| KC
@@ -56,18 +68,21 @@ flowchart LR
 
 | Quién se conecta | Desde dónde | Vía | Estado |
 |---|---|---|---|
-| Integrante del grupo | Su PC / laptop | VPN SoftEther → `https://10.77.2.10:9443` | ✅ hoy |
-| Integrante del grupo | Su teléfono | VPN SoftEther móvil → misma URL → PWA | ✅ hoy |
+| Cualquier equipo de la malla | VPN (cualquier hub `10.77.x.x`) | `https://registro.campus.dpdns.org:8443` (proxy, cert válido) | ✅ **oficial** |
+| Integrante del grupo | Su PC / laptop | VPN SoftEther → `https://10.77.2.10:9443` directo | ✅ fallback |
+| Integrante del grupo | Su teléfono | VPN SoftEther móvil → URL oficial → PWA | ✅ hoy |
 | Coordinador / admin | El propio PC servidor | `https://localhost:9443` (sin VPN) | ✅ hoy |
-| Otro sistema (Colecturía…) | Dentro de la red campus | API `Bearer svc_…` | ✅ hoy |
-| Docente / cualquier internet | Fuera de la VPN | `https://<dominio>/` | ❌ futuro (§4) |
+| Otro sistema (Colecturía…) | Dentro de la red campus | API `Bearer svc_…` (idealmente por `*.campus.dpdns.org:8443`) | ✅ hoy |
+| Docente / cualquier internet público | Fuera de la VPN | — | ❌ sin ruta (el proxy es IP privada) |
 
 ---
 
-## 1. INTRANET — conexión de un integrante del grupo (la de todos los días)
+## 1. Conexión de un integrante del grupo (la de todos los días)
 
 Es la conexión principal: **VPN primero, app después**. Sin VPN no hay ruta
-a `10.77.2.x` — la app no existe para internet público.
+ni al proxy `10.77.0.3` ni a `10.77.2.x` — la app no existe para internet
+público. Sirve **cualquier hub** de la VPN UES (la red es plana
+`10.77.0.0/16`), aunque `HUB_GRUPO2` es el del equipo.
 
 ### Paso 1 — Instalar el cliente SoftEther (una sola vez)
 
@@ -111,21 +126,33 @@ En SoftEther VPN Client: **Add VPN Connection** (doble clic) y llenar:
 
 ### Paso 4 — Abrir la app
 
+**URL oficial** (recomendada — cert válido, sin advertencias):
+
+```
+https://registro.campus.dpdns.org:8443
+```
+
+Pasa por el proxy reverso del ecosistema (`10.77.0.3`) que reenvía a
+`10.77.2.10:9443`. Como el cert es el wildcard Let's Encrypt del campus,
+**no hay pantalla de "No es seguro"** en ningún dispositivo.
+
+**Fallback directo** (misma app, cert autofirmado → aceptar una vez):
+
 ```
 https://10.77.2.10:9443
 ```
 
-- El navegador mostrará **"No es seguro"** por el certificado autofirmado
-  (el cert cubre `localhost`, no la IP). Es normal: **Avanzado →
-  Continuar** una vez por dispositivo.
-- Alternativas equivalentes: `https://10.77.2.10.nip.io:9443`,
-  `https://registro-g2.duckdns.org:9443`.
 - `http://10.77.2.10:8080` también funciona — nginx redirige a :9443.
+- `https://10.77.2.10.nip.io:9443` sigue resolviendo como dominio
+  provisional (no usar `registro-g2.duckdns.org` — era provisional y ya
+  no es la URL oficial).
 
-> **Si `10.77.2.10` no responde**: el PC del coordinador reconectó la VPN
-> y el DHCP le dio otra IP. La URL nueva es `https://10.77.2.<nueva>:9443`
-> — se verifica con `ipconfig` en el equipo servidor y se avisa al grupo
-> (`../manuales/riesgos.md` §2.4).
+> **Si `10.77.2.10` no responde** (por la URL directa): el PC del
+> coordinador tiene IP fija `10.77.2.10` por el esquema docente — si aun
+> así falla, es que el servidor está apagado o Docker cayó
+> (`../manuales/riesgos.md` §1, §2). Si el **proxy** `registro.campus.*`
+> no responde pero la directa sí, el problema es del ecosistema — avisar
+> al docente.
 
 ### Paso 5 — Iniciar sesión (OIDC)
 
@@ -146,16 +173,19 @@ https://10.77.2.10:9443
 
 ```bat
 :: 1. VPN conectada?
-ipconfig | findstr "10.77.2"
+ipconfig | findstr "10.77"
 
-:: 2. La app responde? (desde el mismo equipo, con VPN)
-curl -k https://10.77.2.10:9443/api/v1/health     :: {"status":"ok"}
-curl -k https://10.77.2.10:9443/api/v1/info       :: node_id app1/2/3
+:: 2. La app responde? (URL oficial — sin -k, cert válido)
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   :: {"status":"ok"}
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info     :: node_id app1/2/3
+
+:: 3. (fallback) la directa también
+curl -k https://10.77.2.10:9443/api/v1/health
 ```
 
 ---
 
-## 2. INTRANET — desde el PC del coordinador (el servidor mismo)
+## 2. Desde el PC del coordinador (el servidor mismo)
 
 El equipo `10.77.2.10` **es la máquina donde corre Docker**. No necesita
 VPN para entrar a sí mismo:
@@ -166,10 +196,13 @@ VPN para entrar a sí mismo:
 | `http://localhost:8080` | Redirect → :9443 |
 
 > **Por qué 9443 y no 443**: este PC ejecuta **dos** roles SoftEther —
-> el *cliente* (usuario `g2_david_hernandez`, da la IP .100) y un
-> *servidor* local (`vpnserver_x64`) que **ocupa el puerto 443** del
-> host. Por eso nginx publica en `HTTPS_PORT=9443`. Si ese proceso se
-> detiene, se puede liberar el 443 (`../manuales/riesgos.md` §6.3).
+> el *cliente* (usuario `g2_david_hernandez`) y un *servidor* local
+> (`vpnserver_x64`) que **ocupa el puerto 443** del host. Por eso nginx
+> publica en `HTTPS_PORT=9443`. Si ese proceso se detiene, se puede
+> liberar el 443 (`../manuales/riesgos.md` §6.3).
+>
+> La IP `10.77.2.10` es **fija** (esquema docente dic-2026 — DHCP solo
+> en rango .100+), así que la URL directa no cambia al reconectar.
 
 En este equipo también corre el **Keycloak** del login OIDC:
 
@@ -184,20 +217,24 @@ La consola admin pide `admin` + la clave bootstrap
 
 ---
 
-## 3. INTRANET — desde el teléfono (PWA)
+## 3. Desde el teléfono (PWA)
 
 1. Instalar el **cliente SoftEther VPN** en el teléfono (Play Store /
    App Store) y crear la misma conexión: `vpn-ues.vpnazure.net:443`,
    hub `HUB_GRUPO2`, tu `g2_*`.
 2. Conectar la VPN en el teléfono.
-3. Abrir `https://10.77.2.10:9443` en el navegador → aceptar el cert.
+3. Abrir **`https://registro.campus.dpdns.org:8443`** en el navegador —
+   **sin advertencia de certificado** (el wildcard del campus es válido).
+   (La directa `https://10.77.2.10:9443` también funciona pero pide
+   aceptar el autofirmado.)
 4. **Instalar la PWA**: "Agregar a pantalla de inicio" / "Instalar app" →
    ícono **"Carné UES"** que abre a pantalla completa.
 5. La PWA funciona **offline para lecturas** (caché NetworkFirst ~5 min);
    las escrituras requieren conexión (ver `usuario.md` §8).
 
 > El teléfono y el PC pueden estar conectados a la **misma VPN a la vez** —
-> cada uno recibe su propia IP `10.77.2.x` y ambos llegan a `.100`.
+> cada uno recibe su propia IP `10.77.2.x` y ambos llegan a `.10` (y a la
+> URL del proxy).
 
 ---
 
@@ -223,56 +260,44 @@ curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
 
 | Servicio | URL | Estado |
 |---|---|---|
+| **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | ✅ proxy → `10.77.2.10:9443` |
 | DNS Technitium (admin) | `https://dns.campus.dpdns.org:5380` | ✅ dentro de la VPN |
-| Keycloak institucional | `https://idp.campus.dpdns.org:8443` | ✅ realm `campus` (pendiente integración) |
-| App de referencia docente | `https://registro.campus.dpdns.org:8443` | ✅ referencia del ecosistema |
+| Keycloak institucional | `https://idp.campus.dpdns.org:8443` | ✅ realm `campus` (pendiente integración — hoy login = Keycloak local) |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ✅ INT-02 en REAL (cuando el grupo 4 esté arriba) |
 
 Estos se alcanzan **solo con la VPN conectada** — el DNS `10.77.0.2`
 (Teknitium) resuelve la zona `campus.dpdns.org` y también dominios
-externos (verificado con nip.io/DuckDNS).
+externos (nip.io/DuckDNS verificados; hoy se usan los nombres
+`*.campus.dpdns.org` del ecosistema).
 
 ---
 
-## 5. INTERNET — el modo futuro (aún no desplegado)
+## 5. "INTERNET" — estado actual y camino a exposición real
 
-Hoy **no existe acceso público**: la app vive en `10.77.2.x`, red privada
-de la VPN. Para exponerla a internet se necesita que el docente entregue
-los recursos del ecosistema (solicitados — proc. `01`):
+**Activo desde dic-2026**: la app corre con `APP_ENV_MODE=INTERNET` +
+`APP_ENTORNO=PRUEBAS` tras el proxy `registro.campus.dpdns.org:8443`
+(cookies `Secure`, verify TLS saliente, cert válido). **Pero el alcance
+sigue siendo la VPN**: el proxy es una IP privada `10.77.0.3` y los
+nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 
-| Recurso | Para qué |
+### Lo que falta para internet público real
+
+| Recurso | Estado |
 |---|---|
-| Subdominio `registro-g2.campus.dpdns.org` + registro DNS | URL pública con nombre |
-| Certificado TLS válido para ese dominio | Sin advertencia de "no seguro" |
-| Cliente OIDC en el IdP institucional (`campus`) | Login real con usuarios del campus |
-| APIs reales de Colecturía/Biblioteca/Progrado | `INTEGRACION_MODO=REAL` |
+| URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido) |
+| Cliente OIDC en el IdP institucional (`campus`) | ⏳ pendiente del docente — hoy Keycloak local `tpi115` |
+| APIs reales de Colecturía/Catálogos/Progrado | ❌ no existen → `APP_ENTORNO=PRODUCCION` prohibido aún |
+| IP pública / NAT para el proxy o el servidor | ❌ infraestructura del docente |
 
-### Cómo quedaría la conexión (paso a paso cuando llegue)
+### Si algún día se expone a internet público (config, cero código)
 
-**Cualquier persona con internet** → `https://registro-g2.campus.dpdns.org`
-→ nginx :443 → app — sin VPN, sin IP privada.
-
-La migración es **100% configuración, cero código**:
-
-1. **DNS**: registro `A` del subdominio → IP pública del servidor (vía API
-   Technitium o panel del docente).
-2. **Certificado**: instalar `server.crt`/`server.key` reales en
-   `deploy/certs/` (el entrypoint solo genera autofirmado si faltan).
-3. **`deploy/.env`**: `DOMAIN=registro-g2.campus.dpdns.org`,
-   `HTTPS_PORT=443` si el 443 queda libre.
-4. **`deploy/env/.env`**: `APP_ENV_MODE=INTERNET` (cookies `Secure` +
-   verificación TLS estricta), `APP_ENTORNO=PRODUCCION`,
-   `INTEGRACION_MODO=REAL`, `AUTH_ISSUER`/`AUTH_JWKS_URL`/
-   `IDENTIDAD_API_URL` del IdP institucional, tokens de las APIs reales,
-   `CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org`.
-5. **Keycloak/IdP**: registrar el cliente `carne-pwa` con redirect URIs
-   `https://registro-g2.campus.dpdns.org/` (+ `:9443/` si se mantiene el
-   puerto) — en el realm `campus`, no en el `tpi115` local.
-6. **Levantar**:
-   ```sh
-   docker compose -f docker-compose.yml -f docker-compose.internet.yml up -d --build
-   ```
-7. **Verificar**: `curl https://registro-g2.campus.dpdns.org/api/v1/health`
-   (sin `-k` — el cert ya es válido) + login OIDC institucional.
+1. **`deploy/env/.env`**: `APP_ENV_MODE=INTERNET` (ya), `APP_ENTORNO=PRODUCCION`
+   (solo cuando todo sea REAL), `INTEGRACION_MODO=REAL` + URLs/tokens,
+   `AUTH_*`/`IDENTIDAD_API_URL` del IdP `campus`, `CORS_ALLOWED_ORIGINS`.
+2. **Keycloak/IdP**: registrar el cliente con las redirect URIs públicas
+   exactas (esquema + host + puerto + path).
+3. **Levantar**: `docker compose up -d --build` (o el override
+   `.internet.yml` si hay dominio propio).
 
 > ⚠️ En `APP_ENTORNO=PRODUCCION` el modo STUB queda **prohibido**: sin IdP
 > ni APIs reales la app responde 503 a propósito (es una protección, no un
@@ -280,15 +305,15 @@ La migración es **100% configuración, cero código**:
 
 ### Diferencias intranet vs internet (resumen)
 
-| Aspecto | INTRANET (hoy) | INTERNET (futuro) |
-|---|---|---|
-| Alcance | Solo dentro de `HUB_GRUPO2` / localhost | Cualquier internet |
-| URL | `https://10.77.2.10:9443` (IP) | `https://registro-g2.campus.dpdns.org` |
-| Certificado | Autofirmado/mkcert (advertencia) | Válido (Let's Encrypt / CA campus) |
-| Login | Keycloak local `tpi115` (STUB de respaldo) | IdP institucional `campus` |
-| Integraciones | `STUB` (`stubs_map.json`) | `REAL` (APIs del campus) |
-| Cookies | `Secure` según `APP_ENV_MODE` | `Secure` siempre |
-| Puerto | 9443 (443 ocupado por vpnserver local) | 443 limpio |
+| Aspecto | ANTES (INTRANET) | AHORA (INTERNET+PRUEBAS) | Internet público (pendiente) |
+|---|---|---|---|
+| Alcance | Solo VPN `HUB_GRUPO2` / localhost | Toda la malla VPN `10.77.0.0/16` vía proxy | Cualquier internet |
+| URL | `https://10.77.2.10:9443` (IP) | `https://registro.campus.dpdns.org:8443` (oficial) + directa `:9443` | URL pública del dominio |
+| Certificado | Autofirmado/mkcert (advertencia) | Let's Encrypt `*.campus.dpdns.org` (proxy) | Ídem o propio |
+| Login | Keycloak local `tpi115` (STUB de respaldo) | Keycloak local `tpi115` | IdP institucional `campus` |
+| Integraciones | `STUB` + BIBLIOTECA REAL por IP | `STUB` + BIBLIOTECA REAL por dominio campus | `REAL` (APIs del campus) |
+| Cookies | `Secure` off | `Secure` **on** | `Secure` on |
+| `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRUEBAS | PRODUCCION |
 
 ---
 
@@ -297,8 +322,9 @@ La migración es **100% configuración, cero código**:
 | Síntoma | Causa probable | Dónde está el detalle |
 |---|---|---|
 | VPN conecta pero no hay IP `10.77.x.x` | Virtual Hub mal elegido o adaptador no creado | §1 paso 2–3 |
-| `10.77.2.10` no responde para todos | IP del servidor cambió / PC apagado / Docker caído | `riesgos.md` §1, §2.4 |
-| "No seguro" en el navegador | Cert autofirmado (no cubre la IP) | §1 paso 4 — normal, aceptar una vez |
+| `registro.campus.dpdns.org:8443` no responde | Proxy del ecosistema caído / DNS interno | Probar la directa `10.77.2.10:9443`; si responde, avisar al docente |
+| `10.77.2.10` no responde para todos | PC apagado / Docker caído (la IP ya es fija) | `riesgos.md` §1 |
+| "No seguro" en el navegador | Solo por la URL **directa** `10.77.2.10:9443` (autofirmado) | Usar la oficial `registro.campus.dpdns.org:8443` — cert válido |
 | En `localhost:9443` no hay advertencia | El cert sí cubre localhost | §2 |
 | Login OIDC no vuelve a la app | Redirect URI no registrada / Keycloak caído | `riesgos.md` §4; `proc. 12` §6 |
 | Quiero entrar sin VPN desde otro equipo | No hay ruta a `10.77.2.x` | Solo VPN `HUB_GRUPO2` o IP fija (proc. 04 §2) |

@@ -2,7 +2,9 @@
 
 > Secuencias listas para mostrar el sistema en la defensa o una demo.
 > Todo lo de aquí está verificado contra el despliegue real en
-> `https://10.77.2.10:9443` (VPN `HUB_GRUPO2`).
+> **`https://registro.campus.dpdns.org:8443`** (proxy del ecosistema,
+> cert válido — VPN requerida) con fallback directo
+> `https://10.77.2.10:9443`.
 
 ## Archivos
 
@@ -19,11 +21,14 @@
 ## Acceso
 
 1. Conectar la **VPN SoftEther**: servidor `vpn-ues.vpnazure.net:443`,
-   hub `HUB_GRUPO2`, usuario `g2_*` del grupo.
-2. Abrir `https://10.77.2.10:9443` (aceptar el cert mkcert una vez por
-   dispositivo, o instalar la CA `deploy/certs/mkcert-rootCA.pem`).
-   Alternativas: `https://registro-g2.duckdns.org:9443`,
-   `https://10.77.2.10.nip.io:9443`.
+   hub `HUB_GRUPO2`, usuario `g2_*` del grupo (cualquier hub de la malla
+   sirve para llegar al proxy).
+2. Abrir **`https://registro.campus.dpdns.org:8443`** — cert válido del
+   ecosistema, **sin advertencias**. Fallback directo:
+   `https://10.77.2.10:9443` (aceptar el cert autofirmado una vez, o
+   instalar la CA `deploy/certs/mkcert-rootCA.pem`).
+   `https://10.77.2.10.nip.io:9443` sigue resolviendo como provisional
+   (el viejo `registro-g2.duckdns.org` ya no es la URL oficial).
 3. Tocar **"Iniciar sesión con tu cuenta institucional"** → Keycloak local
    (`10.77.2.10:8081`) → usuario y clave → vuelve autenticado.
 
@@ -77,8 +82,8 @@ ejemplo de renovación.
 ```sh
 ipconfig | findstr "10.77"                                    # VPN conectada
 cd deploy && docker compose -f docker-compose.yml ps           # todo healthy
-curl -k https://10.77.2.10:9443/api/v1/health                 # {"status":"ok"}
-curl -k https://10.77.2.10:9443/api/v1/info                   # rota app1/2/3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"} (oficial)
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # rota app1/2/3
 # Keycloak arriba (login OIDC):
 docker compose ps | findstr keycloak
 ```
@@ -90,7 +95,8 @@ Mapa de activos para la demo:
 ```mermaid
 flowchart LR
     subgraph acceso["Acceso"]
-        VPN["VPN HUB_GRUPO2<br/>g2_*"] --> URL["https://10.77.2.10:9443"]
+        VPN["VPN (cualquier hub)<br/>red plana 10.77.0.0/16"] --> PROXY["Proxy ecosistema<br/>registro.campus.dpdns.org:8443"]
+        PROXY --> URL["https://10.77.2.10:9443<br/>(backend nginx)"]
     end
     subgraph oidc["Cuentas OIDC (realm tpi115)"]
         OE["oidc.estudiante"] --> RO1["ESTUDIANTE → OIDCEST01"]

@@ -1,6 +1,9 @@
 # Guion de la defensa (~15–20 min)
 
-> Demo en vivo del sistema desplegado en `https://10.77.2.10:9443`.
+> Demo en vivo del sistema desplegado en
+> **`https://registro.campus.dpdns.org:8443`** (URL oficial — proxy del
+> ecosistema con cert válido) y `https://10.77.2.10:9443` (directa,
+> fallback con advertencia de cert).
 > Las cuentas OIDC y sus claves están en [`README.md`](README.md) §Cuentas
 > (las claves reales en `secrets/credenciales.md` §4). Si el IdP falla, ver
 > [`03-plan-b.md`](03-plan-b.md).
@@ -11,8 +14,9 @@
 ipconfig | findstr "10.77"                                   # VPN conectada
 cd deploy && docker compose -f docker-compose.yml ps          # 6 contenedores
 docker compose ps | findstr keycloak                          # IdP arriba
-curl -k https://10.77.2.10:9443/api/v1/health                # {"status":"ok"}
-curl -k https://10.77.2.10:9443/api/v1/info                  # node_id app1/2/3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health      # {"status":"ok"}
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info        # node_id app1/2/3
+curl -k https://10.77.2.10:9443/api/v1/health                    # fallback directo
 ```
 
 Ten a la mano:
@@ -64,15 +68,15 @@ Mostrar `docs/tecnico/arquitectura.md` o el diagrama:
 ## Acto 3 — Balanceo y resiliencia (3 min)
 
 ```sh
-# Repetir varias veces — node_id rota app1/app2/app3
-for i in 1 2 3 4 5 6; do curl -k https://10.77.2.10:9443/api/v1/info; echo; done
+# Repetir varias veces — node_id rota app1/app2/app3 (por la URL oficial)
+for i in 1 2 3 4 5 6; do curl -s https://registro.campus.dpdns.org:8443/api/v1/info; echo; done
 ```
 
 Luego (impacto alto, opcional):
 ```sh
 cd deploy
 docker compose stop app2
-curl -k https://10.77.2.10:9443/api/v1/info   # sigue app1/app3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info   # sigue app1/app3
 docker compose start app2
 ```
 
@@ -123,7 +127,8 @@ Recorrer el ciclo del carné (detalle por rol en
   (deuda), `ST24078` (timeout) en el expediente/elegibilidad. **Biblioteca
   ya va en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA`, dic-2026): los
   titulares sintéticos `EST-001` (solvente) y `EST-002` (multa 12.5)
-  consultan la API verdadera del grupo 4 en `10.77.4.10:9443` — se puede
+  consultan la API verdadera del grupo 4 en
+  `biblioteca.campus.dpdns.org:8443` — se puede
   mostrar el contraste STUB/REAL en vivo.
 - **APIs para otros equipos**: `GET /estudiantes/{id}/cuota-mensual` con
   `Bearer svc_...` — demuestra consumo de API por otro equipo (requisito).
@@ -133,16 +138,21 @@ Recorrer el ciclo del carné (detalle por rol en
 
 ```sh
 # Verificación pública del carné (sin auth) — si hay uno emitido:
-curl -k https://10.77.2.10:9443/api/v1/carnes/<CODIGO>/verificacion
+curl -s https://registro.campus.dpdns.org:8443/api/v1/carnes/<CODIGO>/verificacion
 ```
 
 ## Acto 8 — Despliegue real en la VPN (2 min)
 
-- Corre en `https://10.77.2.10:9443` dentro de la VPN del aula — no es localhost.
-- Que **otro equipo** (celular del compañero) entre con su usuario VPN.
-- Mencionar el ecosistema `campus.dpdns.org` (Keycloak institucional +
-  DNS Technitium + cert) ya solicitado al docente — el código soporta
-  ambos IdPs cambiando solo `.env` (proc. 01).
+- Corre en `https://registro.campus.dpdns.org:8443` — el **proxy reverso
+  del ecosistema** (`10.77.0.3`, Caddy) termina el TLS con el wildcard
+  Let's Encrypt `*.campus.dpdns.org` y reenvía a nuestro nginx
+  `10.77.2.10:9443`. Modo `APP_ENV_MODE=INTERNET`+`PRUEBAS`: cookies
+  `Secure`, verify TLS saliente.
+- Que **otro equipo** (celular del compañero, incluso de otro grupo de la
+  malla `10.77.0.0/16`) entre por la misma URL oficial.
+- El ecosistema `campus.dpdns.org` ya está operativo como acceso (proxy +
+  DNS + cert); lo pendiente del docente es solo el **cliente OIDC en el
+  realm `campus`** para el IdP institucional (proc. 01).
 
 ## Respuestas a preguntas probables
 
@@ -156,8 +166,8 @@ curl -k https://10.77.2.10:9443/api/v1/carnes/<CODIGO>/verificacion
 | "¿Cómo evitan sobreventa de cupos?" | `UPDATE … WHERE cupos_ocupados < cupo_max` atómico — el último cupo lo gana uno solo (probado con k6 PNF-01). |
 | "¿Cómo se autentican los otros sistemas?" | `Bearer svc_...` contra `clientes_servicio` con hash Argon2id; el secreto nunca está en la BD en claro. |
 | "¿Y si el IdP institucional no existe?" | Hoy usamos un Keycloak propio en Docker (mismo flujo OIDC real). Cuando el docente entregue el del campus, solo cambian las URLs en `.env`. |
-| "¿Por qué autofirmado/mkcert?" | Es la PoC en VPN; el cert real viene del ecosistema campus (ya solicitado). mkcert da confianza local sin advertencia. |
-| "¿Escalaron a producción?" | No — es PoC académica. Los puntos de producción (cert válido, IdP institucional, backups, migraciones) están documentados en `manuales/riesgos.md` y `manuales/despliegue.md`. |
+| "¿Por qué autofirmado/mkcert?" | Solo para el acceso **directo** `10.77.2.10:9443` (fallback); la URL oficial ya sale por el proxy del ecosistema con cert Let's Encrypt válido — no hubo que gestionar DNS/cert propios. |
+| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy; `PRODUCCION`+`REAL` queda pendiente de que existan las APIs reales de los otros grupos (sin ellas daría 503 a propósito). Cert propio/IdP institucional/backups/migraciones documentados en `manuales/riesgos.md` y `manuales/despliegue.md`. |
 | "¿Qué pasa si se cae la VPN o el PC?" | La app solo vive en la VPN del aula; el PC del coordinador es el servidor. Mitigaciones documentadas en `manuales/riesgos.md` (IP fija, suspensión off, dumps). |
 
 ## Plan B exprés (si algo falla en vivo)

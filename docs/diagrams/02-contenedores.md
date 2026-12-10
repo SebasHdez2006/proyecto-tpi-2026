@@ -67,9 +67,11 @@ flowchart TB
   Postgres y Redis **no publican puertos** al host en despliegue; solo el
   override `docker-compose.dev.yml` los expone (`55432`, `57379`) para seed
   y tests.
-- **Keycloak** solo existe con `--profile idp` (modo INTRANET). En modo
-  INTERNET el IdP es el institucional del campus (pendiente del docente) o
-  se opera en STUB solo fuera de producción.
+- **Keycloak** local solo existe con `--profile idp` — es el IdP del login
+  actual (realm `tpi115`). En el modo INTERNET activo el tráfico sale por
+  el proxy del ecosistema (`registro.campus.dpdns.org:8443`); el IdP del
+  campus (`idp.campus.dpdns.org:8443`, realm `campus`) sigue pendiente del
+  docente — sin él se opera STUB solo fuera de producción.
 - `monitor/` se lanza como contenedor efímero `tpi115-monitor` dentro de la
   red `backend` (`ops monitor`, botón del launcher o `Monitor.bat`; también
   puede correr en el host con `python monitor/app.py`) — panel local de

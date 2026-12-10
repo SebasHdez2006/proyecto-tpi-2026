@@ -16,15 +16,18 @@
 ## 1. Acceso y conexión
 
 **¿Cuál es la URL de la app?**
-`https://10.77.2.10:9443` desde cualquier equipo con la VPN
-`HUB_GRUPO2` conectada. En el servidor mismo también funciona
-`https://localhost:9443`. Si la IP cambió, el launcher la detecta
-(proc. 17). → [conexiones.md](conexiones.md), [12-acceso-app.md](../procedimientos/12-acceso-app.md)
+`https://registro.campus.dpdns.org:8443` — la ruta oficial del ecosistema
+(proxy reverso con cert válido; **sin advertencias**). Requiere VPN
+(cualquier hub de la malla `10.77.0.0/16`). Fallback directo:
+`https://10.77.2.10:9443` (cert autofirmado → aceptar una vez). En el
+servidor mismo también funciona `https://localhost:9443`. → [conexiones.md](conexiones.md), [12-acceso-app.md](../procedimientos/12-acceso-app.md)
 
 **¿Por qué el navegador dice "certificado no seguro"?**
-El certificado es autofirmado (PoC). Avanzado → continuar; hay que
-aceptarlo **una vez por dispositivo**. Es normal y esperado hasta que el
-docente entregue el cert real. → [riesgos.md](riesgos.md) §6
+Solo pasa por la URL **directa** `10.77.2.10:9443` (cert autofirmado del
+nginx interno). Por la URL oficial `registro.campus.dpdns.org:8443` el
+cert es el wildcard Let's Encrypt del ecosistema — no hay advertencia.
+Si aun así aparece por la directa: Avanzado → continuar, una vez por
+dispositivo. → [riesgos.md](riesgos.md) §6
 
 **La VPN conecta pero no carga nada.**
 Verifica en orden: (1) la IP asignada es `10.77.2.x`, (2) el PC servidor
@@ -32,8 +35,9 @@ está encendido y Docker Desktop corre, (3) `docker compose ps` muestra
 los contenedores arriba. → [06-emergencias.md](../procedimientos/06-emergencias.md)
 
 **¿Puedo entrar sin VPN?**
-No hay ruta a `10.77.2.x` fuera de la VPN del grupo. La única vía
-alternativa es la IP pública en modo INTERNET (aún no desplegado). →
+No hay ruta a `10.77.2.x` ni al proxy `10.77.0.3` fuera de la VPN del
+grupo — el modo `INTERNET` de la app es solo de configuración (cookies
+`Secure`, TLS verificado), no exposición a internet público. →
 [conexiones.md](conexiones.md) §5
 
 **El teléfono no abre la PWA.**

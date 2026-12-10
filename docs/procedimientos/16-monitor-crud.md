@@ -306,9 +306,10 @@ y escribe `tests/load/tokens.json` para k6:
    archivo.
 4. Ejecutar la prueba:
    ```sh
+   # oficial (recomendado — cert válido, atraviesa el proxy del ecosistema):
+   k6 run -e BASE_URL=https://registro.campus.dpdns.org:8443 tests/load/pnf01_concurrencia.js
+   # fallback directo VPN:
    k6 run -e BASE_URL=https://10.77.2.10:9443 tests/load/pnf01_concurrencia.js
-   # o contra el dominio cuando exista:
-   k6 run -e BASE_URL=https://registro-g2.campus.dpdns.org:9443 tests/load/pnf01_concurrencia.js
    ```
 
 > Requiere las 40 cuentas `estudiante_load_*` del seed (activas) y Redis

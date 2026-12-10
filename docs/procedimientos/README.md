@@ -13,7 +13,7 @@
 | Situación | Manual |
 |---|---|
 | **El docente respondió** con dominio/cert/cliente OIDC | [`01-integracion-docente.md`](01-integracion-docente.md) · checklist ejecutable: [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md) |
-| **El docente no respondió** y hay que defender igual | [`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md) |
+| **El docente no respondió** y hay que defender igual | [`02-plan-b-sin-docente.md`](02-plan-b-sin-docente.md) — *superado parcialmente: la ruta `registro.campus.dpdns.org:8443` ya está asignada* |
 | Quiero **cambiar la app** (texto, pantalla, endpoint, regla) | [`03-modificar-la-app.md`](03-modificar-la-app.md) |
 | Quiero **cambiar la red** (usuarios VPN, DNS, puertos, firewall) | [`04-modificar-la-red.md`](04-modificar-la-red.md) |
 | No entiendo la diferencia **intranet vs internet** o qué modo está activo | [`05-entornos-intranet-internet.md`](05-entornos-intranet-internet.md) |
@@ -40,7 +40,8 @@
 
 | Dato | Valor |
 |---|---|
-| URL de la app | `https://10.77.2.10:9443` |
+| URL de la app (oficial) | `https://registro.campus.dpdns.org:8443` — proxy del ecosistema, cert válido |
+| URL de la app (fallback VPN) | `https://10.77.2.10:9443` — acceso directo, cert autofirmado |
 | IP del equipo | `10.77.2.10` (verificar con `ipconfig` tras reconectar VPN) |
 | Puerto HTTP (redirect) | `8080` |
 | Puerto HTTPS (app) | `9443` |
@@ -48,8 +49,8 @@
 | Login STUB (solo si `IDENTIDAD_API_URL` vacío) | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test`, `staff_test` o cualquier identificador `ST24001`…`EG24xxx` |
 | Admin del hub VPN | en `secrets/credenciales.md` §2 (vpncmd, hub `HUB_GRUPO2`) |
 | Servidor VPN | `vpn-ues.vpnazure.net:443` |
-| Health check | `https://10.77.2.10:9443/api/v1/health` |
-| Balanceo | `https://10.77.2.10:9443/api/v1/info` (rota app1/2/3) |
+| Health check | `https://registro.campus.dpdns.org:8443/api/v1/health` |
+| Balanceo | `https://registro.campus.dpdns.org:8443/api/v1/info` (rota app1/2/3) |
 
 ## Antes de cualquier procedimiento
 
@@ -61,5 +62,6 @@ ipconfig | findstr "10.77"          # debe mostrar 10.77.2.x
 docker compose -f deploy/docker-compose.yml ps   # 6 contenedores
 
 # 3. App respondiendo
-curl -k https://10.77.2.10:9443/api/v1/health   # {"status":"ok"}
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"} — oficial
+# fallback directo: curl -k https://10.77.2.10:9443/api/v1/health
 ```

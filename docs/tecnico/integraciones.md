@@ -91,7 +91,7 @@ JWT HS256 de desarrollo con `AUTH_CLIENT_SECRET` y sigue el flujo real
 | Reintentos | Solo GET: `INTEGRACION_REINTENTOS_GET` (2) → hasta 3 intentos; **POST nunca reintenta** (no idempotente) |
 | Auth saliente | `Authorization: Bearer <*_API_TOKEN>` por sistema |
 | Errores | HTTP≠200 o timeout → `ERR_<SISTEMA>_NO_DISPONIBLE` (503) |
-| TLS | `verify=APP_ENTORNO==INTERNET` — en INTRANET se aceptan certs de CA interna |
+| TLS | `verify=APP_ENV_MODE==INTERNET` — en el modo activo (INTERNET) se verifica contra CAs públicas; INTRANET (respaldo) acepta certs de CA interna |
 
 ## 4. Contratos consumidos del sistema de identidad y catálogos (grupos 1 y 3)
 

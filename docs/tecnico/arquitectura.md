@@ -192,7 +192,9 @@ flowchart TB
     end
     PC -->|SoftEther client| HUB
     HUB -->|L3| PCCoord
-    PC -->|https://10.77.2.10:9443| NG2
+    PC -->|"https://registro.campus.dpdns.org:8443"| PROXY["Proxy ecosistema<br/>10.77.0.3 (Caddy)<br/>TLS *.campus.dpdns.org"]
+    PROXY -->|"→ :9443"| NG2
+    PC -.->|"fallback directo :9443 (cert interno)"| NG2
 ```
 
 - El **servidor VPN del aula** (`vpn-ues.vpnazure.net`) es infraestructura de

@@ -12,12 +12,13 @@
 
 | Entorno | URL base de la API |
 |---|---|
-| **Intranet (VPN UES)** | `https://10.77.2.10:9443/api/v1` |
-| Internet (cuando se habilite) | `https://<dominio-del-campus>/api/v1` — se notificará |
+| **Oficial (proxy del ecosistema)** | `https://registro.campus.dpdns.org:8443/api/v1` — cert wildcard válido |
+| Fallback directo (VPN) | `https://10.77.2.10:9443/api/v1` — cert interno autofirmado/mkcert |
 
-- TLS: en la PoC el certificado es **autofirmado/mkcert** — el cliente debe
-  confiar en la CA interna o desactivar verificación solo para pruebas.
-  En producción será certificado real.
+- TLS: por la URL oficial el cert es el wildcard Let's Encrypt del proxy
+  (confiable sin configuración). Por la IP directa el cert es
+  **autofirmado/mkcert** — el cliente debe confiar en la CA interna o
+  desactivar verificación solo para pruebas.
 - Documentación interactiva (OpenAPI): `https://<host>/api/docs`.
 
 ## 2. Autenticación
@@ -171,17 +172,20 @@ En el ambiente de pruebas estos registros siempre existen:
 ## 6. Ejemplos
 
 ```bash
+BASE="https://registro.campus.dpdns.org:8443/api/v1"   # oficial (TLS válido)
+# Fallback VPN: BASE="https://10.77.2.10:9443/api/v1" → usar -k (cert interno)
+
 # INT-03 cuota mensual
-curl -k -H "Authorization: Bearer $SVC_COLECTURIA" \
-  "https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual"
+curl -H "Authorization: Bearer $SVC_COLECTURIA" \
+  "$BASE/estudiantes/ST24001/cuota-mensual"
 
 # INT-05 datos académicos
-curl -k -H "Authorization: Bearer $SVC_PROCESO" \
-  "https://10.77.2.10:9443/api/v1/estudiantes/ST24001/datos-academicos"
+curl -H "Authorization: Bearer $SVC_PROCESO" \
+  "$BASE/estudiantes/ST24001/datos-academicos"
 
 # INT-08 vigencia de carné
-curl -k -H "Authorization: Bearer $SVC_BIBLIOTECA" \
-  "https://10.77.2.10:9443/api/v1/carnes/EM26001/vigencia"
+curl -H "Authorization: Bearer $SVC_BIBLIOTECA" \
+  "$BASE/carnes/EM26001/vigencia"
 ```
 
 En código (cualquier lenguaje): header `Authorization: Bearer <svc_...>`,

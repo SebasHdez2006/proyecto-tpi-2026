@@ -9,6 +9,13 @@
 > dominio `registro-g2.campus.dpdns.org`, client OIDC `registro-g2`, realm
 > `campus` de Keycloak.
 >
+> **Cambio de lo entregado (dic-2026)**: el docente no creó subdominio
+> propio — asignó la ruta compartida `registro.campus.dpdns.org:8443`
+> (proxy del ecosistema → nosotros). El client OIDC del realm `campus`
+> puede llamarse distinto (p.ej. `registro-web` ya existe para la app de
+> referencia del docente — hay que pedir uno propio, sugerido
+> `registro-g2` o `carnet-ues`).
+>
 > **Versión ejecutable**: la lista de tareas marca-una-a-una con comandos y
 > verificaciones está en
 > [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md).
@@ -19,6 +26,16 @@
 > **solo hay que cambiar valores en `deploy/env/.env` y `deploy/.env` + rebuild**;
 > el código no se toca. Mientras tanto el IdP local Keycloak ya da login OIDC
 > real (ver procedimiento 02, ya ejecutado).
+>
+> **✅ ACTUALIZACIÓN dic-2026 — dominio/cert YA RESUELTOS (distinto a lo
+> pedido)**: el docente asignó la **ruta compartida del ecosistema**
+> `https://registro.campus.dpdns.org:8443/` — el proxy reverso
+> (`10.77.0.3`, Caddy) termina el TLS `*.campus.dpdns.org` y reenvía a
+> `10.77.2.10:9443`. Verificado e2e con `APP_ENV_MODE=INTERNET`+`PRUEBAS`.
+> **Este procedimiento queda reducido a**: cliente OIDC en realm `campus`
+> (§3, §5 parcial, §7–§9). Las secciones §1–§2 (DNS propio + cert propio)
+> **ya no aplican** — el proxy las cubre. Ojo: `registro.campus.dpdns.org`
+> es NUESTRA app (grupo 2 = "registro"/carné), no una referencia.
 
 ## 0. Qué vas a recibir (checklist de entrada)
 
@@ -57,7 +74,12 @@ flowchart LR
     R3 --> APP
 ```
 
-## 1. DNS — crear el registro A
+## 1. DNS — crear el registro A — ⛔ NO APLICA (resuelto por el proxy)
+
+> La ruta `registro.campus.dpdns.org:8443` ya está asignada y resuelve al
+> proxy `10.77.0.3` → nosotros. Esta sección queda como referencia por si
+> algún día se pidiera un subdominio propio. Lo que sigue usa el nombre
+> hipotético `registro-g2.campus.dpdns.org`.
 
 **Objetivo**: `registro-g2.campus.dpdns.org` → `10.77.2.10`.
 
@@ -94,7 +116,11 @@ nslookup registro-g2.campus.dpdns.org
 # Debe responder 10.77.2.10 (el DNS de la VPN lo resuelve)
 ```
 
-## 2. Certificado TLS — instalar
+## 2. Certificado TLS — instalar — ⛔ NO APLICA (lo termina el proxy)
+
+> El TLS `*.campus.dpdns.org` lo termina el proxy reverso del ecosistema;
+> no necesitamos cert propio para la URL oficial (el interno de
+> `deploy/certs/` solo sirve al fallback directo `:9443`). Referencia.
 
 **Objetivo**: nginx usa el cert real en vez del autofirmado.
 
@@ -135,10 +161,10 @@ admin al realm `campus` (`https://idp.campus.dpdns.org:8443/admin/master/console
    - Client ID: `registro-g2` (o el entregado)
    - Client authentication: **ON** (confidential — el canje lo hace el backend)
    - Standard flow: **ON**
-   - Valid redirect URIs:
-     - `https://registro-g2.campus.dpdns.org/`
-     - `https://registro-g2.campus.dpdns.org:9443/`
-     - `https://10.77.2.10:9443/` (acceso directo por IP)
+   - Valid redirect URIs (con la ruta compartida asignada):
+     - `https://registro.campus.dpdns.org:8443/*`
+     - `https://registro.campus.dpdns.org/*` (por si el proxy migra al 443)
+     - `https://10.77.2.10:9443/*` (acceso directo por IP, fallback)
 2. Copiar el **client_secret** de la pestaña Credentials.
 3. Anotar el `aud` por defecto del access token (suele ser `account`).
 
@@ -229,33 +255,30 @@ ON CONFLICT (sub) DO NOTHING;
 
 ## 5. Variables de entorno — `deploy/env/.env`
 
-Actualizar las de identidad (los `AUTH_*`/`IDENTIDAD_*` hoy están vacíos/dev):
+> **Con la ruta compartida ya asignada** el FQDN es `registro.campus.dpdns.org:8443`
+> (el TLS lo termina el proxy — nuestro nginx sigue en `:9443` interno con
+> su cert interno, que solo se usa por el fallback directo). Valores ya
+> aplicados en `.env` (dic-2026); lo que falta es el client del realm `campus`:
 
 ```ini
-APP_FQDN=registro-g2.campus.dpdns.org
-CORS_ALLOWED_ORIGINS=https://registro-g2.campus.dpdns.org,https://10.77.2.10:9443
+APP_FQDN=registro.campus.dpdns.org
+CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,https://10.77.2.10:9443
 
-# Identidad OIDC real
+# Identidad OIDC real (pendiente: client propio en realm `campus`)
 IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect
 AUTH_ISSUER=https://idp.campus.dpdns.org:8443/realms/campus
 AUTH_JWKS_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs
 AUTH_AUDIENCE=account
-AUTH_CLIENT_ID=registro-g2
-AUTH_CLIENT_SECRET=<secreto entregado>
-AUTH_REDIRECT_URI=https://registro-g2.campus.dpdns.org/    # o :9443/ según redirect registrado
+AUTH_CLIENT_ID=<client_id campus>          # pendiente del docente
+AUTH_CLIENT_SECRET=<secreto campus>        # pendiente del docente
+AUTH_REDIRECT_URI=https://registro.campus.dpdns.org:8443/
 ```
 
-Y en `deploy/.env` (compose):
-```ini
-DOMAIN=registro-g2.campus.dpdns.org
-# HTTPS_PORT=443 si liberaste el 443 (vpnserver detenido); si no, déjalo en 9443
-```
-
-> **IMPORTANTE sobre el puerto**: las redirect URIs del client OIDC deben
-> coincidir **exactamente** con la URL final. Si la app queda en `:9443`,
-> `AUTH_REDIRECT_URI` y `VITE_IDP_REDIRECT_URI` deben llevar `:9443`. Si
-> liberas el 443, usa la URL limpia. **Decide el puerto ANTES de configurar
-> los redirect URIs** — deben ser idénticos en Keycloak, `.env` y el frontend.
+> **IMPORTANTE sobre el puerto**: el proxy escucha en **`:8443`** → la
+> redirect URI oficial lleva `:8443` (ya registrada en el client local
+> `carne-pwa`). Las redirect URIs del client OIDC deben coincidir
+> **exactamente** con la URL final — `:8443` en Keycloak, `AUTH_REDIRECT_URI`
+> y el frontend.
 
 ## 6. Build args del frontend — `deploy/docker-compose.yml`
 
@@ -270,8 +293,8 @@ nginx:
     args:
       VITE_API_BASE: /api/v1
       VITE_IDP_AUTHORIZE_URL: https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/auth
-      VITE_IDP_CLIENT_ID: registro-g2
-      VITE_IDP_REDIRECT_URI: https://registro-g2.campus.dpdns.org/   # según puerto elegido
+      VITE_IDP_CLIENT_ID: <client_id campus>
+      VITE_IDP_REDIRECT_URI: https://registro.campus.dpdns.org:8443/
 ```
 
 ## 7. Rebuild y verificación
@@ -285,38 +308,35 @@ docker compose ps                   # todo healthy
 Verificación completa:
 
 ```sh
-# 1. DNS + cert
-curl -v https://registro-g2.campus.dpdns.org:9443/api/v1/health   # cert VÁLIDO, no self-signed
+# 1. DNS + cert (ya verificado dic-2026)
+curl -v https://registro.campus.dpdns.org:8443/api/v1/health   # cert VÁLIDO *.campus.dpdns.org
 
-# 2. Discovery del IdP (opcional)
+# 2. Discovery del IdP
 curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-configuration | head
 
-# 3. Login real: abrir https://registro-g2.campus.dpdns.org:9443
-#    → "Ingresar con la cuenta institucional" → Keycloak → vuelve con ?code=
+# 3. Login real: abrir https://registro.campus.dpdns.org:8443
+#    → "Ingresar con la cuenta institucional" → Keycloak campus → ?code=
 #    → POST /sesion canjea en Keycloak → cookies → app adentro
 
-# 4. Las APIs de servicio siguen igual (STUB se mantiene para Colecturía/Bib)
+# 4. Las APIs de servicio siguen igual (STUB se mantiene para Colecturía/Proceso)
 ```
 
 ## 8. Si falta alguna pieza (integración parcial)
 
 | Pieza que falta | Qué puedes hacer |
 |---|---|
-| Solo DNS, sin cert | Dominio resuelve pero cert sigue autofirmado → la URL bonita funciona con advertencia |
-| DNS + cert, sin OIDC | URL limpia con candado válido + login STUB → gran mejora para la defensa |
-| OIDC, sin DNS/cert | Login real pero URL sigue `10.77.2.10:9443` — depende del orden |
+| ~~DNS/cert~~ ya resueltos (proxy) | ✅ Hecho — `registro.campus.dpdns.org:8443` con cert válido |
+| Solo OIDC (sin client campus) | Login real vía Keycloak local `tpi115` + URL oficial limpia → estado actual |
+| OIDC campus sin usuarios `sub` | Pedir los `sub` y actualizar `cuentas` (como se hizo con los 3 del local) |
 | Solo usuarios de prueba | Útil solo junto con el client OIDC |
-
-**Prioridad si el docente da algo parcial**: cert+DNS primero (elimina la
-advertencia, más visible en la defensa), luego OIDC.
 
 ## 9. Después de integrar — checklist final
 
-- [ ] `nslookup registro-g2.campus.dpdns.org` → `10.77.2.10`
-- [ ] `curl -v https://registro-g2.campus.dpdns.org:9443/...` → cert válido
-- [ ] Login con cuenta institucional real funciona de punta a punta
-- [ ] `cuentas` tiene los `sub` de los usuarios de prueba
-- [ ] Las 3 redirect URIs registradas coinciden con la URL real
-- [ ] La app sigue accesible por `https://10.77.2.10:9443` (fallback)
-- [ ] Otros grupos pueden entrar por el dominio nuevo
-- [ ] Actualizar `docs/vpn/DESPLIEGUE-VPN.md` con el estado final
+- [x] DNS + cert: `registro.campus.dpdns.org:8443` → proxy `10.77.0.3` → `10.77.2.10:9443`, wildcard válido
+- [x] Login OIDC real funciona de punta a punta (Keycloak local `tpi115`, usuarios `oidc.*`, verificado dic-2026)
+- [x] `cuentas` tiene los `sub` de los usuarios de prueba locales
+- [ ] Client OIDC propio en realm `campus` + sus `sub` → migrar `IDENTIDAD_API_URL`/`AUTH_*`/`VITE_IDP_*`
+- [ ] Redirect URIs del client campus registradas (`https://registro.campus.dpdns.org:8443/*`)
+- [x] La app sigue accesible por `https://10.77.2.10:9443` (fallback directo)
+- [ ] Otros grupos pueden entrar por el dominio oficial (verificar inter-grupos)
+- [x] `docs/vpn/DESPLIEGUE-VPN.md` y `manuales/conexiones.md` actualizados con la URL oficial

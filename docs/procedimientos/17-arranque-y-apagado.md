@@ -17,8 +17,8 @@ docker info                                    # 1. ¿Docker Desktop arriba?
 cd deploy
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
   --profile idp up -d                           # 3. levantar TODO
-curl -k https://localhost:9443/api/v1/health    # 4. verificar
-# abrir https://10.77.2.10:9443 y login        # 5. probar + avisar al grupo
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # 4. verificar (oficial)
+# abrir https://registro.campus.dpdns.org:8443 y login        # 5. probar + avisar al grupo
 ```
 
 Equivalente automatizado: **launcher → INICIAR TODO**, o sin intervención
@@ -49,7 +49,8 @@ flowchart TB
     WIN --> SE --> REM
     WIN --> SV
     EQUIPO["Equipos del grupo<br/>10.77.2.x"] --> SE
-    EQUIPO -->|"https://10.77.2.10:9443"| NGX
+    EQUIPO -->|"https://registro.campus.dpdns.org:8443"| PROXY["proxy ecosistema<br/>10.77.0.3"]
+    PROXY -->|"→ :9443"| NGX
 ```
 
 **Consecuencia**: si este PC se apaga, la app, el IdP local, la BD y las
@@ -106,13 +107,13 @@ curl -k https://10.77.2.10:9443/api/v1/health      # por la IP VPN
 
 - [ ] Todos los contenedores `Up`/`healthy` (nginx, app×3, postgres, redis, keycloak)
 - [ ] Health responde `ok` por ambas vías
-- [ ] Login E2E en `https://10.77.2.10:9443` (usuario de prueba)
+- [ ] Login E2E en `https://registro.campus.dpdns.org:8443` (oficial) o `https://10.77.2.10:9443` (fallback)
 - [ ] Keycloak responde: `http://localhost:8081/realms/tpi115/.well-known/openid-configuration`
 
 ### Paso 4 — Avisar al grupo
 
-Mensaje corto: *"Sistema arriba — https://10.77.2.10:9443"* (o la nueva IP
-si cambió, §5).
+Mensaje corto: *"Sistema arriba — https://registro.campus.dpdns.org:8443"*
+(o la nueva IP si cambió, §5).
 
 ### Qué se auto-arranca y qué no
 
@@ -153,7 +154,7 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 | Código y `.env` | ✅ | disco + git |
 | Certificados mkcert | ✅ | disco; la **CA raíz sigue instalada** en los clientes — solo cambia el leaf si se regenera |
 | Sesiones Redis | ⚠️ | AOF persiste en volumen; las sesiones de 8h pueden seguir válidas, pero si Redis no cerró limpio algunos usuarios tendrán que re-loguear |
-| **IP VPN** | ⚠️ | puede cambiar al reconectar → §5 |
+| **IP VPN** | ⚠️ | puede cambiar al reconectar → §5; la **URL oficial también depende de ella** (el proxy `10.77.0.3` apunta a `10.77.2.10:9443` — si la IP cambia hay que pedir al docente re-apuntar la ruta) |
 | Stack corriendo | ❌ | hay que volver a levantar (§2) |
 
 ### Lo que NUNCA hacer al apagar
@@ -194,7 +195,7 @@ otra IP del rango — no es un error, es DHCP.
 
 | Elemento | Dónde vive | ¿Rompe? | Acción |
 |---|---|---|---|
-| URL de acceso | bookmarks / mensaje al grupo | ✅ | nueva URL `https://10.77.2.X:9443` |
+| URL de acceso | bookmarks / mensaje al grupo | ✅ | fallback `https://10.77.2.X:9443` · **oficial rota** hasta que el proxy `10.77.0.3` se re-apunte (pedir al docente) |
 | **Cert TLS (mkcert)** | `deploy/certs/server.crt` | ✅ SAN incluye IP vieja | Regenerar con la IP nueva (abajo) |
 | `AUTH_ISSUER` | `deploy/env/.env` | ✅ el `iss` del token cambia con `KC_HOSTNAME` | actualizar a `http://10.77.2.X:8081/realms/tpi115` |
 | `KC_HOSTNAME` | `docker-compose.intranet.yml` (default) | ✅ Keycloak emite `iss` con esta URL | exportar `KC_HOSTNAME=http://10.77.2.X:8081` o cambiar el default |
@@ -243,9 +244,10 @@ otra IP del rango — no es un error, es DHCP.
   `10.77.2.2–99` es para servidores con IP estática asignada al adaptador
   virtual (ya no hace falta pedírsela al admin del hub). Procedimiento:
   [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md).
-- **Dominio en vez de IP**: `10.77.2.X.nip.io` ya resuelve solo; si se
-  estabiliza una IP, migrar todo a `registro-g2.duckdns.org` (ya está en
-  los redirect URIs y SAN del cert) y solo cambiaría el DNS, no la config.
+- **Dominio en vez de IP**: **ya resuelto** — la URL oficial es
+  `registro.campus.dpdns.org:8443` (proxy del ecosistema). El `nip.io`/
+  `duckdns` quedaron obsoletos; solo el fallback directo por IP depende
+  de `10.77.2.10`.
 
 ## 6. Automatización — el launcher
 
@@ -265,9 +267,11 @@ Incluye botones para **Detectar IP**, **Regenerar cert** (mkcert),
 **Actualizar Keycloak** (redirect URIs por Admin API) y **Abrir app**.
 Los campos se guardan en `launcher/config.json`.
 
-**Modo INTERNET** ya está preparado en el mismo launcher (selector arriba):
-campos de dominio/IdP/secret y flujo con `docker-compose.internet.yml` —
-queda listo para cuando lleguen las credenciales del docente (proc. 13).
+**Modo INTERNET** ya está **activo** en el mismo launcher (selector arriba)
+— el stack corre con `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` tras
+el proxy `registro.campus.dpdns.org:8443` desde dic-2026 (proc. 05). Los
+campos de dominio/IdP/secret quedan listos para cuando llegue el client
+del realm `campus` (proc. 13).
 
 Las pestañas **Operación** e **Integración** del launcher dan además estado,
 logs, respaldo/restauración, pruebas, watchdog, readiness para REAL y
@@ -293,8 +297,8 @@ Configuración manual equivalente (si no usas el launcher):
 [ ] compose up -d con --profile idp ejecutado
 [ ] docker compose ps → nginx + app×3 + postgres + redis + keycloak Up
 [ ] curl -k https://localhost:9443/api/v1/health → ok
-[ ] curl -k https://10.77.2.10:9443/api/v1/health → ok
-[ ] Login E2E en la app
+[ ] curl -s https://registro.campus.dpdns.org:8443/api/v1/health → ok (oficial)
+[ ] Login E2E en la app (oficial; fallback https://10.77.2.10:9443)
 [ ] Avisado al grupo con la URL correcta
 [ ] Si la IP cambió → §5 completo (cert, envs, Keycloak, rebuild, docs)
 ```

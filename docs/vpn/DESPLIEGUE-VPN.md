@@ -14,11 +14,12 @@
 | Servidor VPN | `vpn-ues.vpnazure.net` / `140.84.162.54:443` (SoftEther) |
 | Hub del grupo | `HUB_GRUPO2` |
 | IP asignada | **`10.77.2.10` fija** (antes DHCP .100–.200; esquema docente dic-2026 — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md)) |
-| URL de la app | **`https://10.77.2.10:9443`** |
+| URL oficial | **`https://registro.campus.dpdns.org:8443`** — proxy reverso del ecosistema (Caddy `10.77.0.3`) → nuestro nginx, cert Let's Encrypt `*.campus.dpdns.org` válido |
+| URL directa (fallback) | `https://10.77.2.10:9443` (cert autofirmado) |
 | Redirect | `http://10.77.2.10:8080` → `:9443` |
-| Certificado | Autofirmado (advertencia aceptable una vez) |
+| Modo app | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` (dic-2026) — respaldo INTRANET en `deploy/env/.env.intranet-backup` |
 | Stack | nginx + app1/2/3 + redis + postgres (Docker compose) |
-| Estado | ✅ Desplegado y verificado |
+| Estado | ✅ Desplegado y verificado (también e2e por la URL del proxy — ver `docs/evidencias/internet_e2e_20261209.md`) |
 
 ## 2. Por qué el puerto 9443 y no 443
 
@@ -57,8 +58,15 @@ interna y **también dominios externos**:
 |---|---|---|
 | DNS admin | `dns.campus.dpdns.org:5380` | Technitium DNS Server (panel web) |
 | IdP | `idp.campus.dpdns.org:8443` | **Keycloak**, realm `campus` (OIDC discovery OK) |
-| App referencia | `registro.campus.dpdns.org:8443` | App del docente — usa `client_id=registro-web` + PKCE S256 |
+| **Nuestra app (ruta asignada)** | `registro.campus.dpdns.org:8443` | Proxy reverso → `10.77.2.10:9443` — el TLS `*.campus.dpdns.org` lo termina el proxy (Caddy en `10.77.0.3`), no nuestro nginx |
 | Certificados | `*.campus.dpdns.org` | Wildcard Let's Encrypt válido (la llave privada no es compartible) |
+
+> **Corrección de interpretación (dic-2026)**: `registro.campus.dpdns.org`
+> **no** es una app de referencia del docente — es **nuestra ruta asignada**
+> (somos el grupo 2 → sistema "registro"/carné). El proxy reverso del
+> ecosistema (`10.77.0.3:8443`, Via: Caddy) enruta por nombre a cada
+> sistema del grupo; `registro.*` apunta a nuestro stack y se verificó
+> e2e (`/api/v1/info` rota app1/2/3, login OIDC completo).
 
 El ecosistema `campus.dpdns.org` dentro de la VPN:
 
@@ -70,13 +78,12 @@ flowchart LR
     end
     DNS["dns.campus.dpdns.org:5380<br/>Technitium — DNS interno + externos"]
     IDP["idp.campus.dpdns.org:8443<br/>Keycloak realm 'campus'"]
-    REF["registro.campus.dpdns.org:8443<br/>app de referencia del docente"]
-    NUEVO["registro-g2.campus.dpdns.org<br/>(pendiente — nuestro dominio)"]
+    REG["registro.campus.dpdns.org:8443<br/>NUESTRA app (grupo 2)<br/>proxy 10.77.0.3 → 10.77.2.10:9443"]
     GRUPO --> DNS
     GRUPO --> IDP
-    GRUPO --> REF
-    NUEVO -.->|"A → 10.77.2.10<br/>cuando el docente lo cree"| GRUPO
-    OTROS --> GRUPO
+    GRUPO --> REG
+    REG -->|"Caddy → :9443"| GRUPO
+    OTROS -->|"misma URL — red plana 10.77.0.0/16"| REG
 ```
 
 > **Servidores de otros grupos**: la red es plana `10.77.0.0/16` — cualquier
@@ -86,34 +93,36 @@ flowchart LR
 > **Biblioteca (grupo 4)** en `10.77.4.10:9443` — INT-02 en producción desde
 > dic-2026.
 
-### Pendiente del docente (solicitado)
+### Estado de lo pedido al docente (dic-2026)
 
-Para pasar de `10.77.2.10:9443` autofirmado a un dominio real con cert
-válido e IdP:
+| # | Pedido | Estado |
+|---|---|---|
+| 1 | Dominio + DNS | ✅ **Resuelto distinto**: en vez de subdominio propio `registro-g2.*`, el docente asignó la ruta compartida `registro.campus.dpdns.org:8443` — el proxy reverso del ecosistema ya enruta a `10.77.2.10` |
+| 2 | Certificado TLS | ✅ **Resuelto**: el wildcard Let's Encrypt `*.campus.dpdns.org` lo termina el proxy (Caddy `10.77.0.3`) — nuestro nginx sigue con cert interno para el acceso directo |
+| 3 | Cliente OIDC en realm `campus` | ⏳ **Pendiente** — es lo único que falta para el IdP institucional (hoy login = Keycloak local `:8081`, realm `tpi115`) |
+| 4 | 2 usuarios de prueba con sus `sub` | ⏳ Depende del punto 3 (los usuarios serían del realm `campus`) |
+| 5 | ~~Estabilidad de la IP VPN~~ | ✅ Resuelto por el esquema del docente (dic-2026): IP fija `10.77.2.10` — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) |
 
-1. Dominio `registro-g2.campus.dpdns.org` + credenciales/API token
-   Technitium → registro **A → 10.77.2.10**.
-2. Certificado TLS para ese subdominio (emitido por la CA del ecosistema).
-3. Cliente OIDC confidential `registro-g2` en realm `campus` con redirect
-   URIs (`/`, `:9443/`, `https://10.77.2.10:9443/`).
-4. 2 usuarios de prueba con sus `sub`.
-5. ~~Confirmación de estabilidad de la IP VPN~~ → **resuelto por el
-   esquema del docente** (dic-2026): IP fija en el adaptador para
-   servidores (rango `2–99`). Procedimiento:
-   [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md).
-
-Mientras tanto, el sistema funciona completo en modo STUB.
+Mientras tanto, el sistema funciona con **modo INTERNET+PRUEBAS** (STUB
+en las integraciones que no existen aún; BIBLIOTECA en REAL vía
+`biblioteca.campus.dpdns.org:8443`).
 
 ## 5. Verificación realizada
 
 ```sh
-# Desde el propio equipo (VPN conectada)
-curl -k https://10.77.2.10:9443/api/v1/info     # rota app1/app2/app3
-curl -k https://10.77.2.10:9443/api/v1/health   # {"status":"ok"}
+# Por la URL oficial (proxy del ecosistema — cert válido, sin -k)
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info    # rota app1/app2/app3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health  # {"status":"ok"}
+# Acceso directo (fallback)
+curl -k https://10.77.2.10:9443/api/v1/info
+curl -k https://10.77.2.10:9443/api/v1/health
 curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.10:8080/  # -> :9443
 ```
 
-- Balanceo round-robin verificado (4/4/4 en 12 requests).
+- Balanceo round-robin verificado (4/4/4 en 12 requests; también rotando a
+  través del proxy).
+- Login OIDC e2e verificado por la URL del proxy el 09-dic-2026
+  (`docs/evidencias/internet_e2e_20261209.md`).
 - `/api/v1/health` → redis + postgres ok.
 - BD con seed (~1500 titulares, cuentas de prueba, franjas, carnés).
 - PWA sirviendo (`manifest.webmanifest`, `sw.js` 200).
@@ -121,14 +130,16 @@ curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.10:8080/  # -> :9443
 
 ## 6. Acceso para el resto del grupo
 
-Cualquier integrante que conecte su cliente SoftEther al hub `HUB_GRUPO2`
-(obtiene IP `10.77.2.x` por DHCP) puede abrir:
+Cualquier integrante con VPN conectada (cualquier hub de la malla
+`10.77.0.0/16`, no solo `HUB_GRUPO2`) puede abrir:
 
-- **App**: `https://10.77.2.10:9443` → aceptar advertencia del cert una vez.
-- **Login STUB**: identificador (`estudiante_test`, `admin_test`, `ST24001`…).
-
-> Si la IP del coordinador cambia al reconectar la VPN, la URL cambia —
-> verificar con `ipconfig` y compartir la nueva IP.
+- **App (oficial)**: `https://registro.campus.dpdns.org:8443` → cert válido,
+  sin advertencias. Pasa por el proxy del ecosistema.
+- **App (directa)**: `https://10.77.2.10:9443` → aceptar advertencia del
+  cert autofirmado una vez.
+- **Login**: OIDC contra el Keycloak local (`http://10.77.2.10:8081`,
+  realm `tpi115`) — usuarios `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
+  (claves en `secrets/credenciales.md` §4).
 
 ## 7. Estado del código en el servidor
 
@@ -138,15 +149,19 @@ Todo el trabajo está commiteado y pusheado a `origin/main`:
   VPN, rework UI/UX, limpieza de docs viejas.
 - El servidor corre la imagen construida desde ese árbol.
 
-## 8. Si el docente no responde a tiempo
+## 8. Si el docente no responde a tiempo — superado parcialmente
 
-Evaluado: se puede usar un **dominio externo provisional** (nip.io/sslip.io
-o DuckDNS) que resuelva a `10.77.2.10` — el DNS de la VPN resuelve dominios
-externos (verificado: `10.77.2.10.nip.io` → `10.77.2.10`).
+> **Actualización dic-2026**: el escenario "sin dominio/cert del docente"
+> quedó resuelto por la **ruta asignada del ecosistema**
+> (`registro.campus.dpdns.org:8443` vía proxy compartido) — no hizo falta
+> dominio propio ni Let's Encrypt gestionado por nosotros. Lo único que
+> sigue pendiente del docente es el **cliente OIDC en realm `campus`**.
 
-**Pero**: el certificado seguiría siendo autofirmado (el obstáculo real es
-el cert, no el DNS) y el login seguiría en STUB. Por eso se decidió
-**mantener la IP** hasta tener los recursos del docente — el dominio
-externo no aporta suficiente para justificar el cambio ahora. La migración
-posterior al subdominio es solo de configuración (`.env` + certs + rebuild),
-sin tocar código.
+Evaluado originalmente: se puede usar un **dominio externo provisional**
+(nip.io/sslip.io o DuckDNS) que resuelva a `10.77.2.10` — el DNS de la VPN
+resuelve dominios externos (verificado: `10.77.2.10.nip.io` → `10.77.2.10`).
+
+**Pero**: el certificado seguiría siendo autofirmado y el login seguiría en
+STUB — por eso se decidió mantener la IP hasta tener los recursos del
+docente. La migración a `campus.dpdns.org` resultó ser solo de
+configuración (`.env` + redirect URIs del client OIDC), sin tocar código.

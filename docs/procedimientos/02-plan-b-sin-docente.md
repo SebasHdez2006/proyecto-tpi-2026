@@ -4,6 +4,15 @@
 > certificado ni cliente OIDC. Este manual ordena las opciones de menor a
 > mayor esfuerzo y dice qué demuestra cada una.
 
+> **✅ SUPERADO (dic-2026)**: el docente **sí asignó** la ruta
+> `https://registro.campus.dpdns.org:8443` (proxy del ecosistema con cert
+> válido, verificado e2e) — este Plan B quedó como **respaldo histórico**:
+> las opciones 1–3 son las que permitieron llegar hasta aquí sin él y
+> siguen siendo útiles si el proxy cae (fallback directo
+> `https://10.77.2.10:9443`). Lo que sigue pendiente del docente: client
+> OIDC en realm `campus` e integración con APIs reales.
+> Estado actual en `05-entornos-intranet-internet.md` y `12-acceso-app.md`.
+
 ## 0. Qué ya funciona sin nada del docente
 
 El sistema **ya está desplegado y funcional** en `https://10.77.2.10:9443`:

@@ -4,6 +4,16 @@
 > activo hoy, y cómo cambiar de uno a otro. La regla rectora del proyecto:
 > **un solo código, dos despliegues** — nada en el código depende del
 > entorno; todo cambia por `.env` y overrides de compose.
+>
+> **✅ ESTADO (dic-2026): modo `INTERNET`+`PRUEBAS` ACTIVO** — la app corre
+> tras el proxy reverso del ecosistema en
+> `https://registro.campus.dpdns.org:8443/` (verificado e2e: login OIDC,
+> cookies `Secure`, sesión distribuida — ver
+> `docs/evidencias/internet_e2e_20261209.md`). La config INTRANET quedó
+> respaldada en `deploy/env/.env.intranet-backup`. Ojo: el alcance sigue
+> siendo la VPN — el proxy y las IPs `10.77.x.x` son privados; lo que
+> cambió es la configuración de la app (cookies Secure + verify TLS), no
+> la exposición a internet público.
 
 ## 0. Los 3 interruptores de entorno
 
@@ -27,28 +37,28 @@ Los dos modos de despliegue lado a lado:
 
 ```mermaid
 flowchart LR
-    subgraph intranet["INTRANET — activo hoy"]
-        I1["VPN 10.77.2.10<br/>HTTPS :9443"]
-        I2["cert autofirmado / CA interna"]
-        I3["IdP: Keycloak local :8081<br/>(campus pendiente)"]
+    subgraph intranet["INTRANET — respaldo"]
+        I1["VPN 10.77.2.10<br/>HTTPS :9443 directo"]
+        I2["cert interno (autofirmado/mkcert)"]
+        I3["IdP: Keycloak local :8081"]
         I4["APP_ENV_MODE=INTRANET<br/>APP_ENTORNO=DESARROLLO/PRUEBAS<br/>INTEGRACION_MODO=STUB"]
     end
-    subgraph internet["INTERNET — referencia"]
-        N1["dominio público<br/>HTTPS :443"]
-        N2["cert Let's Encrypt"]
-        N3["IdP externo o campus"]
-        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRODUCCION<br/>INTEGRACION_MODO=REAL"]
+    subgraph internet["INTERNET — ACTIVO (PRUEBAS, dic-2026)"]
+        N1["registro.campus.dpdns.org:8443<br/>proxy ecosistema → :9443"]
+        N2["cert Let's Encrypt *.campus.dpdns.org"]
+        N3["IdP: Keycloak local (campus pendiente)"]
+        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRUEBAS<br/>INTEGRACION_MODO=STUB+BIBLIOTECA"]
     end
     intranet -.->|"mismo código,<br/>solo cambian .env + compose"| internet
 ```
 
-## 1. Modo INTRANET (el que usamos hoy)
+## 1. Modo INTRANET (respaldo — era el activo hasta dic-2026)
 
 **Contexto**: la app corre en la VPN del aula (`10.77.2.10`), dentro de la
-red del campus. Identidad prevista: Keycloak propio del ecosistema
-`idp.campus.dpdns.org` (aún pendiente del docente).
+red del campus. Config actual respaldada en `deploy/env/.env.intranet-backup`
+(así estaba antes del cambio a INTERNET).
 
-### Config actual (`deploy/env/.env`)
+### Config INTRANET (respaldo en `env/.env.intranet-backup`)
 
 ```ini
 APP_ENV_MODE=INTRANET
@@ -74,27 +84,39 @@ AUTH_ISSUER=http://10.77.2.10:8081/realms/tpi115   # = KC_HOSTNAME del IdP local
 | Cert esperado | CA interna o autofirmado (mkcert/local) |
 | IdP esperado | Keycloak propio del campus (o el del perfil `idp` local) |
 
-## 2. Modo INTERNET (referencia — no desplegado aún)
+## 2. Modo INTERNET (ACTIVO en `PRUEBAS` — dic-2026)
 
-**Contexto**: la app expuesta a internet público con dominio real, cert
-Let's Encrypt y un IdP externo (Google/Auth0/Entra) o el del campus.
+**Contexto real**: la ruta pública `https://registro.campus.dpdns.org:8443/`
+la sirve el **proxy reverso del ecosistema** (Caddy en `10.77.0.3`) que
+termina TLS con el wildcard Let's Encrypt `*.campus.dpdns.org` y reenvía a
+nuestro nginx `10.77.2.10:9443`. No expusimos dominio propio ni cert propio:
+el TLS válido lo pone el proxy. El alcance sigue siendo la VPN (IPs
+privadas `10.77.x.x`).
 
-### Config objetivo
+### Config INTERNET activa (`deploy/env/.env`)
 
 ```ini
-APP_ENV_MODE=INTERNET
-APP_ENTORNO=PRODUCCION          # desactiva STUB
-INTEGRACION_MODO=REAL           # llama APIs verdaderas de Colecturía/Biblioteca
-IDENTIDAD_API_URL=https://<idp-real>/protocol/openid-connect
-AUTH_JWKS_URL=https://<idp-real>/.../certs
-AUTH_ISSUER=https://<idp-real>
-AUTH_CLIENT_ID=<client>
-AUTH_CLIENT_SECRET=<secret>
-COLECTURIA_API_URL=https://...  COLECTURIA_API_TOKEN=...
-BIBLIOTECA_API_URL=https://...  BIBLIOTECA_API_TOKEN=...
-CATALOGOS_API_URL=https://...
-CORS_ALLOWED_ORIGINS=https://<dominio>
+APP_ENV_MODE=INTERNET           # cookies Secure ON; verify TLS saliente ON
+APP_ENTORNO=PRUEBAS             # STUB permitido; PRODUCCION sigue pendiente
+APP_FQDN=registro.campus.dpdns.org
+INTEGRACION_MODO=STUB
+INTEGRACION_MODO_REAL=BIBLIOTECA
+BIBLIOTECA_API_URL=https://biblioteca.campus.dpdns.org:8443/api/v1
+                                # (la URL por IP 10.77.4.10:9443 falla verify TLS)
+CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
+# AUTH_*/IDENTIDAD_* siguen apuntando al Keycloak local (realm tpi115);
+# el cliente OIDC del realm campus es lo único pendiente del docente.
 ```
+
+### Qué falta para INTERNET completo (`PRODUCCION` + `REAL`)
+
+| Pieza | Estado |
+|---|---|
+| Cookies `Secure` + verify TLS | ✅ activo (`APP_ENV_MODE=INTERNET`) |
+| Cert público válido | ✅ lo pone el proxy (`*.campus.dpdns.org`) |
+| IdP OIDC real del campus | ⏳ pendiente `client_id`/`secret` en realm `campus` (hoy Keycloak local) |
+| APIs reales Colecturía/Catálogos/Proceso de grado | ❌ no existen aún → `APP_ENTORNO` no puede ser `PRODUCCION` |
+| BIBLIOTECA REAL | ✅ configurada vía dominio campus (grupo 4 debe estar arriba; al 09-dic daba 502) |
 
 ### Qué cambia en INTERNET
 
@@ -108,33 +130,36 @@ CORS_ALLOWED_ORIGINS=https://<dominio>
 
 ## 3. Tabla comparativa de comportamiento
 
-| Aspecto | INTRANET (hoy) | INTERNET (futuro) |
-|---|---|---|
-| URL | `https://10.77.2.10:9443` | `https://<dominio>/` |
-| Cert | autofirmado / mkcert / CA interna | Let's Encrypt válido |
-| Login | STUB (identificador) → OIDC campus pendiente | OIDC real obligatorio |
-| Cookies `Secure` | off | on |
-| TLS saliente verify | off (CA interna) | on |
-| Colecturía/Biblioteca | STUB (`stubs_map.json`) | REAL (httpx + Bearer) |
-| Quién entra | solo VPN `HUB_GRUPO2` | público (con auth) |
-| `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRODUCCION |
+| Aspecto | INTRANET (respaldo) | INTERNET (activo, PRUEBAS) | INTERNET completo (pendiente) |
+|---|---|---|---|
+| URL | `https://10.77.2.10:9443` | `https://registro.campus.dpdns.org:8443/` (vía proxy) | misma ruta pública |
+| Cert | autofirmado / mkcert / CA interna | Let's Encrypt `*.campus.dpdns.org` (lo pone el proxy) | igual |
+| Login | OIDC Keycloak local (`:8081`) | OIDC Keycloak local (`:8081`) | OIDC realm `campus` obligatorio |
+| Cookies `Secure` | off | **on** | on |
+| TLS saliente verify | off (CA interna) | **on** | on |
+| Colecturía/Biblioteca | STUB + BIBLIOTECA REAL por IP | STUB + BIBLIOTECA REAL por dominio campus | todo REAL |
+| Quién entra | solo VPN `HUB_GRUPO2` | solo VPN (el proxy es IP privada) | público (con auth) |
+| `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRUEBAS | PRODUCCION |
 
 ## 4. Cómo cambiar de modo (paso a paso)
 
-### De INTRANET → INTERNET (cuando toque)
+### De INTRANET → INTERNET (ya ejecutado dic-2026)
 
 ```sh
 cd deploy
-cp env/.env env/.env.intranet-backup     # respaldo del estado actual
-# Editar env/.env con los valores INTERNET del §2
-# Poner los certs reales en deploy/certs/
-# docker-compose.internet.yml ya existe como override (solo cambia DOMAIN del nginx)
-docker compose -f docker-compose.yml -f docker-compose.internet.yml up -d --build
+cp env/.env env/.env.intranet-backup     # respaldo (ya existe)
+# Editar env/.env: APP_ENV_MODE=INTERNET, APP_ENTORNO=PRUEBAS,
+# APP_FQDN=registro.campus.dpdns.org, BIBLIOTECA_API_URL por dominio campus,
+# CORS_ALLOWED_ORIGINS con la URL pública
+docker compose up -d app1 app2 app3      # recrear apps (leen env_file)
+# En Keycloak local: agregar redirect URIs https://registro.campus.dpdns.org:8443/*
+# y https://registro.campus.dpdns.org/* al cliente carne-pwa (Admin API)
+# Corregir cuentas.sub si el realm se recreó (los UUID del IdP deben coincidir)
 ```
 
-> El override `.internet.yml` actualmente solo ajusta `DOMAIN` del nginx —
-> el grueso del cambio está en `env/.env`. Si se requiere exponer más
-> puertos o quitar el perfil VPN, se edita el compose.
+> No hizo falta `docker-compose.internet.yml` ni certs propios: el proxy
+> del ecosistema ya termina TLS y enruta por nombre. El override
+> `.internet.yml` sigue existiendo para un despliegue con dominio propio.
 
 ### De INTERNET → INTRANET (volver atrás)
 

@@ -100,8 +100,9 @@ Docker Desktop cerrado.
 
 ## 2. La VPN SoftEther falla
 
-La app **solo** es alcanzable dentro de la VPN del grupo (o en el propio
-servidor). Todo problema de VPN es un problema de acceso total.
+La app **solo** es alcanzable dentro de la VPN (o en el propio servidor)
+— la URL oficial pasa por el proxy del ecosistema `10.77.0.3`, que también
+es IP privada. Todo problema de VPN es un problema de acceso total.
 
 ### 2.1 El cliente VPN de un usuario se desconecta
 
@@ -157,15 +158,20 @@ usuario `g2_*` no existe / clave mala.
   (clave del hub en `secrets/credenciales.md` §2)
 - Alta de usuario nuevo: proc. [`08-nuevo-integrante.md`](../procedimientos/08-nuevo-integrante.md).
 
-### 2.4 La IP del servidor cambia
+### 2.4 La IP del servidor cambia — mitigado (IP fija)
 
-**Causa**: el SecureNAT del hub asigna IP por DHCP; al reconectar la VPN el
-PC del coordinador puede recibir otra IP distinta de `10.77.2.10`.
+**Estado (dic-2026)**: el servidor tiene **IP fija `10.77.2.10`** por el
+esquema docente (DHCP solo en `.100+`; plan en
+`docs/vpn/PLAN-IP-FIJAS-GRUPO2.md`). El escenario "la IP cambió" ya no
+aplica al acceso normal.
 
-**Síntoma**: `https://10.77.2.10:9443` deja de responder para todos, pero
-la app está bien.
+**Si aun así `10.77.2.10` no responde**: el PC está apagado, Docker cayó,
+> o la IP fija se perdió (`ipconfig | findstr "10.77"` en el servidor).
+> La URL oficial `registro.campus.dpdns.org:8443` también fallaría porque
+> el proxy apunta a esa IP — restaurar la IP fija lo arregla todo.
 
-**Mitigación**:
+<details><summary>Procedimiento histórico (por si la IP fija se pierde)</summary>
+
 1. En el PC servidor: `ipconfig | findstr "10.77"` → anotar la IP nueva.
 2. Verificar que la app responde en esa IP:
    `curl -k https://<IP-NUEVA>:9443/api/v1/health`
@@ -175,46 +181,48 @@ la app está bien.
    `https://www.duckdns.org/update?domains=registro-g2&token=<TOKEN>&ip=<IP-NUEVA>`
    (requiere internet — el DNS de la VPN resuelve dominios externos).
 
-**Prevención**: pedir al docente/admin del hub una **IP fija** para el PC
-del coordinador (proc. [`04-modificar-la-red.md`](../procedimientos/04-modificar-la-red.md) §2).
-Mientras tanto, `10.77.2.10.nip.io` y el dominio DuckDNS son los dominios
-provisional; la IP directa siempre funciona.
+</details>
 
 ---
 
 ## 3. Problemas de dominio / DNS
 
-### 3.1 La URL por IP siempre funciona
+### 3.1 La URL oficial es del ecosistema (proxy compartido)
 
-La app **no depende de DNS** para el acceso principal:
-`https://10.77.2.10:9443` es IP directa. Los dominios son cosméticos
-provisionales (el definitivo `registro-g2.campus.dpdns.org` está pendiente
-del docente — proc. 01).
+Desde dic-2026 la URL oficial es **`https://registro.campus.dpdns.org:8443`**:
+la resuelve el DNS interno (`10.77.0.2`, Technitium) a la zona
+`campus.dpdns.org` y el **proxy reverso** (`10.77.0.3`, Caddy) termina el
+TLS con el wildcard Let's Encrypt y reenvía a `10.77.2.10:9443`.
 
-| Dominio | Estado | Si falla |
+| URL | Estado | Si falla |
 |---|---|---|
-| `10.77.2.10:9443` (IP) | ✅ oficial | — |
+| `registro.campus.dpdns.org:8443` | ✅ **oficial** (proxy → nosotros) | usar la directa `10.77.2.10:9443` |
+| `10.77.2.10:9443` (IP directa) | ✅ fallback | — (requiere aceptar cert autofirmado) |
 | `10.77.2.10.nip.io:9443` | ⚠️ provisional | usar la IP |
-| `registro-g2.duckdns.org:9443` | ⚠️ provisional | usar la IP o nip.io |
-| `registro-g2.campus.dpdns.org` | ❌ pendiente docente | — |
+| `registro-g2.duckdns.org:9443` | ⚠️ provisional viejo | usar la oficial o la IP |
+| `*.campus.ues` (nameserver sin respaldo) | ⚠️ `registro.campus.ues` → `10.77.0.2` pero `:9443` **no respondió** (09-dic) | la zona `campus.dpdns.org` es la que funciona |
 
-### 3.2 DuckDNS no resuelve o apunta mal
+> La zona `campus.dpdns.org` tiene **registros puntuales** (no wildcard
+> DNS): `registro`, `idp`, `biblioteca`, `dns`, `colecturia`,
+> `seminario`, `asignacion`, `email` — cada uno apunta al proxy `10.77.0.3`
+> y este enruta por nombre al sistema del grupo correspondiente.
 
-**Detectar**: `nslookup registro-g2.duckdns.org` (con la VPN conectada, el
-DNS del aula resuelve dominios externos — verificado con nip.io).
+### 3.2 Si el proxy `10.77.0.3` cae
 
-**Mitigación**: usar `https://10.77.2.10:9443` directamente — el dominio
-no aporta nada funcional (el cert es el mismo mkcert/autofirmado).
+**Detectar**: `registro.campus.dpdns.org:8443` da timeout/502 pero
+`10.77.2.10:9443` responde bien → el problema es del proxy del ecosistema,
+no nuestro. **Avisar al docente** (es infraestructura compartida).
 
-**Si hay que actualizar la IP** (cambió, §2.4): llamada a la API de
+**Mitigación inmediata**: usar la URL directa `https://10.77.2.10:9443`
+— la app sigue 100% funcional (pierde solo el cert válido y el nombre).
+
+### 3.3 DuckDNS / nip.io (dominios provisionales)
+
+Solo sirven de respaldo cosmético para la URL directa — el cert sigue
+autofirmado así que **no aportan** sobre `10.77.2.10:9443`.
+
+**Si hay que actualizar la IP** (caso histórico §2.4): llamada a la API de
 DuckDNS con el token de `database/secrets/duckdns_token.txt`.
-
-### 3.3 El DNS de la VPN no resuelve dominios externos
-
-Si `nslookup registro-g2.duckdns.org` falla pero la IP directa funciona:
-el DNS del hub está caído o cambió. **La app sigue funcionando por IP** —
-los dominios externos son opcionales. Los servicios internos del campus
-(`dns.campus.dpdns.org`, `idp.campus.dpdns.org`) sí dependen de ese DNS.
 
 ---
 
@@ -469,8 +477,8 @@ falta, re-ejecutar el seed (ya incluye las cuentas OIDC).
 | `429` en la API | `RATE_API_POR_SEG=30` | Esperar unos segundos |
 | "Sesión expirada" | TTL 8 h cumplido o Redis reiniciado | Volver a entrar (OIDC o STUB) |
 | La sesión no persiste entre nodos | Redis caído o `REDIS_URL` mal | §5.2 |
-| Cookies no se guardan | `APP_ENV_MODE=INTERNET` con cert autofirmado → flag `Secure` | `APP_ENV_MODE=INTRANET` (proc. 05) |
-| Login OIDC devuelve a la app pero no entra | `state`/PKCE mismatch o redirect URI no registrada | Verificar URL exacta en Keycloak; proc. 01 §3 |
+| Cookies no se guardan | Entrar por `http://` (las cookies son `Secure` en modo INTERNET) o cert no aceptado del todo | Usar siempre `https://` — la oficial `registro.campus.dpdns.org:8443` ya es HTTPS válido |
+| Login OIDC devuelve a la app pero no entra | `state`/PKCE mismatch o redirect URI no registrada | Verificar URL exacta en Keycloak; si es por el proxy, la redirect debe ser `https://registro.campus.dpdns.org:8443/` (ya registrada en el client local); proc. 01 §3 |
 
 ---
 
@@ -521,7 +529,7 @@ documentados (`solvente`, `deuda_matricula`, `deuda_mensualidad`,
 - [ ] `/api/v1/health` → `{"status":"ok"}` desde un equipo con VPN **y** desde localhost
 - [ ] VPN de un segundo equipo verificada 30 min antes
 - [ ] `ipconfig` del servidor → IP `10.77.2.x` anotada (por si cambia)
-- [ ] DuckDNS/nip.io verificados o IP directa lista como fallback
+- [ ] `registro.campus.dpdns.org:8443` verificado (oficial) + `10.77.2.10:9443` como fallback directo
 - [ ] Login OIDC probado con los 3 usuarios (`oidc.*`)
 - [ ] Dump de Postgres reciente (proc. 09) + capturas de respaldo
 - [ ] `manuales/demo/03-plan-b.md` revisado — qué hacer si cada pieza cae

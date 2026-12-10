@@ -6,7 +6,7 @@
 > [`../vpn/DESPLIEGUE-VPN.md`](../vpn/DESPLIEGUE-VPN.md) y
 > [`../manuales/despliegue.md`](../manuales/despliegue.md)).
 
-## Diagrama 1 — Despliegue físico (modo INTRANET)
+## Diagrama 1 — Despliegue físico (VPN + proxy del ecosistema)
 
 ```mermaid
 flowchart TB
@@ -18,6 +18,7 @@ flowchart TB
     subgraph UES["Infraestructura UES"]
         VPN["vpn-ues.vpnazure.net:443<br/>SoftEther VPN Server"]
         HUB["HUB_GRUPO2<br/>SecureNAT DHCP"]
+        PROXY["Proxy reverso del ecosistema<br/>10.77.0.3 (Caddy)<br/>TLS *.campus.dpdns.org"]
     end
 
     subgraph Servidor["Equipo coordinador — 10.77.2.10 (Windows)"]
@@ -43,8 +44,11 @@ flowchart TB
     MB1 -->|"SoftEther client"| VPN
     VPN --> HUB
     HUB -->|"IP 10.77.2.x"| Servidor
-    PC1 -->|"https://10.77.2.10:9443"| NGINX_P
-    MB1 -->|"https://10.77.2.10:9443"| NGINX_P
+    PC1 -->|"https://registro.campus.dpdns.org:8443"| PROXY
+    MB1 -->|"https://registro.campus.dpdns.org:8443"| PROXY
+    PROXY -->|"→ :9443"| NGINX_P
+    PC1 -.->|"fallback :9443 directo (cert interno)"| NGINX_P
+    MB1 -.->|"fallback :9443 directo"| NGINX_P
     NGINX_P --> APP_P
     APP_P --> DATA_P
     APP_P -.->|"OIDC"| KC_P
@@ -71,10 +75,13 @@ flowchart TB
 - **Postgres y Redis no se publican**: solo son alcanzables desde la red
   Docker `backend`. El override `docker-compose.dev.yml` los expone
   (`55432`, `57379`, `app1:8001`) únicamente para desarrollo local.
-- **Certificado**: autofirmado/mkcert en `deploy/certs/`; el real llegará
-  del ecosistema del docente (procedimiento 01).
-- **Modo INTERNET** usa el mismo compose + `docker-compose.internet.yml`
-  y `env/.env.internet`: cambia dominio, IdP del campus y flags de cookies;
-  los puertos internos no cambian.
+- **Certificado**: por la URL oficial (`registro.campus.dpdns.org:8443`)
+  el TLS `*.campus.dpdns.org` lo termina el proxy del ecosistema
+  (`10.77.0.3`, Let's Encrypt válido); nuestro nginx conserva el cert
+  interno autofirmado/mkcert solo para el fallback directo `:9443`.
+- **Modo INTERNET** está **activo** (`APP_ENV_MODE=INTERNET` +
+  `APP_ENTORNO=PRUEBAS`, dic-2026) tras el proxy; el modo completo
+  (`PRODUCCION`+`REAL`+IdP `campus`) usa `docker-compose.internet.yml` y
+  `env/.env.internet` — mismos puertos internos (proc. 05).
 - **Volúmenes**: `deploy_postgres-data` y `deploy_redis-data` sobreviven a
   `down`; respaldo/restauración en procedimiento 09.

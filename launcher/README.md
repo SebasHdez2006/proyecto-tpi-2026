@@ -39,10 +39,16 @@ al inicio de sesión junto con el respaldo diario.
 
 ## Modos
 
-### INTRANET (VPN) — el de hoy
+### INTRANET (VPN) — respaldo (era el modo hasta dic-2026)
 
 Campos: IP VPN, dominio (vacío = `{ip}.nip.io`), puertos HTTP/HTTPS/Keycloak,
-cuenta y ruta de `vpncmd.exe`.
+cuenta y ruta de `vpncmd.exe`. Config previa guardada en
+`deploy/env/.env.intranet-backup`.
+
+> **El modo activo hoy es INTERNET+PRUEBAS** (ver abajo): el stack corre
+> con `APP_ENV_MODE=INTERNET` tras el proxy `registro.campus.dpdns.org:8443`.
+> El modo INTRANET sigue disponible como fallback si se necesita
+> `verify=False` para APIs con cert interno.
 
 **INICIAR TODO** hace, en orden:
 
@@ -66,9 +72,15 @@ actual — necesario cuando la IP cambia, proc. 17 §5), **Actualizar
 Keycloak** (añade las redirect URIs del client `carne-pwa` vía Admin API y
 sincroniza `keycloak_setup.py`), **Abrir app**.
 
-### INTERNET (público) — preparado para el futuro
+### INTERNET — activo en PRUEBAS (dic-2026)
 
-Campos: dominio real (`registro-g2.campus.dpdns.org`), URL del IdP campus,
+El stack corre hoy con `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`
+atrás del proxy `registro.campus.dpdns.org:8443` (cert wildcard Let's
+Encrypt válido, verificado e2e con login OIDC del Keycloak local).
+`INTEGRACION_MODO_REAL=BIBLIOTECA`; `PRODUCCION` sigue bloqueado hasta
+que existan las APIs reales (proc. 05).
+
+Campos: dominio real (`registro.campus.dpdns.org`), URL del IdP campus,
 realm, client ID/secret/audience, puertos 80/443.
 
 **INICIAR TODO** hace:

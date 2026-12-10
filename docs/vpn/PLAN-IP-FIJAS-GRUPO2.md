@@ -124,17 +124,20 @@ Después, dos botones del launcher:
 - **Actualizar Keycloak** → agrega `https://10.77.2.10:9443/*` a las
   redirect URIs del client `carne-pwa` (la vieja `.100` puede quedar, es inofensiva).
 
-### 3.5 DNS del campus — pendiente del docente
+### 3.5 DNS del campus — resuelto (distinto a lo pedido)
 
-Pedile al docente el registro **A** `registro-g2.campus.dpdns.org → 10.77.2.10`
-(sustituye el pendiente de `DESPLIEGUE-VPN.md` §4 — ahora con IP estable).
-Mientras no exista, la URL de trabajo sigue siendo `https://10.77.2.10:9443`
-(o `https://10.77.2.10.nip.io:9443`, que resuelve solo por DNS wildcard).
+~~Pedile al docente el registro **A** `registro-g2.campus.dpdns.org → 10.77.2.10`~~
+**Resuelto dic-2026**: en vez de subdominio propio, el docente asignó la
+ruta compartida **`registro.campus.dpdns.org:8443`** — el proxy reverso
+del ecosistema (`10.77.0.3`) ya apunta a `10.77.2.10:9443` con cert
+wildcard válido. La URL de trabajo es esa; `https://10.77.2.10:9443`
+queda como fallback directo.
 
 ### 3.6 Avisar al grupo
 
-Mensaje: *"Sistema arriba — https://10.77.2.10:9443"*. Los clientes no
-cambian nada: su IP dinámica sigue funcionando para entrar.
+Mensaje: *"Sistema arriba — https://registro.campus.dpdns.org:8443"*
+(fallback directo: `https://10.77.2.10:9443`). Los clientes no cambian
+nada: su IP dinámica sigue funcionando para entrar.
 
 ## 4. Qué cambia respecto al esquema anterior
 
@@ -142,7 +145,7 @@ cambian nada: su IP dinámica sigue funcionando para entrar.
 |---|---|
 | La IP podía cambiar en cada reconexión | Estable mientras no se toque el adaptador |
 | Cada cambio = proc. 17 §5 completo (cert, .env, Keycloak, rebuild) | El launcher lo haría solo, pero ya no debería hacer falta |
-| URL/cert/DNS siempre "provisionales" | Base firme para el dominio `registro-g2.campus.dpdns.org` y el IdP campus |
+| URL/cert/DNS siempre "provisionales" | **Resuelto**: ruta oficial `registro.campus.dpdns.org:8443` vía proxy del ecosistema (cert válido) + IP fija `.10` |
 | Docs con `.100` por todas partes | Referencias a `.10` una vez confirmado el acuerdo |
 
 El §5 del proc. 17 **se conserva como contingencia** (si algún día la IP

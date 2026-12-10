@@ -1,12 +1,11 @@
 # Manual de usuario
 
 > Guía de uso de la aplicación para cada rol.
-> URLs de acceso (VPN del grupo `HUB_GRUPO2` conectada):
-> `https://registro-g2.duckdns.org:9443` (recomendada),
-> `https://10.77.2.10.nip.io:9443` o `https://10.77.2.10:9443`.
-> El certificado es mkcert: en equipos con la CA instalada
-> (`deploy/certs/mkcert-rootCA.pem`) no hay advertencia; en los demás se
-> acepta una vez por dispositivo.
+> URL oficial de acceso (VPN conectada — cualquier hub de la malla):
+> **`https://registro.campus.dpdns.org:8443`** — cert válido del ecosistema,
+> sin advertencias. Fallback directo: `https://10.77.2.10:9443` (cert
+> autofirmado → aceptar una vez por dispositivo, o instalar la CA
+> `deploy/certs/mkcert-rootCA.pem`).
 
 ## 1. Acceso y login
 

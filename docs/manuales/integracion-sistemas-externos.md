@@ -35,7 +35,7 @@ consumen. La correspondencia según el diseño (documento de diseño §3.4.1.4):
 | **1 y 3** — Identidad y Catálogos (IdP) | INT-04 login OIDC · INT-06 altas/bajas de cuentas · INT-07 catálogos | Nosotros → ellos; su `sub` identifica a las personas | Implementado (INT-06/07 con contrato supuesto) |
 | 2 (este) — Carné institucional | INT-10 a INT-17 propios | — | — |
 | **Colecturía** | INT-01 solvencia (consumida) · INT-03 cuota mensual (ofrecida) | Ambos sentidos | Implementado |
-| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **INT-02 en REAL** (dic-2026: `https://10.77.4.10:9443/api/v1`); INT-08 entregada |
+| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **INT-02 en REAL** (dic-2026: `https://biblioteca.campus.dpdns.org:8443/api/v1` — la IP `10.77.4.10:9443` falla verify TLS en modo INTERNET); INT-08 entregada |
 | **Proceso de grado** | INT-05 datos académicos (ofrecida) | Ellos → nosotros | Implementado |
 
 > **Regla de oro**: hay **un solo código**. Toda diferencia entre STUB y REAL,
@@ -57,7 +57,8 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
       `client_secret`. El secreto lo generamos/registramos con ellos y viaja
       solo en `.env`.
 - [ ] **Redirect URIs registradas** en ese cliente: la URL pública de la app
-      (`https://<dominio>/` o `https://10.77.2.10:9443/`).
+      (`https://registro.campus.dpdns.org:8443/` oficial, o
+      `https://10.77.2.10:9443/` fallback).
 - [ ] **URL del endpoint de autorización** completa (la que el frontend abre
       en el navegador, ej. `…/protocol/openid-connect/auth`).
 - [ ] Confirmación de que el `/token` endpoint responde al grant
@@ -118,8 +119,11 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
 
 ### 1.4 Entregables de Biblioteca — ✅ recibidos (dic-2026)
 
-- [x] **URL base** `https://10.77.4.10.nip.io:9443/api/v1` (IP fija
-      `10.77.4.10`, HTTPS :9443) + **credencial** `svc_biblioteca_…`
+- [x] **URL base** `https://biblioteca.campus.dpdns.org:8443/api/v1`
+      (dic-2026: migrada desde `10.77.4.10.nip.io:9443` — en modo
+      `APP_ENV_MODE=INTERNET` la URL por IP falla la verificación TLS;
+      el dominio del ecosistema tiene el cert wildcard válido) +
+      **credencial** `svc_biblioteca_…`
       (guardada en `secrets/credenciales.md` §7b y `deploy/env/.env`).
 - [x] Contrato `GET /multas` (§3.5) confirmado por ellos: `?identificador=`
       y respuesta `{solvente, multas[{concepto, monto}]}`.
@@ -146,7 +150,8 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
 A **todos** los grupos que consumen nuestras APIs ofrecidas (Colecturía,
 Biblioteca, Proceso de grado) hay que entregarles:
 
-- [ ] **URL base** del sistema: `https://<dominio>/api/v1` (o `https://10.77.2.10:9443/api/v1` en intranet).
+- [ ] **URL base** del sistema: `https://registro.campus.dpdns.org:8443/api/v1`
+      (oficial, cert válido) o `https://10.77.2.10:9443/api/v1` (fallback VPN).
 - [ ] **Su credencial `svc_<nombre>_<sufijo>`** — el procedimiento completo
       de creación/entrega/revocación está en
       [`api-keys-servicio.md`](api-keys-servicio.md); las claves las genera el
@@ -478,7 +483,9 @@ un 503 se muestra como `disponible: false`, no tumba la vista (RN-08).
 ### 3.5 Multas Biblioteca (INT-02) — implementada y verificada en REAL
 
 `externals.multas_biblioteca` (~línea 256). Llamada GET — **confirmada en vivo
-dic-2026** contra `https://10.77.4.10:9443/api/v1` (grupo 4):
+dic-2026** contra `https://10.77.4.10:9443/api/v1` (grupo 4); desde el
+cambio a `APP_ENV_MODE=INTERNET` la URL configurada es
+`https://biblioteca.campus.dpdns.org:8443/api/v1` (mismo backend vía proxy):
 
 `GET {BIBLIOTECA_API_URL}/multas?identificador=…`
 
@@ -545,10 +552,11 @@ Mismos errores que INT-03.
 
 ### 4.3 Vigencia de carné (INT-08) — Biblioteca
 
-> **Estado dic-2026**: entregada al grupo 4 (URL `https://10.77.2.10:9443/api/v1`,
-> credencial `svc_biblioteca_test_…`, carné de prueba `EM26001`, CA mkcert
-> `mkcert-rootCA.pem`). Verificada en vivo: responde `vigente:true` para
-> `EM26001`. Detalle en `secrets/credenciales.md` §7b.
+> **Estado dic-2026**: entregada al grupo 4 (URL oficial
+> `https://registro.campus.dpdns.org:8443/api/v1`, fallback
+> `https://10.77.2.10:9443/api/v1`, credencial `svc_biblioteca_test_…`,
+> carné de prueba `EM26001`). Verificada en vivo: responde `vigente:true`
+> para `EM26001`. Detalle en `secrets/credenciales.md` §7b.
 
 `GET /api/v1/carnes/{codigo}/vigencia`
 

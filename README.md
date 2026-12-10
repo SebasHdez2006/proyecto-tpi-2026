@@ -88,14 +88,17 @@ procedimiento 17:
 python launcher/app.py        # o doble clic en launcher/Arrancar-Servidor.bat
 ```
 
-- **Modo INTRANET**: verifica Docker → conecta la VPN (vpncmd) → detecta la
-  IP `10.77.2.x` real → reescribe los `.env` afectados con backup `.bak` →
-  `compose up -d --profile idp` (`--build` solo si cambian los `VITE_*`) →
-  health checks con reintentos. Botones extra: **Detectar IP**, **Regenerar
-  cert** (mkcert) y **Actualizar Keycloak** (redirect URIs por Admin API)
-  para cuando la IP VPN cambia.
-- **Modo INTERNET**: ya preparado para el despliegue público — dominio,
-  IdP campus, client OIDC y override `docker-compose.internet.yml`.
+- **Modo INTERNET** (activo desde dic-2026 en `PRUEBAS`): el stack corre
+  tras el proxy del ecosistema — URL oficial
+  `https://registro.campus.dpdns.org:8443` (cert wildcard Let's Encrypt
+  válido, login OIDC verificado e2e). Dominio, IdP campus, client OIDC y
+  override `docker-compose.internet.yml` listos para el modo completo.
+- **Modo INTRANET**: respaldo — verifica Docker → conecta la VPN (vpncmd)
+  → detecta la IP `10.77.2.x` real → reescribe los `.env` afectados con
+  backup `.bak` → `compose up -d --profile idp` (`--build` solo si cambian
+  los `VITE_*`) → health checks con reintentos. Botones extra: **Detectar
+  IP**, **Regenerar cert** (mkcert) y **Actualizar Keycloak** (redirect
+  URIs por Admin API) para cuando la IP VPN cambia.
 
 - Pestañas **Operación** (estado, logs, migrar, respaldo/restauración,
   pruebas, watchdog) e **Integración** (readiness para REAL, conformidad de
@@ -156,8 +159,13 @@ docker compose up -d --build
   está ocupado por el servidor SoftEther local del equipo.
 - `nginx.conf` es plantilla: `${HTTPS_PORT}` se sustituye por envsubst al
   arrancar el contenedor (ver `deploy/nginx/Dockerfile`).
-- La URL pública del grupo es `https://<IP-VPN>:9443` — el certificado es
-  autofirmado: cada usuario debe aceptar la advertencia una vez.
+- La app corre en modo `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`
+  (dic-2026): **URL oficial** `https://registro.campus.dpdns.org:8443`
+  vía el proxy reverso del ecosistema (`10.77.0.3` → `10.77.2.10:9443`,
+  cert wildcard Let's Encrypt válido, modo INTERNET+PRUEBAS). Fallback
+  directo por IP: `https://10.77.2.10:9443` (cert interno autofirmado →
+  aceptar la advertencia una vez). Sigue requiriendo VPN: todo es red
+  privada `10.77.0.0/16`.
 - Datos: Postgres y Redis persisten en volúmenes `deploy_postgres-data` y
   `deploy_redis-data`; `database/stubs/stubs_map.json` se monta en vivo en las
   apps (los escenarios STUB se regeneran con el seed sin rebuild).

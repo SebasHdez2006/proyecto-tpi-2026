@@ -1,6 +1,12 @@
 # Etapa 5 — Implementación y manual de instalación
 
 > Estado: **Aprobado** — el despliegue real ya se realizó en la VPN del grupo.
+> **Actualización dic-2026**: la app corre hoy en `APP_ENV_MODE=INTERNET` +
+> `APP_ENTORNO=PRUEBAS` detrás de la ruta oficial
+> `https://registro.campus.dpdns.org:8443` (proxy del ecosistema →
+> `10.77.2.10:9443`, cert wildcard Let's Encrypt válido, login OIDC
+> verificado e2e). Lo que sigue "pendiente docente" es el client OIDC en
+> realm `campus` y las APIs reales — ver `../../procedimientos/05-entornos-intranet-internet.md`.
 > Procedimiento general: [`../../manuales/despliegue.md`](../../manuales/despliegue.md) ·
 > Registro del despliegue VPN: [`../../vpn/DESPLIEGUE-VPN.md`](../../vpn/DESPLIEGUE-VPN.md).
 > Convenciones y simbología: `../../convenciones.md`
@@ -36,9 +42,10 @@ DOMAIN=localhost
 - `nginx.conf` es **plantilla envsubst**: `${HTTPS_PORT}` se sustituye al
   arrancar el contenedor → el redirect `http://:8080` apunta a `https://:9443`.
 - Certificado: **autofirmado** generado por el entrypoint si `deploy/certs/`
-  está vacío (aceptable una vez por dispositivo). Cuando el docente entregue
-  el cert real de `registro-g2.campus.dpdns.org`, se coloca en `deploy/certs/`
-  y nginx lo toma solo.
+  está vacío (aceptable una vez por dispositivo) — solo para el fallback
+  directo por IP. La URL oficial `registro.campus.dpdns.org:8443` sale por
+  el proxy del ecosistema, que termina el TLS con el wildcard
+  `*.campus.dpdns.org` (Let's Encrypt).
 
 ### Esquema y datos de prueba
 
@@ -115,8 +122,8 @@ curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.100:8080/  # -> :9443
 - [x] Login STUB funciona (`estudiante_test` → expediente ST24001)
 - [x] PWA: `manifest.webmanifest` y `sw.js` responden 200
 - [x] Accesible desde la VPN en `https://10.77.2.100:9443`
-- [ ] Certificado válido + dominio `campus.dpdns.org` (pendiente docente)
-- [ ] Login OIDC real con Keycloak (pendiente `client_id`)
+- [x] Certificado válido + dominio `campus.dpdns.org` — vía proxy del ecosistema (`registro.campus.dpdns.org:8443`, wildcard Let's Encrypt); la IP directa sigue con cert interno
+- [x] Login OIDC real — Keycloak local realm `tpi115` verificado e2e (dic-2026); falta migrar a el IdP `campus` cuando el docente entregue el client
 
 ## 6. Operación y actualizaciones
 

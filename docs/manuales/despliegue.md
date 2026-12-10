@@ -103,16 +103,18 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 
 | Variable | Valor actual | Para qué |
 |---|---|---|
-| `APP_ENV_MODE` | `INTRANET` | `INTERNET` activa cookies `Secure` y verifica TLS saliente |
-| `APP_ENTORNO` | `PRUEBAS` | `PRODUCCION` desactiva el modo STUB |
+| `APP_ENV_MODE` | **`INTERNET`** (desde dic-2026) | `INTRANET` desactiva cookies `Secure` y la verificación TLS saliente. Respaldo INTRANET en `env/.env.intranet-backup` |
+| `APP_ENTORNO` | `PRUEBAS` | `PRODUCCION` desactiva el modo STUB (prohibido aún: faltan APIs reales) |
+| `APP_FQDN` | `registro.campus.dpdns.org` | Dominio público del proxy del ecosistema |
 | `NODE_ID` | `app1/2/3` | Identificador del nodo (vía compose) |
 | `DATABASE_URL` | `postgresql+psycopg://app_user:***@postgres:5432/tpi115` | Conexión app→BD |
 | `REDIS_URL` | `redis://redis:6379/0` | Sesiones + rate limit |
 | `INTEGRACION_MODO` | `STUB` | `REAL` para llamar APIs verdaderas |
 | `INTEGRACION_MODO_REAL` | `BIBLIOTECA` | Servicios en REAL aunque el modo global sea STUB (integración gradual por grupo) |
-| `IDENTIDAD_API_URL` / `AUTH_*` | Keycloak local (`:8081`, realm `tpi115`) | IdP OIDC real — campus pendiente docente |
-| `COLECTURIA/BIBLIOTECA/CATALOGOS_API_*` | vacío | URLs/tokens de sistemas reales |
-| `CORS_ALLOWED_ORIGINS` | `https://localhost` | Orígenes permitidos |
+| `BIBLIOTECA_API_URL` | `https://biblioteca.campus.dpdns.org:8443/api/v1` | En INTERNET la URL por IP `10.77.4.10:9443` falla verify TLS — usar siempre el dominio del ecosistema |
+| `IDENTIDAD_API_URL` / `AUTH_*` | Keycloak local (`:8081`, realm `tpi115`) | IdP OIDC real — realm `campus` pendiente docente (proc. 01) |
+| `COLECTURIA/CATALOGOS/PROCESO_GRADO_API_*` | vacío | URLs/tokens de sistemas reales |
+| `CORS_ALLOWED_ORIGINS` | incluye `https://registro.campus.dpdns.org:8443` + IPs de respaldo | Orígenes permitidos |
 | `FOTO_MAX_MB`, `RATE_*`, `CARNE_*`, `ARANCEL_*` | defaults | Reglas de negocio |
 | `CARNE_QR_HMAC_SECRET` | `***` | Firma del QR — valor en `secrets/credenciales.md` §8 |
 | `SERVICE_API_KEY` | `***` | Fallback dev — valor en `secrets/credenciales.md` §8 |
@@ -124,9 +126,13 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 - Si no hay cert, el entrypoint de nginx **genera uno autofirmado** → el
   navegador muestra advertencia (aceptable una vez por dispositivo).
 - Recomendado para desarrollo local: **mkcert** (CA local de confianza).
-- Para el dominio real del ecosistema (`registro-g2.campus.dpdns.org`):
-  colocar `server.crt` + `server.key` ahí → nginx los toma solo, sin tocar
-  código (los `*.crt/*.key` están gitignored).
+- Para el acceso **directo por IP** (`10.77.2.10:9443`) el cert interno
+  (autofirmado/mkcert) sigue siendo el que usa nginx — el navegador pide
+  aceptarlo una vez.
+- La URL oficial `registro.campus.dpdns.org:8443` **no usa estos certs**:
+  el TLS lo termina el proxy reverso del ecosistema (`10.77.0.3`) con el
+  wildcard Let's Encrypt `*.campus.dpdns.org`. Por eso no hizo falta
+  instalar cert propio ni `docker-compose.internet.yml`.
 
 ## 7. Operación diaria
 
@@ -167,23 +173,24 @@ docker compose up -d --build        # reconstruye y recrea en ~1-3 min
   cambios — cada rebuild son minutos de indisponibilidad para los demás
   grupos.
 
-## 9. Acceso desde la VPN
+## 9. Acceso — URL oficial y fallback
 
-> Todas las vías de acceso (VPN, localhost, dev server, PWA, futuro
-> internet) están consolidadas en
+> Todas las vías de acceso (proxy del ecosistema, VPN directa, localhost,
+> dev server, PWA) están consolidadas en
 > [`procedimientos/12-acceso-app.md`](../procedimientos/12-acceso-app.md),
 > y la guía paso a paso de conexión en
 > [`conexiones.md`](conexiones.md).
 
-Una vez arriba, cualquier equipo conectado a `HUB_GRUPO2` (o con ruta a
-`10.77.2.x`) entra por:
-
-- **App**: `https://10.77.2.10:9443` (aceptar cert autofirmado una vez)
+- **App (oficial)**: `https://registro.campus.dpdns.org:8443` — proxy
+  reverso del ecosistema → `10.77.2.10:9443`, cert válido. Cualquier
+  equipo de la malla VPN `10.77.0.0/16` llega.
+- **App (directa)**: `https://10.77.2.10:9443` (aceptar cert autofirmado
+  una vez) — fallback si el proxy falla.
 - **HTTP→HTTPS**: `http://10.77.2.10:8080` redirige a `:9443`
-- **Health**: `https://10.77.2.10:9443/api/v1/health`
+- **Health**: `https://registro.campus.dpdns.org:8443/api/v1/health`
 
-Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
-`ipconfig` (adaptador SoftEther) y compartir la nueva.
+La IP `10.77.2.10` es **fija** (esquema docente dic-2026) — la URL ya no
+cambia al reconectar la VPN.
 
 ## 10. Troubleshooting
 
@@ -208,4 +215,4 @@ Si la IP VPN cambia al reconectar, la URL cambia con ella — verificar con
 - [ ] `curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/` → `:9443`
 - [ ] Login OIDC funciona (`oidc.estudiante` → expediente OIDCEST01; claves en `secrets/credenciales.md` §4); STUB solo si `IDENTIDAD_API_URL` vacío
 - [ ] PWA instala y `sw.js`/`manifest` responden 200
-- [ ] Desde otro equipo VPN: `https://10.77.2.10:9443` (o nip.io/duckdns) accesible
+- [ ] Desde otro equipo VPN: `https://registro.campus.dpdns.org:8443` accesible (oficial) y `https://10.77.2.10:9443` (directa)

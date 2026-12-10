@@ -20,9 +20,9 @@
 # Checklist previo — todo debe estar verde
 ipconfig | findstr "10.77"                                   # VPN conectada, IP 10.77.2.x
 cd deploy && docker compose -f docker-compose.yml ps          # 6 contenedores
-docker compose ps | findstr keycloak                          # IdP arriba (perfil idp)
-curl -k https://10.77.2.10:9443/api/v1/health                # {"status":"ok"}
-curl -k https://10.77.2.10:9443/api/v1/info                  # node_id app1/2/3
+docker compose ps | findstr keycloak                          # IdP local arriba (perfil idp)
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"} — oficial
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # node_id app1/2/3
 ```
 
 Ten a la mano:
@@ -35,12 +35,12 @@ Ten a la mano:
 
 1. **Login OIDC** — `oidc.estudiante` salta a Keycloak (`10.77.2.10:8081`) y vuelve. *"Login real con PKCE + canje BFF; el client_secret nunca toca el navegador."*
 2. **Arquitectura** — 3 nodos stateless + nginx + Postgres + Redis; un solo código internet/intranet. `docs/tecnico/arquitectura.md`.
-3. **Balanceo** — `for i in 1 2 3 4 5 6; do curl -k https://10.77.2.10:9443/api/v1/info; echo; done` → rota app1/2/3; opcional `docker compose stop app2` para ver resiliencia.
+3. **Balanceo** — `for i in 1 2 3 4 5 6; do curl -s https://registro.campus.dpdns.org:8443/api/v1/info; echo; done` → rota app1/2/3 (atraviesa el proxy del ecosistema); opcional `docker compose stop app2` para ver resiliencia.
 4. **Sesión en Redis** — `docker compose exec redis redis-cli keys "sesion:*"`; cualquier nodo atiende cualquier sesión.
 5. **Flujo funcional** — estudiante (`OIDCEST01`): expediente, foto, citas, carné. Encargado (`oidc.encargado`): Titulares/elegibilidad, Gestionar foto (`ST24079`), Generar carné (`ST24080`), carta (`EG24070`). Admin (`oidc.admin`): Entorno + Bitácora.
 6. **PWA** — instalable; modo avión muestra caché.
 7. **Integraciones** — STUB (`ST24075`/`76`/`77`/`78`) vs REAL; APIs `Bearer svc_...`; seguridad (rate limit, bitácora, QR HMAC).
-8. **Despliegue real** — corre en la VPN del aula; otro equipo entra; ecosistema `campus.dpdns.org` ya solicitado.
+8. **Despliegue real** — corre en la VPN del aula **detrás del proxy del ecosistema** (`registro.campus.dpdns.org:8443`, cert Let's Encrypt válido); otro equipo entra; falta migrar al IdP `campus`.
 
 Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 `manuales/demo/02-secuencias-por-rol.md`.
@@ -57,8 +57,8 @@ Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 | "¿Cómo evitan sobreventa de cupos?" | `UPDATE … WHERE cupos_ocupados < cupo_max` atómico — el último cupo lo gana uno solo (probado con k6). |
 | "¿Cómo se autentican los otros sistemas?" | `Bearer svc_...` validado contra `clientes_servicio` con hash Argon2id; el secreto nunca está en la BD en claro. |
 | "¿Y si el IdP no existe?" | Modo STUB: login con el identificador del titular (`ST24001`, `encargado_test`) — todo el flujo posterior es real. Prohibido en PRODUCCION. |
-| "¿Por qué autofirmado/mkcert?" | Es la PoC en VPN; el cert real viene del ecosistema campus (ya solicitado). mkcert da confianza local sin advertencia. |
-| "¿Escalaron a producción?" | No — es PoC académica. Los puntos de producción (cert válido, IdP institucional, backups) están en `manuales/riesgos.md`. |
+| "¿Por qué autofirmado/mkcert?" | Solo para el acceso **directo** `10.77.2.10:9443` (fallback); la URL oficial ya sale por el proxy del ecosistema con cert Let's Encrypt válido — no hubo que gestionar DNS/cert propios. |
+| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy; `PRODUCCION`+`REAL` queda pendiente de que existan las APIs reales de los otros grupos (sin ellas daría 503 a propósito). Cert propio/IdP institucional/backups/migraciones documentados en `manuales/riesgos.md` y `manuales/despliegue.md`. |
 | "¿Qué pasa si se cae la VPN o el PC?" | La app solo vive en la VPN del aula; el PC del coordinador es el servidor. Mitigaciones en `manuales/riesgos.md` §1–§2. |
 
 ## 3. Plan B exprés
