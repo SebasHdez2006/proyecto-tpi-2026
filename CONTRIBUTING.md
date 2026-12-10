@@ -38,7 +38,9 @@ cd frontend && npm run build && npm test
 Checklist completo pre-push: [devs-pruebas.md](docs/pruebas/devs-pruebas.md) §5.
 
 ## 3. Convenciones
-
+- **Finales de línea**: los scripts Bash (`*.sh`) deben conservar LF,
+  incluso en Windows. La configuración de `.gitattributes` garantiza
+  esta normalización y evita errores de ejecución dentro de contenedores Linux.
 - **Documentación**: español técnico, Markdown, convenciones en
   [`docs/convenciones.md`](docs/convenciones.md). Si cambias el sistema,
   actualiza el doc correspondiente **en el mismo commit**.

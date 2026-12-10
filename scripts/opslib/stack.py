@@ -227,8 +227,24 @@ def migrate(log=print):
 
 
 def _sin_claves(log):
-    """Envuelve `log` enmascarando credenciales de URLs (://user:pass@ → ://user:***@)."""
-    return lambda m: log(re.sub(r"://([^:/@\s]+):[^@\s]+@", r"://\1:***@", m))
+    """Enmascara credenciales de URLs y variables sensibles en los logs."""
+    def seguro(m):
+        m = re.sub(
+            r"://([^:/@\s]+):[^@\s]+@",
+            r"://\1:***@", m
+        )
+        m = re.sub(
+            r"\b([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)",
+            lambda x: (
+                f"{x.group(1)}=***"
+                if core.SECRET_KEYS.search(x.group(1))
+                else x.group(0)
+            ),
+            m
+        )
+        log(m)
+
+    return seguro
 
 
 def seed(log=print, entorno="PRUEBAS"):

@@ -84,7 +84,7 @@ function headers(cred) {
 // Token por VU: round-robin sobre el pool (cada VU actúa como un usuario).
 function tokenDe(vu) {
   if (TOKENS.length === 0 || !TOKENS[0].token) return '';
-  return TOKENS[vu.idInTest % TOKENS.length].token;
+  return TOKENS[(vu - 1) % TOKENS.length].token;
 }
 
 // --- escenarios -------------------------------------------------------------
@@ -112,8 +112,11 @@ export const options = {
     },
   },
   thresholds: {
+    'citas_201{scenario:carrera_cupo}': ['count==3'],
+    'citas_409_sin_cupo{scenario:carrera_cupo}': ['count==27'],
+    'citas_otros_status{scenario:carrera_cupo}': ['count==0'],
     // RNF-03: ≥95% de LECTURAS ≤ 2 s  ->  p(95) del Trend de lecturas < 2000 ms
-    lectura_duration_ms: ['p(95)<2000'],
+    lectura_duration_ms: ['p(95)<=2000'],
     // 0% pérdida de escrituras confirmadas: se verifica post-ejecución
     // comparando citas_201 con el SELECT del protocolo (ver cabecera).
   },
@@ -195,6 +198,9 @@ export function mixto() {
 export function handleSummary(data) {
   const m = data.metrics;
   const resumen = {
+    carrera_201: m['citas_201{scenario:carrera_cupo}']?.values.count ?? 0,
+    carrera_409: m['citas_409_sin_cupo{scenario:carrera_cupo}']?.values.count ?? 0,
+    carrera_otros: m['citas_otros_status{scenario:carrera_cupo}']?.values.count ?? 0,
     citas_201: m.citas_201?.values.count ?? 0,
     citas_409_sin_cupo: m.citas_409_sin_cupo?.values.count ?? 0,
     citas_otros: m.citas_otros_status?.values.count ?? 0,
@@ -203,9 +209,9 @@ export function handleSummary(data) {
     lectura_p95_ms: m.lectura_duration_ms?.values['p(95)'] ?? null,
     http_p95_ms: m.http_req_duration?.values['p(95)'] ?? null,
     veredicto:
-      (m.http_req_duration?.values['p(95)'] ?? 1e9) < 2000
+      (m.lectura_duration_ms?.values['p(95)'] ?? Infinity) <= 2000
         ? 'P95 lecturas bajo 2s: OK'
-        : 'P95 lecturas sobre 2s: NO CUMPLE',
+        : 'P95 lecturas sobre 2s: NO CUMPLE O SIN DATOS',
   };
   console.log('PNF-01 resumen:', JSON.stringify(resumen, null, 2));
   return {

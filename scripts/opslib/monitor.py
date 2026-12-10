@@ -21,12 +21,31 @@ PUERTO = 8090
 
 
 def _imagen_app(log=print):
-    """Image ID de app1 según compose (reutiliza la del backend)."""
-    rc, out, _ = core.capture(core.compose() + ["images", "-q", "app1"],
-                              cwd=core.DEPLOY, timeout=30)
-    img = out.decode().strip().splitlines()
-    return img[0].strip() if rc == 0 and img and img[0].strip() else ""
+    """Obtiene la referencia local de imagen del servicio app1."""
+    rc, out, _ = core.capture(
+        core.compose() + ["ps", "-q", "app1"],
+        cwd=core.DEPLOY, timeout=30
+    )
+    cid = out.decode().strip()
 
+    if rc != 0 or not cid:
+        return ""
+
+    rc, out, _ = core.capture(
+        ["docker", "inspect", "-f", "{{.Config.Image}}", cid],
+        timeout=30
+    )
+    imagen = out.decode().strip()
+
+    if rc != 0 or not imagen:
+        return ""
+
+    rc, _, _ = core.capture(
+        ["docker", "image", "inspect", imagen],
+        timeout=30
+    )
+
+    return imagen if rc == 0 else ""
 
 def _red_backend():
     """Red docker donde viven postgres/redis/keycloak (deploy_backend)."""
@@ -84,7 +103,8 @@ def monitor(log=print, abrir=True):
     rc, out, err = core.capture(args, cwd=core.ROOT, timeout=60)
     cid = out.decode().strip()
     if rc != 0 or not cid:
-        log(f"✗ no se pudo lanzar el monitor: {(err or out).decode('utf-8', 'replace').strip()[:300]}")
+        detalle = err or out.decode("utf-8", "replace")
+        log(f"✗ no se pudo lanzar el monitor: {detalle.strip()[:300]}")
         return False
     log(f"✓ monitor arrancando → http://localhost:{PUERTO}  (docker stop {CONTENEDOR} para detenerlo)")
 

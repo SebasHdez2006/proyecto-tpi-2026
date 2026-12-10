@@ -63,6 +63,24 @@ En el PC servidor de intranet el arranque normal sigue siendo el launcher
 (**INICIAR TODO**), porque además conecta la VPN y ajusta la IP; el launcher
 deja guardado el modo y `ops` lo reutiliza.
 
+### Resolución de la imagen del monitor
+
+El monitor obtiene dinámicamente la referencia de imagen del contenedor
+del servicio `app1` mediante Docker Compose y `docker inspect`.
+Comprueba que dicha imagen existe localmente antes de iniciar el panel.
+
+Si el arranque falla, se informa el error de Docker sin producir una
+excepción secundaria por incompatibilidad entre `str` y `bytes`.
+
+### Protección de credenciales en registros
+
+Los comandos que utilizan `_sin_claves` enmascaran las credenciales
+presentes en URLs y las asignaciones de variables sensibles identificadas
+por `core.SECRET_KEYS`.
+
+Los registros deben revisarse antes de compartirse o incorporarse al
+repositorio. El enmascaramiento no sustituye esta revisión.
+
 ## 3. Pruebas
 
 | Paso | Dónde corre | Necesita |

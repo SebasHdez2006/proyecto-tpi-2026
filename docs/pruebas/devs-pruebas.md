@@ -73,6 +73,65 @@ k6 run -e BASE_URL=https://localhost:9443 tests/load/nodes.js
 k6 run -e BASE_URL=https://localhost:9443 -e FRANJA_LLENA_ID=67 \
        -e FRANJA_CON_CUPO_ID=68 tests/load/pnf01_concurrencia.js
 ```
+### Protocolos no funcionales (PNF)
+
+Ejecutar exclusivamente sobre un entorno local de pruebas con
+integraciones STUB, datos preparados y respaldo disponible.
+
+#### PNF-01 — Concurrencia
+
+1. Verificar que la franja 67 esté llena.
+2. Verificar que la franja 68 tenga capacidad para cinco citas,
+   dos ocupadas y tres disponibles.
+3. Generar sesiones vigentes desde el monitor
+   (Sesiones de carga — PNF-01).
+4. Ejecutar:
+
+```sh
+k6 run --insecure-skip-tls-verify \
+  -e BASE_URL=https://localhost:9443 \
+  tests/load/pnf01_concurrencia.js
+```
+
+La carrera por los tres cupos disponibles utiliza 30 solicitudes concurrentes.
+Se esperan tres respuestas HTTP 201, 27 respuestas HTTP 409 con
+ERR_SIN_CUPO y ninguna respuesta inesperada.
+
+El escenario mixto exige un p95 de lecturas menor o igual a 2000 ms.
+Complementar el resultado con consultas a PostgreSQL que comprueben
+la persistencia de las citas y la ausencia de sobreasignación.
+
+#### PNF-02 — Tolerancia a fallos
+
+Además del script original de parada controlada, se dispone de una
+prueba de caída abrupta de PostgreSQL mediante SIGKILL.
+
+```sh
+mkdir -p docs/evidencias
+PNF02_LOG=docs/evidencias/pnf02-caida-abrupta.log \
+BASE=https://localhost:9443 \
+bash tests/pnf/pnf02_caida_abrupta.sh
+```
+
+La prueba verifica respuestas HTTP 503 controladas, ausencia de
+patrones de trazas internas en las respuestas, recuperación en un
+máximo de 300 segundos, conservación de la sesión y ausencia de
+modificaciones en el contacto cuya actualización fue rechazada.
+
+No ejecutar sobre producción ni sobre servidores compartidos en uso.
+
+#### PNF-06 — Revocación distribuida
+
+```sh
+PNF06_LOG=docs/evidencias/pnf06-revocacion.log \
+BASE=https://localhost:9443 \
+bash tests/pnf/pnf06_revocacion.sh
+```
+
+Comprueba la revocación de sesiones, permisos, credenciales de
+servicio, cabeceras de seguridad y limitación de solicitudes.
+Complementar con los registros de los tres nodos para acreditar
+la revocación distribuida.
 
 ## 3. Escribir tests nuevos — patrones
 

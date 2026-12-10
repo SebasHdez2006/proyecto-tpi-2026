@@ -603,7 +603,7 @@ class CitaIn(BaseModel):
 
 
 @router.post("/citas", status_code=201)
-async def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usuario_actual),
+def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usuario_actual),
                      db: Session = Depends(get_db)):
     """Reserva una cita de foto para el titular autenticado (CU-12, RN-15).
 
@@ -634,7 +634,7 @@ async def crear_cita(body: CitaIn, request: Request, actor: Actor = Depends(usua
                                         CitaFoto.estado == "CONFIRMADA").first()
     if vigente:
         raise_err("ERR_CITA_DUPLICADA", "Ya tienes una cita vigente", 409)
-    f = db.query(FranjaAtencion).filter(FranjaAtencion.id == body.franja_id).first()
+    f = db.query(FranjaAtencion).filter(FranjaAtencion.id == body.franja_id).with_for_update().first()
     if not f:
         # franja_id inexistente → 404 (el recurso de la ruta no existe);
         # una franja real pero inactiva/pasada → 422 de regla de negocio.
@@ -670,14 +670,14 @@ async def mis_citas(actor: Actor = Depends(usuario_actual), db: Session = Depend
 
 
 @router.delete("/citas/{cid}", status_code=200)
-async def cancelar_cita(cid: int, request: Request, actor: Actor = Depends(usuario_actual),
+def cancelar_cita(cid: int, request: Request, actor: Actor = Depends(usuario_actual),
                         db: Session = Depends(get_db)):
     """Cancela una cita CONFIRMADA y libera el cupo de la franja.
 
     Reglas: el usuario solo cancela las suyas (staff cualquiera); solo se
     cancelan citas CONFIRMADA — una ATENDIDA/NO_ASISTIO ya es historia.
     """
-    c = db.query(CitaFoto).filter(CitaFoto.id == cid).first()
+    c = db.query(CitaFoto).filter(CitaFoto.id == cid).with_for_update().first()
     if not c:
         raise_err("ERR_RECURSO_NO_ENCONTRADO", "Cita no encontrada", 404)
     if not actor.es_staff:
@@ -691,7 +691,7 @@ async def cancelar_cita(cid: int, request: Request, actor: Actor = Depends(usuar
     c.estado = "CANCELADA"
     # Liberar el cupo de la franja: decrementa cupos_ocupados (el CHECK de
     # la tabla impide que quede negativo o supere el máximo).
-    f = db.query(FranjaAtencion).filter(FranjaAtencion.id == c.franja_id).first()
+    f = db.query(FranjaAtencion).filter(FranjaAtencion.id == c.franja_id).with_for_update().first()
     if f and f.cupos_ocupados > 0:
         f.cupos_ocupados -= 1
     util.bitacora(db, actor, "CITA_CANCELADA", entidad="citas_foto", entidad_id=c.id,
