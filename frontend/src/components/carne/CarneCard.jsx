@@ -53,7 +53,8 @@ function CarneFront({ carne, qr }) {
     <div className="carnet-front-bg">
       <div className="carnet-stripe">
         <div>
-          <div className="carnet-university">Universidad Experimental</div>
+          <img className="carnet-emblem" src="/img/minerva-ues.png" alt="" />
+          <div className="carnet-university">Universidad de El Salvador</div>
           <div className="carnet-doc-type">Carné institucional</div>
         </div>
       </div>
@@ -122,9 +123,12 @@ function CarnePrintSheet({ carne, qr }) {
     <div className="carnet-print-sheet" aria-hidden="true">
       <div style={{ display: 'flex', height: '100%', flexDirection: 'column' }}>
         {/* Banda institucional: 26% del alto de la tarjeta (54 mm CR80). */}
-        <div style={{ flex: '0 0 26%', background: '#B01218', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: '8pt', letterSpacing: '0.14em' }}>
-            UNIVERSIDAD EXPERIMENTAL
+        <div style={{ flex: '0 0 26%', background: '#AE152D', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5mm' }}>
+            <img src="/img/minerva-ues.png" alt="" style={{ height: '5mm', width: 'auto' }} />
+            <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: '8pt', letterSpacing: '0.14em' }}>
+              UNIVERSIDAD DE EL SALVADOR
+            </span>
           </div>
         </div>
         <div style={{ flex: 1, display: 'flex', gap: '2mm', padding: '1.6mm 2mm', minHeight: 0 }}>

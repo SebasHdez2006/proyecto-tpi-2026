@@ -730,7 +730,7 @@ async def carta_documento(numero: str, actor: Actor = Depends(usuario_actual), d
     # vista de la app — por eso no usa los estilos del frontend.
     html = f"""<!doctype html><html><head><meta charset="utf-8"><title>Carta {c.numero}</title>
 <style>body{{font-family:serif;max-width:700px;margin:2em auto}}</style></head><body>
-<h2>Universidad — Carné Institucional</h2>
+<h2>Universidad de El Salvador — Carné Institucional</h2>
 <p>Carta de egresado N.º <b>{c.numero}</b></p>
 <p>Se hace constar que <b>{t.nombre_completo if t else ''}</b>
 (identificador {t.identificador if t else ''}) ha egresado con calidad

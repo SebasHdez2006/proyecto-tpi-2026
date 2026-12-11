@@ -14,7 +14,8 @@ export default function CartaHoja({ nombre, identificador, calidad, cum, numero,
     <article className={`carta-hoja ${mini ? 'carta-hoja-mini' : ''}`}>
       {/* Membrete: universidad + unidad emisora. */}
       <header className="carta-hoja-head">
-        <div className="carta-hoja-marca">Universidad Experimental</div>
+        <img className="carta-hoja-emblem" src="/img/minerva-ues.png" alt="" />
+        <div className="carta-hoja-marca">Universidad de El Salvador</div>
         <div className="carta-hoja-unidad">Unidad de Carné Institucional</div>
       </header>
       <h2 className="carta-hoja-titulo">Carta de egresado</h2>

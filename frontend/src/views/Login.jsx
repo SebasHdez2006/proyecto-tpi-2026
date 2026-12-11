@@ -117,9 +117,9 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
       )}
       <div className="login-card paper">
         <div className="login-brand">
-          <div className="login-mark" aria-hidden="true">UES</div>
+          <div className="login-mark" aria-hidden="true"><img src="/img/minerva-ues.png" alt="" /></div>
           <h1 className="login-title">Carné institucional</h1>
-          <p className="login-sub">Universidad Experimental</p>
+          <p className="login-sub">Universidad de El Salvador</p>
           {/* Chip de entorno: solo visible fuera de PRODUCCION. */}
           {esPruebas && <span className="env-chip">{entorno.app_entorno === 'DESARROLLO' ? 'Desarrollo' : 'Pruebas'}</span>}
         </div>
@@ -165,7 +165,7 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
         )}
       </div>
       <footer className="login-footer">
-        {entorno?.node_id ? `Atendido por ${entorno.node_id}` : 'TPI115'}
+        {entorno?.node_id ? `Atendido por ${entorno.node_id}` : 'Universidad de El Salvador'}
       </footer>
     </main>
   )

@@ -164,7 +164,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = tema
     document.documentElement.dataset.bsTheme = tema
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'light' ? '#B01218' : '#1B1B1E')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'light' ? '#AE152D' : '#1B1B1E')
     try { localStorage.setItem('tpi115-theme', tema) } catch {}
   }, [tema])
 
@@ -270,14 +270,14 @@ export default function App() {
       <a href="#contenido" className="visually-hidden-focusable">Saltar al contenido principal</a>
       <nav className="appbar" aria-label="Navegación principal">
         <div className="container d-flex align-items-center gap-3 py-2">
-          <span className="appbar-mark" aria-hidden="true">UES</span>
+          <span className="appbar-mark" aria-hidden="true"><img src="/img/minerva-ues.png" alt="" /></span>
           <button type="button" className="btn-back" onClick={volver} disabled={!pila.length} aria-label="Volver a la vista anterior">
             Volver
           </button>
           <div className="flex-grow-1" style={{ minWidth: 0 }}>
             <div className="fw-semibold text-truncate">{TITULOS[vista] || 'Carné Institucional'}</div>
             <div className="text-muted d-flex align-items-center gap-2" style={{ fontSize: 11 }}>
-              Universidad Experimental · TPI115
+              Universidad de El Salvador
               {esPruebas && <span className="env-chip">{info.app_entorno === 'DESARROLLO' ? 'Desarrollo' : 'Pruebas'}</span>}
             </div>
           </div>
@@ -312,7 +312,7 @@ export default function App() {
 
       <footer className="app-footer text-center text-muted small py-3" style={{ borderTop: '1px solid var(--md-divider)' }}>
         {/* Muestra qué nodo atendió la última petición (prueba de balanceo). */}
-        {info?.node_id ? `Atendido por ${info.node_id}` : 'TPI115'} · sesión compartida en Redis
+        {info?.node_id ? `Atendido por ${info.node_id}` : 'Universidad de El Salvador'} · sesión compartida en Redis
       </footer>
 
       {clavesVistas.length > 1 && (

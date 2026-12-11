@@ -57,10 +57,18 @@
 .carnet-stripe {
   flex: 0 0 24%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #B01218;
+  gap: 3px;
+  background: #AE152D;
   color: #fff;
+}
+
+.carnet-emblem {
+  height: 22px;
+  width: auto;
+  object-fit: contain;
 }
 
 .carnet-university {
@@ -202,7 +210,7 @@
 .carnet-back-rule {
   width: 56px;
   height: 3px;
-  background: #B01218;
+  background: #AE152D;
   border-radius: 2px;
 }
 

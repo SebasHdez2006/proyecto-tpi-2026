@@ -1,4 +1,4 @@
-/* Sistema visual institucional TPI115
+/* Sistema visual institucional — Carné Institucional UES
    Alias de compatibilidad: los componentes legados (--ui-*, --md-*)
    resuelven contra los tokens del sistema en styles/tokens.css. */
 
@@ -124,6 +124,12 @@ body {
   font-weight: 600;
   font-size: 0.8rem;
   letter-spacing: 0.03em;
+}
+
+.appbar-mark img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
 
 .btn-back {
@@ -948,6 +954,12 @@ pre { color: var(--ui-text-secondary); }
   font-weight: 600;
   font-size: 1.3rem;
   letter-spacing: 0.04em;
+}
+
+.login-mark img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
 }
 
 .login-title {

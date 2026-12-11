@@ -10,13 +10,13 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* Marca UES — rojo institucional (pendiente validación D1) */
-  --ues-red-900: #4F0A0E;
-  --ues-red-800: #6E0E13;
-  --ues-red-700: #8F1218;
-  --ues-red-600: #B01218;
-  --ues-red-100: #F6DADB;
-  --ues-red-50: #FBEEEE;
+  /* Marca UES — rojo institucional (manual de identidad UES / ues.edu.sv) */
+  --ues-red-900: #5A0C11;
+  --ues-red-800: #8B0E13;
+  --ues-red-700: #9D2235;
+  --ues-red-600: #AE152D;
+  --ues-red-100: #F3DFE2;
+  --ues-red-50: #FBF2F3;
 
   /* Escala de grises */
   --g-0: #FFFFFF;    /* papel */
@@ -61,7 +61,7 @@
   --accent-text: var(--ues-red-700);   /* enlaces y rojo como texto */
   --accent-soft: var(--ues-red-50);
   --accent-line: var(--ues-red-100);
-  --accent-rgb: 176 18 24;             /* para rgb(var(--accent-rgb) / alfa) */
+  --accent-rgb: 174 21 45;            /* para rgb(var(--accent-rgb) / alfa) */
 
   /* Estados funcionales (D2: solo chips, iconos y bordes de 4 px).
      *-fill son las variantes oscuras para rellenos sólidos con texto blanco. */
@@ -75,7 +75,7 @@
   --warn-fill: #8A5A00;
   --danger: var(--ues-red-800);
   --danger-bg: var(--ues-red-50);
-  --danger-rgb: 110 14 19;
+  --danger-rgb: 139 14 19;
   --danger-fill: var(--ues-red-800);
   --info: var(--g-600);
   --info-bg: var(--g-50);
@@ -147,13 +147,13 @@
   --neu-lo: #0B0B0C;
   --shadow-overlay: 0 12px 32px rgba(0, 0, 0, .55);
 
-  --accent: #C8242B;
-  --accent-hover: #D93339;
-  --accent-press: #A81D23;
-  --accent-text: #F0646A;
-  --accent-soft: rgba(240, 100, 106, .12);
-  --accent-line: rgba(240, 100, 106, .28);
-  --accent-rgb: 200 36 43;
+  --accent: #DE4650;
+  --accent-hover: #E85F66;
+  --accent-press: #C22C34;
+  --accent-text: #F0757C;
+  --accent-soft: rgba(222, 70, 80, .12);
+  --accent-line: rgba(222, 70, 80, .28);
+  --accent-rgb: 222 70 80;
 
   --ok: #5CC98A;
   --ok-bg: rgba(92, 201, 138, .14);
@@ -163,10 +163,10 @@
   --warn-bg: rgba(224, 176, 74, .14);
   --warn-rgb: 224 176 74;
   --warn-fill: #8A6420;
-  --danger: #F0646A;
-  --danger-bg: rgba(240, 100, 106, .14);
-  --danger-rgb: 240 100 106;
-  --danger-fill: #C8242B;
+  --danger: #EE5B62;
+  --danger-bg: rgba(238, 91, 98, .14);
+  --danger-rgb: 238 91 98;
+  --danger-fill: #C22C34;
   --info: #B4B6BC;
   --info-bg: var(--surface-2);
   --info-rgb: 180 182 188;

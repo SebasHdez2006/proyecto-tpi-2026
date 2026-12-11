@@ -25,7 +25,7 @@ export default defineConfig({
         name: 'Carné Institucional — UES',
         short_name: 'Carné UES',
         description: 'Carné institucional UES: expediente, fotografía, citas y trámites',
-        theme_color: '#B01218',
+        theme_color: '#AE152D',
         background_color: '#EDEDEF',
         display: 'standalone',
         start_url: '/',
