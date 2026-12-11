@@ -30,7 +30,8 @@ Los componentes consumen **tokens semánticos**, no hex directos:
 | `--field` / `--field-inset` | Fondos de inputs y bloques hundidos |
 | `--text` / `--text-2` / `--text-3` | Texto principal, secundario, terciario (≥4,5:1) |
 | `--border` / `--border-ctl` | Decorativo vs. controles (≥3:1) |
-| `--accent` / `--accent-text` / `--accent-soft` | Acción primaria y enlaces |
+| `--accent` / `--accent-hover` / `--accent-press` y sus `*-on` | Fondos y texto de acciones primarias por estado (≥4,5:1) |
+| `--accent-text` / `--accent-text-rgb` / `--accent-soft` / `--accent-line` | Enlaces, acento como texto y superficies/bordes suaves |
 | `--ok` / `--warn` / `--danger` / `--info` (+ `-bg`, `-fill`, `-rgb`) | Estados funcionales |
 | `--admin` | Chip distintivo del rol administrador |
 | `--neu-*`, `--shadow-raised*` | Neumorfismo contenido |

@@ -79,7 +79,7 @@
   padding: 0.45rem 0.9rem; font-size: 0.85rem; cursor: pointer;
   min-height: 44px;
 }
-.dia-tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dia-tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
 .dia-tab:disabled { opacity: 0.5; cursor: not-allowed; }
 .cita-card {
   display: flex; justify-content: space-between; align-items: center; gap: var(--ui-space-3);
@@ -200,7 +200,7 @@ tr.bitacora-row { cursor: pointer; }
   border: 1px solid var(--border-ctl); background: var(--paper); color: var(--text-2);
   border-radius: var(--r-chip); padding: 0.3rem 0.8rem; font-size: 0.82rem; cursor: pointer;
 }
-.chip-filtro[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip-filtro[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
 
 /* ---------- Expediente ---------- */
 .expediente-grid { display: grid; gap: var(--ui-space-4); grid-template-columns: 1fr; }

@@ -58,7 +58,11 @@
   --accent: var(--ues-red-600);
   --accent-hover: var(--ues-red-700);
   --accent-press: var(--ues-red-800);
+  --accent-on: #FFFFFF;        /* texto sobre el relleno del acento */
+  --accent-hover-on: #FFFFFF;
+  --accent-press-on: #FFFFFF;
   --accent-text: var(--ues-red-700);   /* enlaces y rojo como texto */
+  --accent-text-rgb: 157 34 53;
   --accent-soft: var(--ues-red-50);
   --accent-line: var(--ues-red-100);
   --accent-rgb: 174 21 45;            /* para rgb(var(--accent-rgb) / alfa) */
@@ -150,7 +154,11 @@
   --accent: #DE4650;
   --accent-hover: #E85F66;
   --accent-press: #C22C34;
+  --accent-on: var(--black);   /* mantiene contraste AA sobre el coral */
+  --accent-hover-on: var(--black);
+  --accent-press-on: #FFFFFF; /* el estado activo usa un rojo oscuro */
   --accent-text: #F0757C;
+  --accent-text-rgb: 240 117 124;
   --accent-soft: rgba(222, 70, 80, .12);
   --accent-line: rgba(222, 70, 80, .28);
   --accent-rgb: 222 70 80;

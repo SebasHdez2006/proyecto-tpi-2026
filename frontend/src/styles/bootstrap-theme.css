@@ -15,9 +15,9 @@
   --bs-tertiary-color: var(--text-3);
   --bs-tertiary-color-rgb: 100 103 109;
   --bs-link-color: var(--accent-text);
-  --bs-link-color-rgb: var(--accent-rgb);
-  --bs-link-hover-color: var(--accent-press);
-  --bs-link-hover-color-rgb: var(--accent-rgb);
+  --bs-link-color-rgb: var(--accent-text-rgb);
+  --bs-link-hover-color: var(--accent-text);
+  --bs-link-hover-color-rgb: var(--accent-text-rgb);
   --bs-border-color: var(--border);
   --bs-border-color-translucent: var(--border);
   --bs-border-radius: var(--r-ctl);
@@ -88,16 +88,16 @@
 
   /* ---------- Botones (colores compilados por variante) ---------- */
   .btn-primary {
-    --bs-btn-color: #fff;
+    --bs-btn-color: var(--accent-on);
     --bs-btn-bg: var(--accent);
     --bs-btn-border-color: var(--accent);
-    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-color: var(--accent-hover-on);
     --bs-btn-hover-bg: var(--accent-hover);
     --bs-btn-hover-border-color: var(--accent-hover);
-    --bs-btn-active-color: #fff;
+    --bs-btn-active-color: var(--accent-press-on);
     --bs-btn-active-bg: var(--accent-press);
     --bs-btn-active-border-color: var(--accent-press);
-    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-color: var(--accent-on);
     --bs-btn-disabled-bg: var(--accent);
     --bs-btn-disabled-border-color: var(--accent);
     --bs-btn-disabled-opacity: .45;
@@ -129,10 +129,10 @@
   .btn-outline-primary {
     --bs-btn-color: var(--accent-text);
     --bs-btn-border-color: var(--border-ctl);
-    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-color: var(--accent-on);
     --bs-btn-hover-bg: var(--accent);
     --bs-btn-hover-border-color: var(--accent);
-    --bs-btn-active-color: #fff;
+    --bs-btn-active-color: var(--accent-press-on);
     --bs-btn-active-bg: var(--accent-press);
     --bs-btn-active-border-color: var(--accent-press);
   }
