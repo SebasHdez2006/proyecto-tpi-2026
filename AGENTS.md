@@ -33,6 +33,14 @@
   `node_id` entre app1/app2/app3; `/api/v1/session` mantiene el contador
   aunque responda otro nodo. URL pública del ecosistema (proxy reverso del
   campus → nuestro nginx): `https://registro.campus.dpdns.org:8443/`.
+- Acceso (verificado dic-2026): oficial `https://registro.campus.dpdns.org:8443`
+  (proxy ecosistema, cert LE); directas `https://10.77.2.10:9443`,
+  `https://registro-g2.duckdns.org:9443`, `https://10.77.2.10.nip.io:9443`
+  (cert mkcert — para quitar la advertencia en PCs del equipo correr
+  `scripts/windows/Instalar-Certificado-App.bat`); `http://10.77.2.10:8080`
+  redirige. Puerto 443 del host lo ocupa `vpnserver_x64` (SoftEther) — por
+  eso nginx publica en 9443. Internet público real requiere NAT/DNS público
+  del docente (lista en `docs/manuales/conexiones.md` §5).
 - Migraciones: `alembic` dentro del contenedor app (`alembic upgrade head`).
 - Integraciones externas: `INTEGRACION_MODO=STUB` global; para activar una
   sola en REAL usar `INTEGRACION_MODO_REAL=<servicios>` en `deploy/env/.env`

@@ -136,16 +136,22 @@ Pasa por el proxy reverso del ecosistema (`10.77.0.3`) que reenvía a
 `10.77.2.10:9443`. Como el cert es el wildcard Let's Encrypt del campus,
 **no hay pantalla de "No es seguro"** en ningún dispositivo.
 
-**Fallback directo** (misma app, cert autofirmado → aceptar una vez):
+**Fallback directo** (cert mkcert → sin advertencia si instalas la CA raíz
+del equipo, ver abajo; si no, aceptar una vez):
 
 ```
 https://10.77.2.10:9443
 ```
 
+- `https://registro-g2.duckdns.org:9443` y `https://10.77.2.10.nip.io:9443`
+  también sirven (mismo cert mkcert — ambos están en su SAN).
 - `http://10.77.2.10:8080` también funciona — nginx redirige a :9443.
-- `https://10.77.2.10.nip.io:9443` sigue resolviendo como dominio
-  provisional (no usar `registro-g2.duckdns.org` — era provisional y ya
-  no es la URL oficial).
+- **Para quitar la advertencia del todo** en la URL directa: ejecutar
+  `scripts/windows/Instalar-Certificado-App.bat` una vez — instala la CA
+  raíz mkcert (`deploy/certs/mkcert-rootCA.pem`) en el almacén de confianza
+  del usuario. Solo afecta a tu usuario, no requiere admin.
+  > Alternativa sin instalar nada: usar siempre la URL oficial
+  > `registro.campus.dpdns.org:8443` (cert Let's Encrypt, ya confiable).
 
 > **Si `10.77.2.10` no responde** (por la URL directa): el PC del
 > coordinador tiene IP fija `10.77.2.10` por el esquema docente — si aun
@@ -284,10 +290,37 @@ nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 
 | Recurso | Estado |
 |---|---|
-| URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido) |
+| URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido, solo VPN) |
 | Cliente OIDC en el IdP institucional (`campus`) | ⏳ pendiente del docente — hoy Keycloak local `tpi115` |
 | APIs reales de Colecturía/Catálogos/Progrado | ❌ no existen → `APP_ENTORNO=PRODUCCION` prohibido aún |
-| IP pública / NAT para el proxy o el servidor | ❌ infraestructura del docente |
+| IP pública / NAT entrante hacia `10.77.2.10` | ❌ infraestructura del docente |
+| DNS público del dominio (zona `campus.dpdns.org` en Cloudflare) | ❌ la zona interna es Technitium; la pública la maneja el ecosistema |
+
+### Qué pedirle al docente para exponer el sistema a internet
+
+Solicitud consolidada (para la defensa / correo al docente):
+
+1. **NAT / port-forward** en el router del campus hacia `10.77.2.10:9443`
+   (o hacia el proxy `10.77.0.3` si se prefiere terminar TLS ahí).
+2. **DNS público**: registro `A`/`CNAME` en la zona pública
+   `campus.dpdns.org` (hoy en Cloudflare, según `docs/vpn/DATOS-VPN-ECOSISTEMA-CAMPUS.md`)
+   apuntando a la IP pública del NAT — p.ej. `registro-publico.campus.dpdns.org`.
+3. **Certificado para el nombre público**: si el proxy/Caddy del ecosistema
+   lo emite por HTTP-01/TLS-ALPN necesita que el 80/443 público llegue al
+   solver; si se prefiere, emitimos cert propio (mkcert no sirve fuera de
+   la VPN — haría falta Let's Encrypt con DNS-01 o cert del ecosistema).
+4. **Cliente OIDC en el realm `campus`** del IdP
+   (`idp.campus.dpdns.org:8443`) con `client_id` propio y
+   `redirect_uris` = la URL pública exacta — sin esto el login no funciona
+   fuera de la VPN (el Keycloak local `tpi115` es privado).
+5. **Decisión de entorno**: `APP_ENTORNO=PRUEBAS` puede salir a internet
+   con `INTEGRACION_MODO=STUB`; `PRODUCCION` exige `INTEGRACION_MODO=REAL`
+   con las APIs reales de Colecturía/Catálogos/Progrado.
+
+> **Alternativa sin esperar al docente** (demo, no producción): un túnel
+> HTTPS público (cloudflared/ngrok) expone la app con cert válido hoy,
+> pero el login OIDC seguiría roto desde internet (el IdP emisor es la IP
+> privada `10.77.2.10:8081`). Solo sirve para mostrar la PWA/datos.
 
 ### Si algún día se expone a internet público (config, cero código)
 
@@ -324,7 +357,7 @@ nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 | VPN conecta pero no hay IP `10.77.x.x` | Virtual Hub mal elegido o adaptador no creado | §1 paso 2–3 |
 | `registro.campus.dpdns.org:8443` no responde | Proxy del ecosistema caído / DNS interno | Probar la directa `10.77.2.10:9443`; si responde, avisar al docente |
 | `10.77.2.10` no responde para todos | PC apagado / Docker caído (la IP ya es fija) | `riesgos.md` §1 |
-| "No seguro" en el navegador | Solo por la URL **directa** `10.77.2.10:9443` (autofirmado) | Usar la oficial `registro.campus.dpdns.org:8443` — cert válido |
+| "No seguro" en el navegador | Solo por las URLs **directas** `10.77.2.10:9443`, `registro-g2.duckdns.org:9443`, `10.77.2.10.nip.io:9443` (cert mkcert) | Usar la oficial `registro.campus.dpdns.org:8443` — cert válido — o correr `scripts/windows/Instalar-Certificado-App.bat` una vez |
 | En `localhost:9443` no hay advertencia | El cert sí cubre localhost | §2 |
 | Login OIDC no vuelve a la app | Redirect URI no registrada / Keycloak caído | `riesgos.md` §4; `proc. 12` §6 |
 | Quiero entrar sin VPN desde otro equipo | No hay ruta a `10.77.2.x` | Solo VPN `HUB_GRUPO2` o IP fija (proc. 04 §2) |

@@ -102,7 +102,7 @@ ipconfig | findstr "10.77"     # debe mostrar 10.77.2.x
 | No conecta a la VPN | Verificar servidor `vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`, usuario/clave correctos |
 | Conecta pero `ipconfig` no muestra 10.77 | Reconectar; revisar que el adaptador SoftEther esté activo |
 | La app no carga | Verificar VPN activa + URL exacta: oficial `https://registro.campus.dpdns.org:8443`, fallback `https://10.77.2.10:9443` |
-| "Certificado no seguro" | Solo pasa por la URL directa `10.77.2.10:9443` (autofirmado) → usar la oficial, o Avanzado → Continuar |
+| "Certificado no seguro" | Solo pasa por las URLs directas `10.77.2.10:9443` / `*.duckdns.org:9443` / `*.nip.io:9443` (cert mkcert) → usar la oficial `registro.campus.dpdns.org:8443`, o correr `scripts/windows/Instalar-Certificado-App.bat` una vez, o Avanzado → Continuar |
 | Login rechazado | Usar un identificador del seed (`estudiante_test`, `ST24001`…) |
 | Otro grupo no lo ve | Debe estar en `HUB_GRUPO2` — no en `VPNTests` ni otro hub |
 

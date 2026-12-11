@@ -99,19 +99,25 @@ curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # rota app1/app2/
 - **Redirect**: `http://10.77.2.10:8080` → lleva a :9443 automáticamente
 - **Verificar que sigues llegando**: `curl -k https://10.77.2.10:9443/api/v1/health`
 
-### El certificado autofirmado
+### El certificado mkcert (acceso directo)
 
-El cert se generó con `CN=localhost` + SAN `localhost`/`127.0.0.1`
-(**no incluye `10.77.2.10`**) → el navegador avisa "no seguro". Es
-esperado y se acepta **una vez por dispositivo**:
+El cert del nginx directo lo emite **mkcert** con SAN
+`10.77.2.10`, `10.77.2.10.nip.io`, `registro-g2.duckdns.org`,
+`localhost`, `127.0.0.1` (`deploy/certs/server.crt`). Es de confianza
+**solo en los equipos donde se instaló la CA raíz**
+(`deploy/certs/mkcert-rootCA.pem`, commiteada en el repo):
 
-- **Chrome/Edge**: click en "Avanzado" → "Continuar a … (no seguro)".
-- **Firefox**: "Aceptar el riesgo y continuar".
-- **Teléfono (Chrome/Safari)**: mismo flujo; si no deja, abrir en
-  navegador normal (no en la PWA).
-
-> En `https://localhost:9443` **no hay advertencia** — el cert sí cubre
-> `localhost`. Por eso en el propio servidor se entra sin sustos.
+- **Instalarla una vez por PC**: `scripts/windows/Instalar-Certificado-App.bat`
+  → instala la CA en `Cert:\CurrentUser\Root` (Windows pide confirmar;
+  no requiere admin). Después `https://10.77.2.10:9443` abre **sin
+  advertencia** en Chrome/Edge/Firefox.
+- **Sin instalarla**: el navegador avisa "no seguro" → se acepta **una
+  vez por dispositivo** (Avanzado → Continuar). En `curl` de Windows
+  hace falta `-k` (schannel no consulta el almacén de mkcert).
+- En `https://localhost:9443` **no hay advertencia** — el cert sí cubre
+  `localhost`. Por eso en el propio servidor se entra sin sustos.
+- En el **teléfono** instalar una CA mkcert es engorroso → usar siempre
+  la URL oficial `registro.campus.dpdns.org:8443` (Let's Encrypt).
 
 ### Si la IP del servidor cambió
 
