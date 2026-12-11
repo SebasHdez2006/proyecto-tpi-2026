@@ -7,8 +7,11 @@
 > - ✅ **Modo**: `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` ya
 >   activos y verificados e2e (login OIDC local + cookies Secure +
 >   balanceo por el proxy). §4a quedó **parcialmente hecha** — ver nota.
-> - ⏳ **Pendiente real**: §3 (client OIDC en realm `campus` — puede tener
->   otro nombre que `registro-g2`), §7–§9 con usuarios del realm campus.
+> - ✅ **Recibido de Grupo 1/3**: cliente OIDC `grupo-02-app`, configuración
+>   de INT-07, CA y vínculos privados de cuentas. Configuración local
+>   integrada; falta sincronizar `sub`, desplegar y verificar el cambio.
+> - ⏳ **Pendiente**: activar las cuentas Campus marcadas pendientes y hacer
+>   la verificación e2e desde la VPN. La CA vence el 22-dic-2026.
 > - ℹ️ Redirect URIs del Keycloak **local** ya incluyen
 >   `https://registro.campus.dpdns.org:8443/*` y `:443` (los del realm
 >   `campus` se configurarán cuando llegue el client).

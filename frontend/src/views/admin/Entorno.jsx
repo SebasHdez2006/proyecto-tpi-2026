@@ -16,6 +16,22 @@ import { api } from '../../api'
 import { LoadingBlock } from '../../components/ui/Feedback.jsx'
 import { PanelHeader } from '../../components/ui/Panel.jsx'
 
+// Defensa adicional en la vista: el backend ya devuelve una lista permitida
+// sin secretos, y aquí también se omiten claves sensibles antes de renderizar.
+const CLAVE_SENSIBLE = /(token|secret|password|credential|api[_-]?key|hmac|private[_-]?key|authorization|cookie)/i
+
+function sinClavesSensibles(valor) {
+  if (Array.isArray(valor)) return valor.map(sinClavesSensibles)
+  if (valor && typeof valor === 'object') {
+    return Object.fromEntries(
+      Object.entries(valor)
+        .filter(([clave]) => !CLAVE_SENSIBLE.test(clave))
+        .map(([clave, contenido]) => [clave, sinClavesSensibles(contenido)]),
+    )
+  }
+  return valor
+}
+
 /**
  * Tarjeta de salud individual: nombre + valor + estado semáforo.
  * @param {string} nombre - etiqueta del servicio.
@@ -78,8 +94,8 @@ export default function Entorno() {
       {entorno ? (
         <>
           <h2 className="h6 mt-4">Configuración del nodo</h2>
-          {/* JSON de configuración efectiva (el backend ya sanea secretos). */}
-          <pre className="entorno-pre">{JSON.stringify(entorno, null, 2)}</pre>
+          {/* El backend sanea secretos; la vista vuelve a omitir claves sensibles. */}
+          <pre className="entorno-pre">{JSON.stringify(sinClavesSensibles(entorno), null, 2)}</pre>
         </>
       ) : cargando ? null : (
         <p className="small text-muted mt-3">La configuración completa no está disponible.</p>

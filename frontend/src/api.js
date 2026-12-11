@@ -107,12 +107,14 @@ export const api = {
   /** Identidad del nodo que respondió (para verificar el balanceo). */
   info: () => request('/info'),
   // INT-09 sesión (BFF: cookies HttpOnly, nunca tokens en el cliente)
-  /** Canjea el código OIDC + PKCE por una sesión (cookie carne_sesion). */
-  crearSesion: (code, codeVerifier, redirectUri) =>
-    request('/sesion', { method: 'POST', body: { code, code_verifier: codeVerifier, redirect_uri: redirectUri } }),
+  /** Inicia OIDC: FastAPI guarda state, nonce y PKCE en Redis. */
+  iniciarLoginOidc: () => request('/sesion/oidc/inicio', { method: 'POST' }),
+  /** Canjea el callback OIDC o el identificador manual STUB por una sesión. */
+  crearSesion: (code, state = '', codeVerifier = '') =>
+    request('/sesion', { method: 'POST', body: { code, state, code_verifier: codeVerifier } }),
   /** Datos de la sesión vigente (sub, rol, titular_id, cuenta_activa). */
   sesionActual: () => request('/sesion/actual'),
-  /** Rota el access token usando la cookie carne_rt (refresh). */
+  /** Compatibilidad con proveedores con refresh; desactivado para Campus. */
   renovarSesion: () => request('/sesion/renovar', { method: 'POST' }),
   /** Cierra la sesión local y devuelve la URL de logout del IdP. */
   cerrarSesion: (postLogoutRedirectUri) =>

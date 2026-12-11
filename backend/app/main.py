@@ -22,6 +22,7 @@ import time
 import uuid
 
 import redis as redis_lib
+import httpx
 from fastapi import FastAPI, Request
 from sqlalchemy.exc import OperationalError as SAOperationalError
 from fastapi.exceptions import RequestValidationError
@@ -33,6 +34,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import ApiError, api_error_handler, error_body
+from app.core.tls import trusted_ssl_context
 from app.db.session import SessionLocal
 from app.models.domain import ConsumoApi
 from app.services import request_ctx
@@ -46,6 +48,29 @@ app = FastAPI(
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
+
+
+@app.on_event("startup")
+async def crear_cliente_http_oidc() -> None:
+    """Mantiene un pool TLS por nodo para reutilizar conexiones con el IdP."""
+    if settings.identidad_api_url:
+        app.state.oidc_http_client = httpx.AsyncClient(
+            timeout=settings.integracion_timeout_ms / 1000,
+            verify=trusted_ssl_context(),
+            limits=httpx.Limits(
+                max_connections=20,
+                max_keepalive_connections=10,
+                keepalive_expiry=60.0,
+            ),
+        )
+
+
+@app.on_event("shutdown")
+async def cerrar_cliente_http_oidc() -> None:
+    """Cierra el pool TLS del IdP al detener el nodo."""
+    client = getattr(app.state, "oidc_http_client", None)
+    if client is not None:
+        await client.aclose()
 
 
 def integraciones_sin_configurar() -> list[str]:
@@ -102,7 +127,10 @@ async def _rate_limit_ok(request: Request) -> bool:
     ip = request.client.host if request.client else "desconocida"
     # El POST /sesion (canje OIDC) es el endpoint más sensible a fuerza bruta,
     # por eso tiene ventana de 60 s y cupo menor que el resto de la API.
-    es_login = request.url.path.endswith("/sesion") and request.method == "POST"
+    es_login = request.method == "POST" and (
+        request.url.path.endswith("/sesion")
+        or request.url.path.endswith("/sesion/oidc/inicio")
+    )
     limite, ventana = (settings.rate_login_por_min, 60) if es_login \
         else (settings.rate_api_por_seg, 1)
     # Contador en Redis compartido entre app1/app2/app3: sin él cada nodo
@@ -159,7 +187,7 @@ async def request_id_middleware(request: Request, call_next):
     # Referrer-Policy limita fuga de URLs y CSP restringe orígenes a 'self'.
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Content-Security-Policy", "default-src 'self'")
     return response
 

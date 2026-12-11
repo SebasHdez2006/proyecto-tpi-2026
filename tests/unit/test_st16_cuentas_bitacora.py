@@ -1,5 +1,5 @@
 """ST-16 — CUENTAS, CLIENTES_SERVICIO y BITACORA_AUDITORIA: roles RBAC,
-unicidad de `sub`, credenciales de servicio (RN-21) y append-only de la
+unicidad de issuer+sub, credenciales de servicio (RN-21) y append-only de la
 bitácora (RF-13) + mínimo privilegio de app_user (RESTR-02).
 
 Nivel: Unitaria (DDL + grants). La validación Argon2id de credenciales se
@@ -40,12 +40,19 @@ def test_ds_cuenta_roles(cur, conn, ds, rol, sqlstate):
                         (f"sub_{rol.lower()}_{id(tid)}", tid, rol))
 
 
-def test_ds_35_8_sub_unico(cur, conn):
-    """DS-16.8 — `sub` es UNIQUE: un mismo sujeto IdP no tiene dos cuentas."""
+def test_ds_35_8_issuer_sub_unicos(cur, conn):
+    """DS-16.8 — la pareja issuer+sub identifica una cuenta OIDC."""
     t1 = mk_titular(cur, "ESTUDIANTE")
     t2 = mk_titular(cur, "ESTUDIANTE")
-    cur.execute(INS_C, ("sub_duplicado", t1, "ESTUDIANTE"))
-    expect_pg_error(cur, conn, "23505", INS_C, ("sub_duplicado", t2, "ESTUDIANTE"))
+    cur.execute("INSERT INTO cuentas (issuer, sub, titular_id, rol) VALUES (%s,%s,%s,%s)",
+                ("https://idp-a", "sub_compartido", t1, "ESTUDIANTE"))
+    # Otro emisor puede usar el mismo subject sin heredar la cuenta anterior.
+    cur.execute("INSERT INTO cuentas (issuer, sub, titular_id, rol) VALUES (%s,%s,%s,%s)",
+                ("https://idp-b", "sub_compartido", t2, "ESTUDIANTE"))
+    t3 = mk_titular(cur, "ESTUDIANTE")
+    expect_pg_error(cur, conn, "23505",
+                    "INSERT INTO cuentas (issuer, sub, titular_id, rol) VALUES (%s,%s,%s,%s)",
+                    ("https://idp-a", "sub_compartido", t3, "ESTUDIANTE"))
 
 
 def test_ds_35_9_titular_unico_en_cuentas(cur, conn):

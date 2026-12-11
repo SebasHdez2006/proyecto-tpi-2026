@@ -100,8 +100,8 @@ flowchart LR
 |---|---|---|
 | 1 | Dominio + DNS | ✅ **Resuelto distinto**: en vez de subdominio propio `registro-g2.*`, el docente asignó la ruta compartida `registro.campus.dpdns.org:8443` — el proxy reverso del ecosistema ya enruta a `10.77.2.10` |
 | 2 | Certificado TLS | ✅ **Resuelto**: el wildcard Let's Encrypt `*.campus.dpdns.org` lo termina el proxy (Caddy `10.77.0.3`) — nuestro nginx sigue con cert interno para el acceso directo |
-| 3 | Cliente OIDC en realm `campus` | ⏳ **Pendiente** — el IdP está accesible; falta registrar el cliente de esta app (hoy login = Keycloak local `:8081`, realm `tpi115`) |
-| 4 | 2 usuarios de prueba con sus `sub` | ⏳ Depende del punto 3 (los usuarios serían del realm `campus`) |
+| 3 | Cliente OIDC en realm `campus` | ✅ Recibido de Grupo 1/3; configuración local integrada, falta sincronizar cuentas y desplegar/probar |
+| 4 | Usuarios de prueba con sus `sub` | ✅ Recibidos en archivos privados; falta sincronizar los `sub` y activar las cuentas pendientes en Campus |
 | 5 | ~~Estabilidad de la IP VPN~~ | ✅ Resuelto por el esquema del docente (dic-2026): IP fija `10.77.2.10` — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) |
 
 Mientras tanto, el sistema funciona con **modo INTERNET+PRUEBAS** (STUB
@@ -156,7 +156,8 @@ Todo el trabajo está commiteado y pusheado a `origin/main`:
 > quedó resuelto por la **ruta asignada del ecosistema**
 > (`registro.campus.dpdns.org:8443` vía proxy compartido) — no hizo falta
 > dominio propio ni Let's Encrypt gestionado por nosotros. Lo único que
-> sigue pendiente del docente es el **cliente OIDC en realm `campus`**.
+> falta desplegar y verificar el **cliente OIDC en realm `campus`**, recibido
+> de Grupo 1/3 el 11-dic-2026.
 
 Evaluado originalmente: se puede usar un **dominio externo provisional**
 (nip.io/sslip.io o DuckDNS) que resuelva a `10.77.2.10` — el DNS de la VPN

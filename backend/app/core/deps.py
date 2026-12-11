@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import ApiError, raise_err
+from app.core.tls import trusted_ssl_context
 from app.db.session import get_db
 from app.models.domain import BitacoraAuditoria, ClienteServicio, Cuenta
 from app.services import session_store
@@ -49,7 +50,8 @@ def _jwks():
     """Devuelve el cliente JWKS singleton, creándolo si es la primera vez."""
     global _jwks_client
     if _jwks_client is None:
-        _jwks_client = jwt.PyJWKClient(settings.auth_jwks_url)
+        _jwks_client = jwt.PyJWKClient(settings.auth_jwks_url,
+                                       ssl_context=trusted_ssl_context())
     return _jwks_client
 
 
@@ -96,7 +98,7 @@ def _validar_jwt(token: str) -> dict:
 
     - Con ``auth_jwks_url`` configurada: verifica RS256 contra el JWKS del
       IdP, el ``aud`` esperado y el ``iss`` si está definido.
-    - Sin JWKS (solo DESARROLLO/PRUEBAS con STUB): cae a un fallback HS256
+    - Sin JWKS (solo DESARROLLO/PRUEBAS con STUB y sin issuer real): cae a un fallback HS256
       con el client_secret, que es como ``_dev_token`` firma los tokens de
       desarrollo. En PRODUCCION o con integraciones REAL es un 503, nunca un
       bypass silencioso.
@@ -109,7 +111,10 @@ def _validar_jwt(token: str) -> dict:
         if not settings.auth_jwks_url:
             # Sin JWKS no hay IdP real que verificar: solo se admite el token
             # de desarrollo HS256, y jamás en PRODUCCION ni con modo REAL.
-            if settings.integracion_modo != "STUB" or settings.app_entorno == "PRODUCCION":
+            if (settings.integracion_modo != "STUB"
+                    or settings.app_entorno == "PRODUCCION"
+                    or settings.app_env_mode == "INTERNET"
+                    or settings.auth_issuer):
                 raise_err("ERR_CONFIGURACION_INVALIDA", "JWKS no configurado", 503)
             return jwt.decode(token, settings.auth_client_secret or "dev-secret",
                                 algorithms=["HS256"], audience=settings.auth_audience,
@@ -125,17 +130,20 @@ def _validar_jwt(token: str) -> dict:
         raise_err("ERR_TOKEN_INVALIDO", "El token de acceso es inválido")
 
 
-def _claims_a_actor(claims: dict) -> tuple[str, str]:
-    """Extrae (sub, rol) de los claims del JWT ya validado.
+def _claims_a_actor(claims: dict) -> tuple[str, str, str]:
+    """Extrae (issuer, sub, rol) de los claims del JWT ya validado.
 
     Acepta ``rol`` o ``role`` (los IdP no siempre usan el mismo nombre) y lo
     normaliza a mayúsculas. Sin ``sub`` el token no identifica a nadie → 401.
     """
     sub = claims.get("sub")
+    issuer = claims.get("iss") or "LOCAL"
     rol = (claims.get("rol") or claims.get("role") or "").upper()
-    if not sub:
-        raise_err("ERR_TOKEN_INVALIDO", "El token no contiene sub")
-    return sub, rol
+    if not isinstance(sub, str) or not sub:
+        raise_err("ERR_TOKEN_INVALIDO", "El token no contiene sub válido")
+    if not isinstance(issuer, str) or not issuer:
+        raise_err("ERR_TOKEN_INVALIDO", "El token no contiene issuer válido")
+    return issuer, sub, rol
 
 
 def rid_de(request: Request) -> uuid.UUID | None:
@@ -148,19 +156,22 @@ def rid_de(request: Request) -> uuid.UUID | None:
         return None
 
 
-def _actor_desde_cuenta(db: Session, sub: str, rol: str,
+def _actor_desde_cuenta(db: Session, issuer: str, sub: str, rol: str,
                         rid: uuid.UUID | None = None) -> Actor:
     """Resuelve el Actor usuario a partir del ``sub`` del token.
 
-    Busca la cuenta activa por ``sub``; si no existe o está inactiva el
+    Busca la cuenta activa por ``issuer`` + ``sub``; si no existe o está inactiva el
     acceso se deniega (una cuenta dada de baja en el IdP no puede seguir
     operando aunque su JWT no haya expirado). El rol efectivo es el del
-    token si viene, o el almacenado en la cuenta como respaldo.
+    token se ignora para RBAC; el rol almacenado en la cuenta es la fuente local.
     """
-    cuenta = db.query(Cuenta).filter(Cuenta.sub == sub, Cuenta.activa.is_(True)).first()
+    cuenta = db.query(Cuenta).filter(Cuenta.issuer == issuer, Cuenta.sub == sub,
+                                     Cuenta.activa.is_(True)).first()
     if not cuenta:
         raise_err("ERR_ACCESO_DENEGADO", "La cuenta no está activa")
-    return Actor(kind="usuario", sub=sub, rol=rol or cuenta.rol, cuenta_id=cuenta.id,
+    # La cuenta local es la fuente de verdad RBAC; el IdP autentica identidad,
+    # pero sus claims no pueden elevar el rol asignado localmente.
+    return Actor(kind="usuario", sub=sub, rol=cuenta.rol, cuenta_id=cuenta.id,
                  request_id=rid or uuid.uuid4())
 
 
@@ -190,7 +201,7 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
                 raise_err("ERR_ACCESO_DENEGADO",
                           "Los servicios de integración no acceden a endpoints de usuario", 403)
             raise
-        sub, rol = _claims_a_actor(claims)
+        issuer, sub, rol = _claims_a_actor(claims)
         # El sid puede venir en la cookie o como claim del propio token
         # (algunos IdP lo emiten); sin sid no hay sesión que consultar.
         sid = request.cookies.get(settings.session_cookie_name) or claims.get("sid")
@@ -201,9 +212,9 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
             raise_err("ERR_TOKEN_REVOCADO", "El token fue revocado")
         # La sesión Redis debe existir, pertenecer al mismo sub y — si el
         # token trae jti — coincidir con el jti registrado (rotación).
-        if not sid or not session_store.sesion_activa(sid, jti, sub):
+        if not sid or not session_store.sesion_activa(sid, jti, sub, issuer):
             raise_err("ERR_TOKEN_REVOCADO", "La sesión no existe o fue revocada")
-        return _actor_desde_cuenta(db, sub, rol, rid_de(request))
+        return _actor_desde_cuenta(db, issuer, sub, rol, rid_de(request))
 
     # --- Vía cookie: solo el sid viaja al navegador (BFF) ---
     # El valor de la cookie es "sid.firma": nos quedamos con la parte del sid
@@ -219,7 +230,8 @@ async def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Act
     # Import perezoso de json para no ensuciar el encabezado (se usa una vez).
     import json as _json
     data = _json.loads(raw)
-    return _actor_desde_cuenta(db, data["sub"], data.get("rol", ""), rid_de(request))
+    return _actor_desde_cuenta(db, data.get("issuer", "LOCAL"), data["sub"],
+                               data.get("rol", ""), rid_de(request))
 
 
 def _servicio_por_key(db: Session, token: str):

@@ -3,12 +3,10 @@
  *
  * Dos modos según la configuración del entorno:
  *
- * 1. **Con IdP real** (VITE_IDP_AUTHORIZE_URL definido): botón "Iniciar
- *    sesión con tu cuenta institucional" que construye la URL de
- *    autorización OAuth2/OIDC con PKCE (S256) — el code_verifier queda en
- *    sessionStorage y nunca sale del navegador; el state anti-CSRF también.
- *    El IdP redirige de vuelta a /?code=...&state=... y App.jsx completa el
- *    canje (ver App.boot).
+ * 1. **Con IdP real** (VITE_IDP_CLIENT_ID definido): FastAPI inicia OIDC y
+ *    guarda state, nonce y PKCE en Redis. El navegador solo recibe la URL de
+ *    autorización; el callback regresa a /?code=...&state=... y App.jsx
+ *    completa el canje.
  *
  * 2. **Sin IdP** (dev/STUB): formulario manual con identificador
  *    (ej. ST24001) + code_verifier opcional para pruebas del flujo BFF.
@@ -20,39 +18,18 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { mensajeError } from '../i18n/errores'
 
-// Configuración del IdP desde variables de entorno de Vite (build-time).
-// Vacío en STUB/dev → se muestra el login manual.
-const IDP_AUTH = import.meta.env.VITE_IDP_AUTHORIZE_URL || ''
-const IDP_CLIENT = import.meta.env.VITE_IDP_CLIENT_ID || 'carne-pwa'
-const IDP_REDIRECT = import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
-
-/**
- * PKCE (S256): el code_verifier nunca sale del navegador; el IdP solo ve el
- * challenge. state anti-CSRF se valida al volver del IdP.
- *
- * Genera un par verifier/challenge de 32 bytes aleatorios y un state de
- * 16 bytes, codificados en base64url (sin padding, seguro para URLs).
- *
- * @returns {Promise<{verifier: string, challenge: string, state: string}>}
- */
-const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
-  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-
-async function generarPkce() {
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)))
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
-  const state = b64url(crypto.getRandomValues(new Uint8Array(16)))
-  return { verifier, challenge: b64url(digest), state }
-}
+// El IdP está configurado en FastAPI. VITE_IDP_CLIENT_ID solo permite
+// mostrar el botón; el cliente nunca construye ni conserva datos de PKCE.
+const IDP_ENABLED = Boolean(import.meta.env.VITE_IDP_CLIENT_ID)
 
 /**
  * Pantalla de login.
  *
  * @param {(code: string, verifier: string) => Promise<void>} onLogin - callback
- *   de App.jsx que crea la sesión (STUB manual o post-OIDC).
+ *   de App.jsx que crea la sesión manual STUB.
  * @param {'light'|'dark'} tema - tema activo (para el toggle).
  * @param {(t: string) => void} onTema - cambia el tema.
- * @param {string} errorExterno - error del boot de App (state OIDC inválido).
+ * @param {string} errorExterno - error devuelto por el inicio OIDC.
  */
 export default function Login({ onLogin, tema, onTema, errorExterno }) {
   const [code, setCode] = useState('')          // identificador (modo STUB)
@@ -82,22 +59,15 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
   }
 
   /**
-   * Login con IdP real: genera PKCE, guarda verifier+state en sessionStorage
-   * y redirige el navegador a la URL de autorización del IdP. La respuesta
-   * vuelve como ?code=&state= y App.boot completa el flujo.
+   * Login con IdP real: FastAPI crea y almacena state, nonce y PKCE en Redis;
+   * el navegador solo recibe la URL de autorización.
    */
   const entrarIdP = async (e) => {
     e.preventDefault()
     setBusy(true); setErr('')
     try {
-      const { verifier: v, challenge, state } = await generarPkce()
-      sessionStorage.setItem('pkce_verifier', v)
-      sessionStorage.setItem('oauth_state', state)
-      const url = `${IDP_AUTH}?client_id=${IDP_CLIENT}` +
-        `&redirect_uri=${encodeURIComponent(IDP_REDIRECT)}` +
-        `&response_type=code&scope=openid profile` +
-        `&code_challenge=${challenge}&code_challenge_method=S256&state=${state}`
-      window.location.href = url
+      const { authorization_url } = await api.iniciarLoginOidc()
+      window.location.assign(authorization_url)
     } catch {
       setErr('No se pudo iniciar el flujo de identidad')
       setBusy(false)
@@ -124,7 +94,7 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
           {esPruebas && <span className="env-chip">{entorno.app_entorno === 'DESARROLLO' ? 'Desarrollo' : 'Pruebas'}</span>}
         </div>
 
-        {IDP_AUTH ? (
+        {IDP_ENABLED ? (
           <>
             {/* Modo IdP real: el navegador sale al proveedor de identidad. */}
             <button type="button" className="btn btn-primary w-100" onClick={entrarIdP} disabled={busy}>
@@ -154,7 +124,7 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
         {(err || errorExterno) && <div className="alert alert-danger small mt-3 mb-0 py-2" role="alert">{err || errorExterno}</div>}
 
         {/* Ayuda de pruebas: solo en entornos no productivos y sin IdP. */}
-        {esPruebas && !IDP_AUTH && (
+        {esPruebas && !IDP_ENABLED && (
           <div className="login-test">
             <p className="login-test-title">Entorno de pruebas</p>
             <p className="login-test-text mb-0">

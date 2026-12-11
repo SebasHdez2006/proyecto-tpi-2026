@@ -95,7 +95,7 @@ def evaluar(env=None, modo_objetivo=None, red=False):
         elif not any(x[1] in (v_url, v_tok) for x in h):
             h.append((OK, v_url, f"{nombre} configurada"))
     if env.get("APP_ENV_MODE", "").upper() == "INTERNET":
-        for _, _, v_url, _, _ in INTEGRACIONES:
+        for _, _, _, v_url, _, _ in INTEGRACIONES:
             if env.get(v_url, "").startswith("http://"):
                 h.append((AVISO, v_url, "http:// en modo INTERNET (se espera https)"))
     return h

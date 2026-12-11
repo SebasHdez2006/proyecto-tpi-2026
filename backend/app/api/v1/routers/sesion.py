@@ -1,18 +1,23 @@
 """Sesión (INT-09, CU-06): canje OIDC, consulta, renovación y cierre.
 
-Implementa el patrón BFF (Backend For Frontend, AJ-20): el navegador nunca
-ve los tokens del IdP — solo dos cookies HttpOnly (``carne_sesion`` con el
-sid y ``carne_rt`` con el refresh token). El backend canjea el ``code``
-PKCE en el IdP con ``client_secret``, guarda la sesión en Redis y responde
-solo con lo mínimo que la PWA necesita (rol y expiración).
+Implementa el patrón BFF (Backend For Frontend, AJ-20): los tokens del IdP
+nunca llegan al navegador. La PWA solo recibe una cookie HttpOnly de sesión;
+FastAPI valida el ID token y guarda el estado de sesión en Redis. El flujo
+Campus usa un TTL local y no depende de refresh tokens.
 
 Endpoints:
 - ``POST /sesion`` — canje del código de autorización → crea sesión.
+- ``POST /sesion/oidc/inicio`` — inicia el flujo OIDC con state/nonce/PKCE.
 - ``GET /sesion/actual`` — datos de la sesión vigente.
-- ``POST /sesion/renovar`` — rota access token vía refresh cookie (rotación jti).
-- ``POST /sesion/cierre`` — cierra sesión local y devuelve URL de logout del IdP.
+- ``POST /sesion/renovar`` — compatibilidad con proveedores que dan refresh token.
+- ``POST /sesion/cierre`` — revoca la sesión local.
 - ``GET /salud`` — healthcheck ligero de la BD.
 """
+import base64
+import hashlib
+import hmac
+import logging
+import secrets
 import time
 import uuid
 from urllib.parse import urlencode
@@ -24,8 +29,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.deps import Actor, rid_de, usuario_actual
+from app.core.deps import Actor, _jwks, rid_de, usuario_actual
 from app.core.errors import raise_err
+from app.core.tls import trusted_ssl_context
 from app.db.session import get_db
 from app.models.domain import Cuenta, Titular
 from app.services import externals, request_ctx, session_store, util
@@ -35,19 +41,43 @@ router = APIRouter(tags=["sesion"])
 
 
 class CanjeIn(BaseModel):
-    """Body de POST /sesion: el código de autorización + PKCE verifier.
-
-    ``code_verifier`` es el secreto PKCE que el frontend generó junto al
-    ``code_challenge`` del /authorize; el IdP lo exige en el canje del código.
-    """
+    """Código y state del callback; el verifier real nunca llega al navegador."""
     code: str
-    code_verifier: str
-    redirect_uri: str = ""          # el mismo enviado al IdP en /authorize (Keycloak lo exige)
+    state: str = ""
+    code_verifier: str = ""        # solo para el login manual STUB
+    redirect_uri: str = ""         # solo compatibilidad con el login manual STUB
 
 
 class CierreIn(BaseModel):
     """Body opcional de POST /sesion/cierre."""
     post_logout_redirect_uri: str = ""   # a dónde vuelve el navegador tras el logout del IdP
+
+
+_ROLES_CAMPUS = {
+    "G02_ADMIN": "ADMINISTRADOR",
+    "G02_ENCARGADO": "ENCARGADO",
+    "DOCENTE": "DOCENTE",
+    "ESTUDIANTE": "ESTUDIANTE",
+}
+
+
+def _rol_local_campus(claims: dict) -> str | None:
+    """Mapea un único rol Campus reconocido desde claims ya verificados."""
+    candidatos = []
+    for clave in ("roles", "role", "rol", "groups"):
+        valor = claims.get(clave)
+        if isinstance(valor, str):
+            candidatos.append(valor)
+        elif isinstance(valor, (list, tuple, set)):
+            candidatos.extend(x for x in valor if isinstance(x, str))
+    realm = claims.get("realm_access")
+    if isinstance(realm, dict) and isinstance(realm.get("roles"), list):
+        candidatos.extend(x for x in realm["roles"] if isinstance(x, str))
+    mapeados = {
+        _ROLES_CAMPUS[rol.rsplit("/", 1)[-1].strip().upper()]
+        for rol in candidatos if rol.rsplit("/", 1)[-1].strip().upper() in _ROLES_CAMPUS
+    }
+    return next(iter(mapeados)) if len(mapeados) == 1 else None
 
 
 def _cookie_flags() -> dict:
@@ -63,20 +93,25 @@ def _cookie_flags() -> dict:
             "samesite": "strict", "path": "/"}
 
 
-async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "") -> dict:
-    """Intercambia el código en el IdP con client_secret (AJ-20, BFF).
+async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "",
+                          nonce: str = "",
+                          http_client: httpx.AsyncClient | None = None) -> dict:
+    """Canjea el código y valida el ID token firmado por el IdP.
 
     En STUB (nunca en PRODUCCION) emite un token de desarrollo HS256 para que el
     flujo completo sea ejercitable sin IdP real.
 
-    Devuelve el JSON del IdP: ``access_token``, ``refresh_token`` e
-    ``id_token`` (este último se guarda en la sesión Redis para el logout).
+    El flujo real exige firma, issuer, audience, expiración y nonce válidos.
     """
     if not settings.identidad_api_url:
         # Sin IdP configurado solo queda el camino STUB: un "código" con
         # formato "sub|..." produce un JWT HS256 de desarrollo firmado con
         # el client_secret (o 'dev-secret'). En REAL/PRODUCCION es 503.
-        if settings.integracion_modo == "STUB" and settings.app_entorno != "PRODUCCION":
+        if (settings.integracion_modo == "STUB"
+                and settings.app_entorno != "PRODUCCION"
+                and settings.app_env_mode != "INTERNET"
+                and not settings.auth_issuer
+                and not settings.auth_jwks_url):
             sub = code.split("|")[0] or code
             # Escenarios del IdP simulados vía stubs_map (EF-05): timeout →
             # 503 ERR_IDENTIDAD_NO_DISPONIBLE; rechazado → 401, igual que un
@@ -91,35 +126,128 @@ async def _canjear_en_idp(code: str, verifier: str, redirect_uri: str = "") -> d
             return {"access_token": _dev_token(sub, "", jti, exp),
                     "refresh_token": f"dev-rt-{uuid.uuid4()}"}
         raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "IdP no configurado", 503)
-    async with httpx.AsyncClient(timeout=settings.integracion_timeout_ms / 1000) as cli:
-        # Grant authorization_code + PKCE: el IdP valida code, verifier,
-        # client_id/secret y redirect_uri contra sus redirect URIs registradas.
-        data = {"grant_type": "authorization_code", "code": code,
-                "code_verifier": verifier, "client_id": settings.auth_client_id,
-                "client_secret": settings.auth_client_secret}
-        # Keycloak exige que coincida con el redirect_uri del /authorize; el
-        # frontend lo envía (el IdP valida contra sus redirect URIs registradas).
-        if redirect_uri or settings.auth_redirect_uri:
-            data["redirect_uri"] = redirect_uri or settings.auth_redirect_uri
-        rid = request_ctx.request_id.get()
-        try:
-            # X-Request-Id propagado para correlación con los logs del IdP.
-            r = await cli.post(f"{settings.identidad_api_url}/token", data=data,
-                               headers={"X-Request-Id": rid} if rid else {})
-        except httpx.HTTPError:
-            raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "El IdP no responde", 503)
+    data = {"grant_type": "authorization_code", "code": code,
+            "code_verifier": verifier,
+            "redirect_uri": redirect_uri or settings.auth_redirect_uri}
+    auth = None
+    if settings.auth_client_auth_method.lower() == "basic":
+        auth = (settings.auth_client_id, settings.auth_client_secret)
+    else:
+        data["client_id"] = settings.auth_client_id
+        data["client_secret"] = settings.auth_client_secret
+    # Campus usa client_secret_basic; otros IdP pueden configurar client_secret_post.
+    rid = request_ctx.request_id.get()
+    headers = {"X-Request-Id": rid} if rid else {}
+    token_started = time.perf_counter()
+    try:
+        if http_client is not None:
+            r = await http_client.post(f"{settings.identidad_api_url}/token",
+                                       data=data, auth=auth, headers=headers)
+        else:
+            # Compatibilidad con llamadas aisladas y pruebas que no crean la app.
+            async with httpx.AsyncClient(timeout=settings.integracion_timeout_ms / 1000,
+                                         verify=trusted_ssl_context()) as cli:
+                r = await cli.post(f"{settings.identidad_api_url}/token",
+                                   data=data, auth=auth, headers=headers)
+    except httpx.HTTPError:
+        logging.getLogger("uvicorn.error").warning(
+            "OIDC token_exchange_failed request_id=%s elapsed_ms=%d",
+            rid or "-", round((time.perf_counter() - token_started) * 1000),
+        )
+        raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "El IdP no responde", 503)
+    token_ms = round((time.perf_counter() - token_started) * 1000)
     if r.status_code != 200:
+        logging.getLogger("uvicorn.error").info(
+            "OIDC token_rejected request_id=%s status=%d elapsed_ms=%d",
+            rid or "-", r.status_code, token_ms,
+        )
         # 400/401 del IdP (código expirado, verifier incorrecto...) se traduce
         # a un 401 genérico: no se filtran detalles del IdP al cliente.
         raise_err("ERR_NO_AUTENTICADO", "El IdP rechazó el canje del código", 401)
-    return r.json()
+    tokens = r.json()
+    id_token = tokens.get("id_token")
+    if not id_token:
+        raise_err("ERR_NO_AUTENTICADO", "El IdP no devolvió un ID token", 401)
+    jwks_started = time.perf_counter()
+    try:
+        key = _jwks().get_signing_key_from_jwt(id_token).key
+    except Exception:
+        logging.getLogger("uvicorn.error").warning(
+            "OIDC jwks_lookup_failed request_id=%s token_ms=%d elapsed_ms=%d",
+            rid or "-", token_ms,
+            round((time.perf_counter() - jwks_started) * 1000),
+        )
+        raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "No se pudo consultar la clave del IdP", 503)
+    jwks_ms = round((time.perf_counter() - jwks_started) * 1000)
+    jwt_started = time.perf_counter()
+    try:
+        claims = pyjwt.decode(
+            id_token, key, algorithms=["RS256"],
+            audience=settings.auth_audience,
+            issuer=settings.auth_issuer or None,
+            options={"require": ["exp", "iat", "iss", "sub", "aud"]},
+        )
+    except pyjwt.InvalidTokenError:
+        raise_err("ERR_NO_AUTENTICADO", "El ID token del IdP no es válido", 401)
+    logging.getLogger("uvicorn.error").info(
+        "OIDC token_verified request_id=%s token_ms=%d jwks_ms=%d jwt_ms=%d",
+        rid or "-", token_ms, jwks_ms,
+        round((time.perf_counter() - jwt_started) * 1000),
+    )
+    if not nonce or not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
+        raise_err("ERR_NO_AUTENTICADO", "El nonce del ID token no coincide", 401)
+    aud = claims.get("aud")
+    if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != settings.auth_client_id:
+        raise_err("ERR_NO_AUTENTICADO", "El ID token no corresponde a este cliente", 401)
+    return {"id_claims": claims}
+
+
+def _base64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
 def _dev_token(sub: str, rol: str, jti: str, exp: int) -> str:
     """Token HS256 de desarrollo cuando no hay JWKS configurado (solo DESARROLLO/PRUEBAS)."""
     return pyjwt.encode({"sub": sub, "rol": rol, "jti": jti, "aud": settings.auth_audience,
-                         "iss": settings.auth_issuer, "exp": exp, "iat": int(time.time())},
+                         "iss": settings.auth_issuer or "LOCAL",
+                         "exp": exp, "iat": int(time.time())},
                         settings.auth_client_secret or "dev-secret", algorithm="HS256")
+
+
+@router.post("/sesion/oidc/inicio")
+async def iniciar_oidc(response: Response):
+    """Crea state, nonce y PKCE en Redis y devuelve la URL de autorización."""
+    if not all((settings.identidad_api_url, settings.auth_issuer,
+                settings.auth_jwks_url, settings.auth_audience,
+                settings.auth_client_id, settings.auth_client_secret,
+                settings.auth_redirect_uri)):
+        raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "OIDC no está configurado", 503)
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    binding = secrets.token_urlsafe(32)
+    challenge = _base64url(hashlib.sha256(verifier.encode()).digest())
+    if not session_store.guardar_transaccion_oidc(
+            state, verifier, nonce, binding, settings.oidc_transaction_ttl_seconds):
+        raise_err("ERR_IDENTIDAD_NO_DISPONIBLE", "No se pudo iniciar el flujo OIDC", 503)
+    response.set_cookie(
+        "carne_oidc_tx", binding,
+        max_age=settings.oidc_transaction_ttl_seconds,
+        httponly=True, secure=settings.app_env_mode == "INTERNET",
+        samesite="lax", path="/api/v1/sesion",
+    )
+    params = {
+        "client_id": settings.auth_client_id,
+        "redirect_uri": settings.auth_redirect_uri,
+        "response_type": "code",
+        "scope": "openid profile email",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "state": state,
+        "nonce": nonce,
+    }
+    response.headers["Cache-Control"] = "no-store"
+    return {"authorization_url": f"{settings.identidad_api_url.rstrip('/')}/authorize?{urlencode(params)}"}
 
 
 @router.post("/sesion", status_code=201)
@@ -127,18 +255,46 @@ async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: 
     """Canjea el código OIDC y crea la sesión (CU-06).
 
     Pasos: canje en el IdP → valida que la cuenta exista y esté activa en
-    ``cuentas`` → crea ``sesion:{sid}`` en Redis → pone las dos cookies
-    HttpOnly → registra ``SESION_CREADA`` en bitácora → responde rol+expiración.
+    ``cuentas`` → crea ``sesion:{sid}`` en Redis → pone la cookie
+    ``carne_sesion`` HttpOnly → registra ``SESION_CREADA`` en bitácora →
+    responde rol+expiración. También exige expediente activo si la cuenta
+    está vinculada a un titular.
     """
-    tokens = await _canjear_en_idp(body.code, body.code_verifier, body.redirect_uri)
-    access = tokens.get("access_token", "")
-    refresh = tokens.get("refresh_token", "")
-    # El access token se decodifica SIN verificar firma aquí: la validación
-    # real (JWKS/exp) la hace deps.usuario_actual en cada petición posterior;
-    # en este punto solo necesitamos leer sub/jti para abrir la sesión.
-    claims = pyjwt.decode(access, options={"verify_signature": False})
+    if settings.identidad_api_url:
+        binding = request.cookies.get("carne_oidc_tx", "")
+        transaccion = session_store.consumir_transaccion_oidc(body.state, binding) \
+            if body.state and binding else None
+        response.delete_cookie("carne_oidc_tx", path="/api/v1/sesion")
+        if not transaccion:
+            raise_err("ERR_NO_AUTENTICADO", "El intento OIDC expiró o no coincide", 401)
+        resultado = await _canjear_en_idp(
+            body.code, transaccion["verifier"], settings.auth_redirect_uri,
+            transaccion["nonce"],
+            http_client=getattr(request.app.state, "oidc_http_client", None),
+        )
+        claims = resultado["id_claims"]
+        jti = str(uuid.uuid4())  # jti local; el ID token no se expone al cliente
+    else:
+        tokens = await _canjear_en_idp(body.code, body.code_verifier, body.redirect_uri)
+        # El token de desarrollo solo se usa en el flujo manual STUB.
+        claims = pyjwt.decode(tokens.get("access_token", ""), options={"verify_signature": False})
+        jti = claims.get("jti") or str(uuid.uuid4())
     sub = claims.get("sub")
-    cuenta = db.query(Cuenta).filter(Cuenta.sub == sub, Cuenta.activa.is_(True)).first()
+    issuer = claims.get("iss") or "LOCAL"
+    rol_campus = None
+    if settings.identidad_api_url:
+        if not isinstance(issuer, str) or issuer != settings.auth_issuer:
+            raise_err("ERR_NO_AUTENTICADO", "El emisor del ID token no es válido", 401)
+        rol_campus = _rol_local_campus(claims)
+        if not rol_campus:
+            raise_err("ERR_ACCESO_DENEGADO", "La cuenta no tiene un rol Campus reconocido", 403)
+    else:
+        # El emisor LOCAL queda reservado al flujo manual STUB.
+        issuer = "LOCAL"
+    if not isinstance(sub, str) or not sub:
+        raise_err("ERR_NO_AUTENTICADO", "El ID token no identifica una cuenta", 401)
+    cuenta = db.query(Cuenta).filter(Cuenta.issuer == issuer, Cuenta.sub == sub,
+                                     Cuenta.activa.is_(True)).first()
     if not cuenta and settings.integracion_modo == "STUB" and settings.app_entorno != "PRODUCCION":
         # STUB: también se acepta el identificador del titular como alias del sub
         # (los subs reales los emitiría el IdP; en pruebas facilita entrar como ST24001).
@@ -152,17 +308,25 @@ async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: 
         # Token válido pero sin cuenta activa en la BD: acceso denegado.
         # Cubre cuentas inactivadas localmente aunque el IdP siga emitiendo tokens.
         raise_err("ERR_ACCESO_DENEGADO", "La cuenta no existe o está inactiva", 403)
+    if rol_campus and cuenta.rol != rol_campus:
+        raise_err("ERR_ACCESO_DENEGADO", "El rol Campus no coincide con la cuenta local", 403)
+    if cuenta.titular_id is not None:
+        titular = db.query(Titular).filter(
+            Titular.id == cuenta.titular_id, Titular.estado == "ACTIVO").first()
+        if not titular:
+            raise_err("ERR_ACCESO_DENEGADO", "El expediente local no está activo", 403)
+    elif cuenta.rol not in ("ENCARGADO", "ADMINISTRADOR"):
+        raise_err("ERR_ACCESO_DENEGADO", "La cuenta no tiene un titular activo", 403)
     # sid = UUID v4 inadivinable: es la credencial que viaja en la cookie.
     sid = str(uuid.uuid4())
-    session_store.crear_sesion(sid, sub, cuenta.rol, claims.get("jti") or str(uuid.uuid4()),
-                               id_token=tokens.get("id_token", ""))
+    session_store.crear_sesion(sid, sub, cuenta.rol, jti,
+                               ttl=settings.session_ttl_seconds, issuer=issuer)
     cuenta.ultimo_acceso_en = func_now()
     db.commit()
-    # Las cookies viven lo que el refresh token: si el IdP lo rota en la
-    # renovación, la cookie se reescribe con el nuevo valor.
-    max_age = settings.auth_refresh_ttl_hours * 3600
+    # Campus no entrega refresh token; la sesión local tiene un TTL explícito.
+    max_age = settings.session_ttl_seconds
     response.set_cookie(settings.session_cookie_name, f"{sid}.f", max_age=max_age, **_cookie_flags())
-    response.set_cookie("carne_rt", refresh, max_age=max_age, **_cookie_flags())
+    response.delete_cookie("carne_rt", path="/")
     util.bitacora(db, Actor(kind="usuario", sub=sub, rol=cuenta.rol, cuenta_id=cuenta.id,
                             request_id=rid_de(request) or uuid.uuid4()),
                   "SESION_CREADA", entidad="cuentas", entidad_id=cuenta.id,
@@ -170,7 +334,7 @@ async def crear_sesion(body: CanjeIn, request: Request, response: Response, db: 
     db.commit()
     # Respuesta mínima: el frontend solo necesita el rol para pintar la vista
     # y la expiración para programar la renovación; los tokens NO salen.
-    return {"rol": cuenta.rol, "expira_en": int(time.time()) + settings.auth_access_ttl_min * 60}
+    return {"rol": cuenta.rol, "expira_en": int(time.time()) + max_age}
 
 
 def func_now():
@@ -199,13 +363,18 @@ async def _canjear_refresh_token(refresh_token: str) -> dict:
     refresh_token nuevo (rotación del propio refresh): el caller decide si
     reescribe la cookie carne_rt con él.
     """
-    async with httpx.AsyncClient(timeout=settings.integracion_timeout_ms / 1000) as cli:
+    data = {"grant_type": "refresh_token", "refresh_token": refresh_token}
+    auth = None
+    if settings.auth_client_auth_method.lower() == "basic":
+        auth = (settings.auth_client_id, settings.auth_client_secret)
+    else:
+        data["client_id"] = settings.auth_client_id
+        data["client_secret"] = settings.auth_client_secret
+    async with httpx.AsyncClient(timeout=settings.integracion_timeout_ms / 1000,
+                                 verify=trusted_ssl_context()) as cli:
         rid = request_ctx.request_id.get()
         r = await cli.post(f"{settings.identidad_api_url}/token",
-                           data={"grant_type": "refresh_token",
-                                 "refresh_token": refresh_token,
-                                 "client_id": settings.auth_client_id,
-                                 "client_secret": settings.auth_client_secret},
+                           data=data, auth=auth,
                            headers={"X-Request-Id": rid} if rid else {})
     if r.status_code != 200:
         # Refresh token inválido/revocado/expirado → la sesión terminó:
@@ -216,15 +385,17 @@ async def _canjear_refresh_token(refresh_token: str) -> dict:
 
 @router.post("/sesion/renovar")
 async def renovar_sesion(request: Request, response: Response, db: Session = Depends(get_db)):
-    """Renueva el access token con el refresh cookie; rota jti en Redis.
+    """Compatibilidad opcional con proveedores que ofrecen refresh tokens.
 
-    Con IdP real se canjea grant_type=refresh_token en el IdP (el access
-    token nuevo trae el jti vigente); en STUB se firma uno de desarrollo.
+    Campus no ofrece refresh y mantiene este flujo apagado. Al expirar la
+    sesión, el usuario vuelve a iniciar sesión.
 
     La rotación del jti en Redis (``renovar_jti_vigente``) es atómica: si dos
     renovaciones corren a la vez con el mismo token, solo una gana — la otra
     recibe 401 y el cliente reintenta con el token nuevo.
     """
+    if not settings.auth_refresh_enabled:
+        raise_err("ERR_TOKEN_EXPIRADO", "La sesión expiró; inicia sesión de nuevo", 401)
     sid = request.cookies.get(settings.session_cookie_name, "").split(".")[0]
     rt = request.cookies.get("carne_rt")
     if not sid or not rt:
@@ -286,24 +457,21 @@ async def renovar_sesion(request: Request, response: Response, db: Session = Dep
 async def cerrar_sesion(request: Request, response: Response,
                         body: CierreIn | None = Body(default=None),
                         db: Session = Depends(get_db)):
-    """Cierra la sesión de la app y devuelve la URL de logout del IdP (si hay).
+    """Revoca la sesión local; redirige solo si el proveedor ofrece logout.
 
     El navegador debe navegar a `idp_logout_url`: el IdP destruye su sesión
     SSO (RP-Initiated Logout) y redirige de vuelta a la app, donde el
     siguiente intento de login mostrará el formulario (no re-login silencioso).
 
-    Pasos: lee el id_token guardado en Redis → revoca la sesión (borra
-    sesion:{sid} + marca revocado:{jti}) → borra las cookies → construye la
-    URL de logout del IdP con id_token_hint si lo tiene.
+    Campus no ofrece logout global: el token ID no se guarda y solo se revoca
+    la sesión local en Redis.
     """
     sid = request.cookies.get(settings.session_cookie_name, "").split(".")[0]
-    id_token = ""
     if sid:
         raw = session_store._r().get(f"{session_store.PREFIJO_SESION}{sid}")
         if raw:
             import json as _j
             data = _j.loads(raw)
-            id_token = data.get("id_token", "")
             # Revoca la sesión en Redis: borra sesion:{sid} y marca el jti
             # como revocado para que un access token copiado no sirva.
             session_store.revocar_sesion(sid, data.get("jti", ""),
@@ -313,15 +481,11 @@ async def cerrar_sesion(request: Request, response: Response,
     # Si hay IdP configurado se construye la URL de logout RP-Initiated; sin
     # IdP (STUB puro) devuelve null y el frontend simplemente vuelve al login.
     idp_logout_url = None
-    if settings.auth_issuer:
+    if settings.auth_logout_endpoint:
         params = {"client_id": settings.auth_client_id}
-        # id_token_hint ayuda al IdP a identificar la sesión SSO a destruir;
-        # post_logout_redirect_uri es a dónde vuelve el navegador después.
-        if id_token:
-            params["id_token_hint"] = id_token
         if body and body.post_logout_redirect_uri:
             params["post_logout_redirect_uri"] = body.post_logout_redirect_uri
-        idp_logout_url = f"{settings.auth_issuer}/protocol/openid-connect/logout?{urlencode(params)}"
+        idp_logout_url = f"{settings.auth_logout_endpoint}?{urlencode(params)}"
     return {"idp_logout_url": idp_logout_url}
 
 

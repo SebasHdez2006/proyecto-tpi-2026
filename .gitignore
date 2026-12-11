@@ -40,6 +40,8 @@ tests/e2e/.foto_smoke.jpg
 
 # Excepción: la CA pública de mkcert SÍ se versiona (los compañeros la instalan)
 !deploy/certs/mkcert-rootCA.pem
+# La CA pública de Campus también se versiona para que los nodos puedan validar OIDC/INT-07.
+!deploy/certs/campus-ca.crt
 tools/
 
 # Launcher: config local del usuario y backups de .env/certs que genera

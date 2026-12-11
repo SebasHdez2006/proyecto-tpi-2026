@@ -96,6 +96,8 @@ services:
       # se monta read-only para que los escenarios STUB de solvencias/multas
       # sean visibles sin rebuild de la imagen.
       - ../database/stubs/stubs_map.json:/database/stubs_map.json:ro
+      # CA pública de Campus para validar OIDC y Catálogos desde los tres nodos.
+      - ./certs/campus-ca.crt:/run/certs/campus-ca.crt:ro
     networks:
       - backend      # solo red interna: los apps NO tienen puertos publicados
     restart: unless-stopped

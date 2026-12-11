@@ -62,16 +62,19 @@ class Titular(Base):
 
 
 class Cuenta(Base):
-    """Enlace entre la identidad externa (OIDC ``sub``) y el titular (INT-04).
+    """Enlace entre la identidad externa (OIDC ``issuer`` + ``sub``) y el titular (INT-04).
 
     El rol RBAC de la persona vive aquí (RF-01): define qué endpoints puede
     usar vía las dependencias ``exigir_*`` de deps.py. ``titular_id`` es NULL
     solo para personal sin expediente (ENCARGADO/ADMINISTRADOR, AJ-09).
     """
     __tablename__ = "cuentas"
+    __table_args__ = (UniqueConstraint("issuer", "sub", name="uq_cuentas_issuer_sub"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    # 'sub' emitido por el IdP; UNIQUE. Es la llave que ata el JWT al titular.
-    sub: Mapped[str] = mapped_column(String(255), unique=True)
+    # La identidad OIDC se resuelve por el par emisor + sub.
+    issuer: Mapped[str] = mapped_column(String(512), default="LOCAL",
+                                        server_default=text("'LOCAL'"))
+    sub: Mapped[str] = mapped_column(String(255))
     # UNIQUE: un titular tiene a lo sumo una cuenta (1:1); NULL para staff.
     titular_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("titulares.id"), unique=True)
     # ESTUDIANTE|DOCENTE|EMPLEADO|ENCARGADO|ADMINISTRADOR (RF-01, RN-13)

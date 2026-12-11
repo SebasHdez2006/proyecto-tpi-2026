@@ -152,8 +152,9 @@ def sesion_store_fake(monkeypatch):
     """Sustituye el Almacén de Sesiones (Redis) por un dict en memoria."""
     store = {}
     monkeypatch.setattr(session_store, "crear_sesion",
-                        lambda sid, sub, rol, jti, ttl=None, id_token="":
-                        store.__setitem__(sid, {"sub": sub, "rol": rol, "jti": jti}))
+                        lambda sid, sub, rol, jti, ttl=None, issuer="LOCAL":
+                        store.__setitem__(sid, {"issuer": issuer, "sub": sub,
+                                                "rol": rol, "jti": jti}))
     monkeypatch.setattr(session_store, "_r", lambda: (_ for _ in ()).throw(
         AssertionError("Redis no debe tocarse en esta prueba")))
     return store
@@ -177,10 +178,10 @@ def test_sesion_stub_crea_sesion_y_cookies(client, db_mock, sesion_store_fake):
     assert body["rol"] == "ESTUDIANTE"
     # La sesión quedó registrada en el store falso con el sub de la cuenta.
     assert any(v["sub"] == "ST24001" for v in sesion_store_fake.values())
-    # Cookies BFF: sesión + refresh token, HttpOnly.
+    # BFF: solo entrega cookie de sesión local; Campus no entrega refresh token.
     cookies = r.headers.get_list("set-cookie")
     assert any("carne_sesion=" in c for c in cookies)
-    assert any("carne_rt=" in c for c in cookies)
+    assert not any("carne_rt=" in c and "Max-Age=0" not in c for c in cookies)
 
 
 def test_sesion_stub_cuenta_inexistente_403(client, db_mock, sesion_store_fake):

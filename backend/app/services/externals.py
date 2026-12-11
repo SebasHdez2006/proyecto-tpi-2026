@@ -26,6 +26,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import raise_err
+from app.core.tls import outbound_tls_verify
 from app.services import request_ctx
 
 # Ruta al mapa de escenarios STUB: configurable por STUBS_MAP_PATH (en Docker
@@ -115,17 +116,17 @@ def _headers(token: str) -> dict:
     return h
 
 
-async def _get(url: str, token: str, params: dict, servicio: str, error_code: str) -> dict:
+async def _get(url: str, token: str, params: dict, servicio: str, error_code: str,
+               headers_extra: dict | None = None) -> dict:
     """GET con timeout + reintentos; en STUB devuelve el escenario mapeado."""
     timeout = settings.integracion_timeout_ms / 1000
     intentos = settings.integracion_reintentos_get + 1
     last_exc = None
     for i in range(intentos):
         try:
-            # verify solo en INTERNET: en INTRANET los servicios internos
-            # suelen usar certificados autofirmados que no validarían.
-            async with httpx.AsyncClient(timeout=timeout, verify=settings.app_env_mode == "INTERNET") as cli:
-                r = await cli.get(url, params=params, headers=_headers(token))
+            headers = {**_headers(token), **(headers_extra or {})}
+            async with httpx.AsyncClient(timeout=timeout, verify=outbound_tls_verify()) as cli:
+                r = await cli.get(url, params=params, headers=headers)
             if r.status_code == 200:
                 try:
                     return r.json()
@@ -152,7 +153,7 @@ async def _post(url: str, token: str, body: dict, servicio: str, error_code: str
     """
     timeout = settings.integracion_timeout_ms / 1000
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=settings.app_env_mode == "INTERNET") as cli:
+        async with httpx.AsyncClient(timeout=timeout, verify=outbound_tls_verify()) as cli:
             r = await cli.post(url, json=body, headers=_headers(token))
     except httpx.HTTPError as e:
         raise_err(error_code, f"{servicio} no disponible: {e}", 503)
@@ -264,102 +265,177 @@ async def multas_biblioteca(identificador: str) -> dict:
                       "Biblioteca", "ERR_BIBLIOTECA_NO_DISPONIBLE")
 
 
+def _catalogos_endpoint(path: str) -> str:
+    """Construye rutas del API INT-07 y su endpoint hermano /unidades."""
+    base = settings.catalogos_api_url.rstrip("/")
+    if path == "unidades" and base.endswith("/catalogos"):
+        base = base[:-len("/catalogos")]
+    return f"{base}/{path}"
+
+
+async def _catalogos_paginado(path: str, params: dict | None = None) -> list[dict]:
+    """Lee todas las páginas del contrato Campus {data, meta}."""
+    if not settings.catalogos_api_url:
+        raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "CATALOGOS_API_URL no configurada", 503)
+    filas: list[dict] = []
+    pagina = 1
+    while pagina <= 1000:
+        query = {**(params or {}), "pagina": pagina, "por_pagina": 100}
+        headers = {settings.catalogos_api_key_header: settings.catalogos_api_token}
+        rid = request_ctx.request_id.get()
+        if rid:
+            headers["X-Request-Id"] = rid
+        payload = await _get(
+            _catalogos_endpoint(path), "", query, "Catálogos",
+            "ERR_CATALOGOS_NO_DISPONIBLE", headers_extra=headers,
+        )
+        meta = payload.get("meta")
+        items = payload.get("data")
+        if not isinstance(meta, dict) or not isinstance(items, list):
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                      "Catálogos devolvió una página o metadatos inválidos", 503)
+        for item in items:
+            if (not isinstance(item, dict)
+                    or not isinstance(item.get("codigo"), str) or not item["codigo"].strip()
+                    or not isinstance(item.get("nombre"), str) or not item["nombre"].strip()):
+                raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                          "Catálogos devolvió un registro incompleto", 503)
+            if path == "unidades" and not item.get("id"):
+                raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                          "Catálogos devolvió una unidad sin UUID", 503)
+            if path == "unidades" and (not isinstance(item.get("tipo"), str)
+                                        or not item["tipo"].strip()):
+                raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                          "Catálogos devolvió una unidad sin tipo", 503)
+            if path == "escuelas" and (
+                    not isinstance(item.get("facultad_codigo"), str)
+                    or not item["facultad_codigo"].strip()):
+                raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                          "Catálogos devolvió una escuela sin facultad", 503)
+        filas.extend(items)
+        try:
+            ultima = int(meta["ultima_pagina"])
+            pagina_meta = int(meta["pagina"]) if "pagina" in meta else pagina
+            por_pagina = int(meta["por_pagina"]) if "por_pagina" in meta else 1
+        except (TypeError, ValueError):
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "Catálogos devolvió metadatos inválidos", 503)
+        except KeyError:
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "Catálogos no indicó la última página", 503)
+        if ultima < pagina or ultima > 1000 or pagina_meta != pagina or por_pagina < 1:
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "Catálogos indicó una paginación inválida", 503)
+        if pagina >= ultima:
+            return filas
+        pagina += 1
+    raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "Catálogos excedió el límite de páginas", 503)
+
+
+def _catalogo_activo(item: dict) -> bool:
+    if "activo" in item:
+        return item["activo"] is True
+    estado = str(item.get("estado", "")).upper()
+    return estado in {"ACTIVO", "ACTIVA", "ACTIVE"}
+
+
+async def _facultades_reales() -> list[dict]:
+    rows = await _catalogos_paginado("facultades")
+    return [row for row in rows if _catalogo_activo(row)]
+
+
+async def _escuelas_reales(facultad: str) -> list[dict]:
+    rows = await _catalogos_paginado("escuelas")
+    faculty_code = facultad.strip().upper()
+    return [row for row in rows if _catalogo_activo(row)
+            and row["facultad_codigo"].strip().upper() == faculty_code]
+
+
+async def _unidad_real(tipo: str, codigo: str,
+                       unidad_padre_id: str | None = None) -> dict | None:
+    params = {"tipo": tipo}
+    if unidad_padre_id:
+        params["unidad_padre_id"] = unidad_padre_id
+    rows = await _catalogos_paginado("unidades", params)
+    code = codigo.strip().upper()
+    return next((row for row in rows if _catalogo_activo(row)
+                 and str(row["codigo"]).upper() == code
+                 and row.get("tipo", "").upper() == tipo.upper()), None)
+
+
+async def _carreras_reales(facultad: str | None, escuela: str | None) -> list[dict]:
+    if escuela:
+        faculty_unit = await _unidad_real("FACULTAD", facultad) if facultad else None
+        if facultad and not faculty_unit:
+            return []
+        unit = await _unidad_real(
+            "ESCUELA", escuela,
+            str(faculty_unit["id"]) if faculty_unit else None)
+        if not unit:
+            return []
+        if faculty_unit and unit.get("unidad_padre_id") != faculty_unit.get("id"):
+            return []
+    elif facultad:
+        unit = await _unidad_real("FACULTAD", facultad)
+        if not unit:
+            return []
+    else:
+        return []
+    if not unit.get("id"):
+        raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "Catálogos devolvió una unidad sin identificador", 503)
+    rows = await _catalogos_paginado("carreras", {"unidad_id": unit["id"]})
+    if any(row.get("unidad_id") not in (None, unit["id"]) for row in rows):
+        raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                  "Catálogos devolvió carreras de otra unidad", 503)
+    return [row for row in rows if _catalogo_activo(row)]
+
+
+def _items_catalogo(rows: list[dict]) -> dict:
+    return {"items": [{"codigo": row["codigo"], "nombre": row["nombre"]} for row in rows]}
+
+
 async def catalogos(facultad: str | None = None, escuela: str | None = None,
                     carreras: bool = False) -> dict:
-    """INT-07 (consumida): catálogo oficial de adscripciones.
-
-    Sin filtros → GET {base}/facultades; con `facultad` → GET /escuelas?facultad=;
-    con `escuela` o `carreras=True` → GET /carreras?escuela=|?facultad= (el
-    catálogo oficial UES es de 2 niveles: carreras cuelgan de la facultad).
-    Respuesta esperada: {"items": [{"codigo": "...", "nombre": "..."}]}.
-    """
+    """INT-07: adapta el API paginado de Campus al contrato estable de la PWA."""
     if _modo_stub("catalogos"):
         esc = escenario_stubs("catalogos", facultad or "_global")
         if esc in ("timeout", "invalido"):
             raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
-        # En STUB el catálogo es de 3 niveles simplificado: facultad → escuela
-        # → carrera, con los pools del seed (el catálogo real UES es de 2
-        # niveles, pero el stub no modela la jerarquía exacta).
         if escuela or carreras:
             return _items_stub(_STUB_CARRERAS)
         if facultad:
             return _items_stub(_STUB_ESCUELAS)
         return _items_stub(_STUB_FACULTADES)
-    if not settings.catalogos_api_url:
-        raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "CATALOGOS_API_URL no configurada", 503)
-    base = settings.catalogos_api_url.rstrip("/")
     if escuela or carreras:
-        # Carreras cuelgan de la escuela si existe ese nivel; si no, de la
-        # facultad directamente (catálogo oficial de 2 niveles UES).
-        params = {"escuela": escuela} if escuela \
-            else ({"facultad": facultad} if facultad else {})
-        return await _get(f"{base}/carreras", settings.catalogos_api_token,
-                          params, "Catálogos", "ERR_CATALOGOS_NO_DISPONIBLE")
+        return _items_catalogo(await _carreras_reales(facultad, escuela))
     if facultad:
-        return await _get(f"{base}/escuelas", settings.catalogos_api_token,
-                          {"facultad": facultad}, "Catálogos", "ERR_CATALOGOS_NO_DISPONIBLE")
-    return await _get(f"{base}/facultades", settings.catalogos_api_token,
-                      {}, "Catálogos", "ERR_CATALOGOS_NO_DISPONIBLE")
+        return _items_catalogo(await _escuelas_reales(facultad))
+    return _items_catalogo(await _facultades_reales())
 
 
 async def _codigos_catalogo(nivel: str, facultad: str | None = None,
                            escuela: str | None = None) -> set[str]:
-    """Códigos válidos de un nivel del catálogo oficial (INT-07), en mayúsculas.
-
-    Las carreras cuelgan de la escuela si el catálogo es de 3 niveles, o
-    directamente de la facultad si es el oficial UES (2 niveles — anexo del
-    docente, docs/anexos/catalogo_ues.json). STUB devuelve los pools del seed.
-
-    Devuelve un set de códigos en mayúsculas para comparación insensible a
-    mayúsculas: el usuario puede escribir 'fing' y se valida contra 'FING'.
-    """
     if _modo_stub("catalogos"):
         pools = {"facultades": _STUB_FACULTADES, "escuelas": _STUB_ESCUELAS,
                  "carreras": _STUB_CARRERAS}
-        return {c.upper() for c in pools[nivel]}
-    if not settings.catalogos_api_url:
-        raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "CATALOGOS_API_URL no configurada", 503)
-    base = settings.catalogos_api_url.rstrip("/")
+        return {code.upper() for code in pools[nivel]}
     if nivel == "facultades":
-        url, params = f"{base}/facultades", {}
+        rows = await _facultades_reales()
     elif nivel == "escuelas":
-        url, params = f"{base}/escuelas", {"facultad": facultad}
+        rows = await _escuelas_reales(facultad or "")
     else:
-        # Carreras: con escuela si la hay, con facultad si no, o todas si no
-        # hay ninguno de los dos filtros.
-        url = f"{base}/carreras"
-        params = {"escuela": escuela} if escuela \
-            else ({"facultad": facultad} if facultad else {})
-    data = await _get(url, settings.catalogos_api_token, params,
-                      "Catálogos", "ERR_CATALOGOS_NO_DISPONIBLE")
-    return {str(it.get("codigo", "")).upper() for it in data.get("items", [])}
+        rows = await _carreras_reales(facultad, escuela)
+    return {str(row.get("codigo", "")).upper() for row in rows}
 
 
 async def validar_adscripcion(facultad: str, escuela: str | None,
                               carrera: str | None) -> bool:
-    """RN-24: la adscripción debe existir en el catálogo oficial (INT-07).
-
-    STUB: acepta los códigos del fixture (solo facultad; el seed no modela
-    jerarquía real). REAL: verifica facultad → escuela → carrera contra la API
-    de catálogos — la carrera se valida bajo la escuela si la hay, o bajo la
-    facultad en el catálogo oficial de 2 niveles. Si la API no responde
-    propaga el 503 (EF-12).
-
-    Se llama en el alta y en la edición de titulares cuando cambia algún
-    código de adscripción: evita guardar referencias a facultades/carreras
-    inexistentes.
-    """
+    """Valida existencia y jerarquía de los códigos oficiales INT-07."""
     if _modo_stub("catalogos"):
         esc = escenario_stubs("catalogos", facultad)
         if esc in ("timeout", "invalido"):
             raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
-        return facultad.upper() in {c.upper() for c in _STUB_FACULTADES}
-    # Validación en cascada: cada nivel solo se consulta si el anterior
-    # pasó (no tiene sentido pedir carreras de una escuela inexistente).
+        return facultad.upper() in {code.upper() for code in _STUB_FACULTADES}
     if facultad.upper() not in await _codigos_catalogo("facultades"):
         return False
-    if escuela and escuela.upper() not in await _codigos_catalogo(
-            "escuelas", facultad=facultad):
+    if escuela and escuela.upper() not in await _codigos_catalogo("escuelas", facultad=facultad):
         return False
     if carrera and carrera.upper() not in await _codigos_catalogo(
             "carreras", facultad=facultad, escuela=escuela):

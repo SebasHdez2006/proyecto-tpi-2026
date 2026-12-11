@@ -193,7 +193,7 @@ def _oidc_desde_json() -> list[tuple[str, str, str | None]] | None:
 
 
 def cuentas_oidc(cur, id_por_ident: dict) -> list[tuple]:
-    """Resuelve las cuentas del IdP y devuelve filas (sub, titular_id, rol).
+    """Resuelve las cuentas del IdP y devuelve filas (issuer, sub, titular_id, rol).
 
     Orden de fuentes: OIDC_CUENTAS_JSON > sync Keycloak > subs por defecto.
     Valida cada fila contra los titulares sembrados: una cuenta cuyo
@@ -210,6 +210,9 @@ def cuentas_oidc(cur, id_por_ident: dict) -> list[tuple]:
         filas = _OIDC_SUBS_DEFAULT
         fuente = "defaults (realm tpi115)"
 
+    # El seed puede cargar subs antiguos del realm tpi115; nunca les asigna
+    # por accidente el issuer Campus configurado para el runtime.
+    issuer = os.environ.get("OIDC_ISSUER", "LOCAL").strip() or "LOCAL"
     out, omitidas = [], []
     for sub, rol, ident in filas:
         tid = id_por_ident.get(ident) if ident else None
@@ -219,7 +222,7 @@ def cuentas_oidc(cur, id_por_ident: dict) -> list[tuple]:
         if tid is None and rol not in ("ENCARGADO", "ADMINISTRADOR"):
             omitidas.append(f"{sub} ({rol} sin titular: ck_cuenta_titular)")
             continue
-        out.append((sub, tid, rol))
+        out.append((issuer, sub, tid, rol))
     for o in omitidas:
         print(f"  OIDC omitida: {o}")
     print(f"  OIDC ({fuente}): {len(out)} cuenta(s) del IdP")
@@ -712,7 +715,7 @@ def main() -> None:
         # Las cuentas del IdP real se resuelven antes: cuentas.titular_id es
         # UNIQUE, así que su titular no recibe además la cuenta genérica.
         filas_oidc = cuentas_oidc(cur, id_por_ident)
-        tids_oidc = {f[1] for f in filas_oidc if f[1] is not None}
+        tids_oidc = {f[2] for f in filas_oidc if f[2] is not None}
         cur.executemany(
             "INSERT INTO cuentas (sub, titular_id, rol) VALUES (%s, %s, %s)",
             [(sub_para(t), id_por_ident[t["identificador"]], rol_para(t))
@@ -721,8 +724,8 @@ def main() -> None:
         cur.execute("INSERT INTO cuentas (sub, titular_id, rol) VALUES ('staff_test', NULL, 'ENCARGADO')")
         # Cuentas del IdP real (sub UUID de Keycloak) — ver cuentas_oidc()
         cur.executemany(
-            "INSERT INTO cuentas (sub, titular_id, rol) VALUES (%s,%s,%s) "
-            "ON CONFLICT (sub) DO NOTHING",
+            "INSERT INTO cuentas (issuer, sub, titular_id, rol) VALUES (%s,%s,%s,%s) "
+            "ON CONFLICT (issuer, sub) DO NOTHING",
             filas_oidc)
         cur.execute("SELECT c.id, c.titular_id, c.rol FROM cuentas c WHERE c.titular_id IS NOT NULL")
         cuenta_id_por_tid = {r[1]: r[0] for r in cur.fetchall()}

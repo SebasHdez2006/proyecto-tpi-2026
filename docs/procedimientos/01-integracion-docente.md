@@ -20,20 +20,20 @@
 > verificaciones está en
 > [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md).
 >
-> **✅ ESTADO (actualizado): la sección 4 (cambios de código) YA ESTÁ HECHA** —
-> PKCE + state en el frontend, `redirect_uri` dinámico en `/sesion`, ARGs
-> `VITE_IDP_*` en el build. Cuando llegue el `client_id`/`secret` del campus
-> **solo hay que cambiar valores en `deploy/env/.env` y `deploy/.env` + rebuild**;
-> el código no se toca. Mientras tanto el IdP local Keycloak ya da login OIDC
-> real (ver procedimiento 02, ya ejecutado).
+> **Actualización 11-dic-2026**: Grupo 1/3 entregó el cliente OIDC Campus,
+> Catálogos INT-07, la CA y los vínculos privados. El código y los `.env`
+> locales ya están preparados; falta sincronizar los `sub` en `cuentas` y
+> desplegar/verificar el login. Ver
+> [`14-integracion-oidc-campus-grupo1-3.md`](14-integracion-oidc-campus-grupo1-3.md).
 >
 > **✅ ACTUALIZACIÓN dic-2026 — dominio/cert YA RESUELTOS (distinto a lo
 > pedido)**: el docente asignó la **ruta compartida del ecosistema**
 > `https://registro.campus.dpdns.org:8443/` — el proxy reverso
 > (`10.77.0.3`, Caddy) termina el TLS `*.campus.dpdns.org` y reenvía a
 > `10.77.2.10:9443`. Verificado e2e con `APP_ENV_MODE=INTERNET`+`PRUEBAS`.
-> **Este procedimiento queda reducido a**: cliente OIDC en realm `campus`
-> (§3, §5 parcial, §7–§9). Las secciones §1–§2 (DNS propio + cert propio)
+> **Este procedimiento queda reducido a**: integración Campus recibida de
+> Grupo 1/3, sincronización de cuentas y verificación (§3, §5 parcial, §7–§9).
+> Las secciones §1–§2 (DNS propio + cert propio)
 > **ya no aplican** — el proxy las cubre. Ojo: `registro.campus.dpdns.org`
 > es NUESTRA app (grupo 2 = "registro"/carné), no una referencia.
 

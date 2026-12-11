@@ -57,18 +57,24 @@ class Settings(BaseSettings):
     redis_ca_file: str = ""                 # CA para verificar el cert de Redis
 
     # --- Identidad (INT-04, INT-06, INT-07) ---
-    auth_issuer: str = ""                   # issuer OIDC del IdP (Keycloak en el despliegue)
+    auth_issuer: str = ""                   # issuer OIDC del proveedor configurado
     auth_jwks_url: str = ""                 # URL del JWKS para verificar la firma RS256
-    auth_audience: str = "carne-api"        # 'aud' esperado en los access tokens
+    auth_audience: str = "carne-api"        # 'aud' esperado en el ID token
     auth_client_id: str = "carne-pwa"       # client_id OIDC del frontend/PWA
     auth_client_secret: str = ""            # BFF: canje del código (AJ-20)
+    auth_client_auth_method: str = "post"    # basic | post (según el IdP)
     auth_redirect_uri: str = ""             # redirect_uri OIDC (Keycloak lo exige en /token)
+    auth_logout_endpoint: str = ""           # vacío si el IdP no ofrece RP-Initiated Logout
     auth_access_ttl_min: int = 15           # vida del access token (min)
     auth_refresh_ttl_hours: int = 8         # vida de la sesión/refresh (horas)
     session_ttl_seconds: int = 28800        # TTL de sesion:{sid} en Redis (8 h)
+    auth_refresh_enabled: bool = False       # Campus no entrega refresh token; volver a autenticar al expirar
+    oidc_transaction_ttl_seconds: int = 300  # state/PKCE/nonce de un solo uso
+    campus_ca_file: str = ""                # CA adicional para IdP y Catálogos Campus
     identidad_api_url: str = ""             # INT-04: base del IdP para /authorize y /token
     catalogos_api_url: str = ""             # INT-07: catálogo oficial de adscripciones
     catalogos_api_token: str = ""          # INT-07: credencial de servicio hacia Catálogos
+    catalogos_api_key_header: str = "X-API-Key"  # cabecera exigida por el proveedor INT-07
     identidad_cuentas_api_url: str = ""    # INT-06: base REST de cuentas del sistema de identidad
     identidad_api_token: str = ""          # INT-06: credencial de servicio hacia Identidad
 

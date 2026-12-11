@@ -64,7 +64,7 @@ const INFERIORES = {
   ADMINISTRADOR: ['titulares', 'entorno', 'bitacora'],
 }
 
-// Mismo redirect_uri que usó Login.jsx al salir al IdP (o el origin actual).
+// Redirect URI público registrado en el IdP (o el origin actual en desarrollo).
 const REDIRECT_URI = () => import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
 
 /**
@@ -106,9 +106,9 @@ export default function App() {
   /**
    * Arranque de la app: corre una sola vez al montar.
    *
-   * 1. Si la URL trae ?code=...&state=... es el retorno del IdP tras el login:
-   *    valida el state anti-CSRF contra sessionStorage, canjea el código por
-   *    sesión y limpia la URL (replaceState) para no re-canjear al refrescar.
+ * 1. Si la URL trae ?code=...&state=... es el retorno del IdP tras el login:
+ *    canjea el código; FastAPI valida state, cookie de navegador, nonce y PKCE
+ *    contra la transacción de un solo uso guardada en Redis.
    * 2. Consulta /sesion/actual: si hay cookie válida devuelve los datos del
    *    usuario; si no, sesion=null → se muestra Login.
    */
@@ -118,23 +118,18 @@ export default function App() {
     const params = new URLSearchParams(location.search)
     const code = params.get('code')
     const state = params.get('state')
+    const idpError = params.get('error')
+    if (idpError) {
+      history.replaceState({}, '', location.pathname)
+      setErr('Campus no pudo completar el inicio de sesión. Intenta de nuevo.')
+    }
     if (code) {
       // Limpia la URL antes de canjear: si el usuario refresca o comparte el
       // link, el código de un solo uso no debe volver a intentarse.
       history.replaceState({}, '', location.pathname)
-      // Retorno del IdP: el state debe coincidir con el guardado al salir
-      // (anti-CSRF). Sin state esperado era login STUB/manual.
-      const esperado = sessionStorage.getItem('oauth_state')
-      const verifier = sessionStorage.getItem('pkce_verifier') || 'dev-verifier'
-      sessionStorage.removeItem('oauth_state')
-      sessionStorage.removeItem('pkce_verifier')
-      if (esperado && state !== esperado) {
-        setErr('Respuesta de identidad inválida (state no coincide)')
-      } else {
-        try {
-          await api.crearSesion(code, verifier, REDIRECT_URI())
-        } catch (e) { setErr(mensajeError(e)) }
-      }
+      try {
+        await api.crearSesion(code, state || '')
+      } catch (e) { setErr(mensajeError(e)) }
     }
     try {
       setSesion(await api.sesionActual())
@@ -173,16 +168,15 @@ export default function App() {
    * errores previos del boot.
    */
   const login = async (code, verifier) => {
-    const res = await api.crearSesion(code, verifier, REDIRECT_URI())
+    const res = await api.crearSesion(code, '', verifier)
     const actual = await api.sesionActual()
     setSesion({ ...actual, rol: res.rol })
     setVista('inicio'); setPila([]); setErr('')
   }
 
   /**
-   * Cierre de sesión: pide al backend la URL de logout del IdP y navega ahí
-   * (el IdP destruye su SSO y redirige de vuelta → próximo login limpio).
-   * Si no hay IdP (STUB), limpia el estado local directamente.
+   * Cierre de sesión local. El proveedor Campus no ofrece logout global; el
+   * backend revoca la sesión Redis y elimina las cookies de la app.
    */
   const logout = async () => {
     const res = await api.cerrarSesion(REDIRECT_URI()).catch(() => null)

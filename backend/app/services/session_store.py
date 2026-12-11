@@ -4,8 +4,8 @@ Es la pieza que hace posible el patrón BFF sin sticky sessions: la sesión
 vive en Redis (compartida por app1/app2/app3), no en el proceso. Dos tipos
 de clave:
 
-- ``sesion:{sid}`` → JSON ``{"sub", "rol", "jti", "id_token?"}`` con TTL de
-  ``AUTH_REFRESH_TTL_HOURS``. El ``sid`` es un UUID inadivinable que viaja
+- ``sesion:{sid}`` → JSON ``{"issuer", "sub", "rol", "jti"}`` con TTL de
+  ``SESSION_TTL_SECONDS``. El ``sid`` es un UUID inadivinable que viaja
   en la cookie HttpOnly ``carne_sesion``.
 - ``revocado:{jti}`` → marca de un access token invalidado antes de su
   expiración natural (logout o renovación). Vive lo que le quede de vida al
@@ -15,6 +15,7 @@ Todas las funciones son síncronas a propósito: el cliente ``redis.Redis``
 las ejecuta en su propio pool y el volumen de sesión es bajo.
 """
 import json
+import hashlib
 
 from app.core.config import settings
 from app.services.redis_client import get_redis
@@ -23,6 +24,7 @@ from app.services.redis_client import get_redis
 # de Redis (p. ej. el rate-limit "rl:*" de main.py).
 PREFIJO_SESION = "sesion:"
 PREFIJO_REVOCADO = "revocado:"
+PREFIJO_OIDC_TX = "oidc_tx:"
 
 
 def _r():
@@ -30,34 +32,55 @@ def _r():
     return get_redis()
 
 
+def guardar_transaccion_oidc(state: str, verifier: str, nonce: str,
+                             binding: str, ttl: int) -> bool:
+    """Guarda por poco tiempo el intento OIDC ligado a una cookie del navegador."""
+    data = {"verifier": verifier, "nonce": nonce,
+            "binding_hash": hashlib.sha256(binding.encode()).hexdigest()}
+    return bool(_r().set(f"{PREFIJO_OIDC_TX}{state}", json.dumps(data), ex=ttl, nx=True))
+
+
+def consumir_transaccion_oidc(state: str, binding: str) -> dict | None:
+    """Consume atómicamente el intento si coincide con el navegador que lo inició."""
+    script = """
+    local raw = redis.call('GET', KEYS[1])
+    if not raw then return false end
+    local ok, data = pcall(cjson.decode, raw)
+    if not ok or data['binding_hash'] ~= ARGV[1] then return false end
+    redis.call('DEL', KEYS[1])
+    return raw
+    """
+    binding_hash = hashlib.sha256(binding.encode()).hexdigest()
+    raw = _r().eval(script, 1, f"{PREFIJO_OIDC_TX}{state}", binding_hash)
+    if not raw:
+        return None
+    return json.loads(raw)
+
+
 def crear_sesion(sid: str, sub: str, rol: str, jti: str, ttl: int | None = None,
-                 id_token: str = "") -> None:
+                 issuer: str = "LOCAL") -> None:
     """Crea la sesión en Redis tras un login exitoso (POST /sesion).
 
     Args:
         sid: UUID de la sesión; va en la cookie HttpOnly del navegador.
         sub: subject OIDC del usuario (identifica la cuenta).
+        issuer: emisor OIDC verificado asociado al subject.
         rol: rol RBAC vigente al momento del login.
-        jti: id del access token emitido; se usa para detectar rotaciones.
-        ttl: segundos de vida de la sesión (default AUTH_REFRESH_TTL_HOURS).
-        id_token: token OIDC original que el IdP necesitará como
-            ``id_token_hint`` en el logout RP-Initiated. Se guarda SOLO en
-            Redis — nunca sale al navegador (BFF, AJ-20).
+        jti: identificador local usado al revocar la sesión.
+        ttl: segundos de vida de la sesión (por defecto, ocho horas).
     """
-    data = {"sub": sub, "rol": rol, "jti": jti}
-    if id_token:
-        data["id_token"] = id_token  # para id_token_hint del logout OIDC (BFF: nunca sale al navegador)
+    data = {"issuer": issuer, "sub": sub, "rol": rol, "jti": jti}
     _r().set(f"{PREFIJO_SESION}{sid}", json.dumps(data),
              ex=ttl or settings.session_ttl_seconds)
 
 
-def sesion_activa(sid: str, jti: str | None, sub: str) -> bool:
+def sesion_activa(sid: str, jti: str | None, sub: str,
+                  issuer: str = "LOCAL") -> bool:
     """La sesión existe y el jti del access token sigue vigente.
 
     Tres comprobaciones en orden:
     1. La clave ``sesion:{sid}`` existe en Redis (sesión viva y no expirada).
-    2. El ``sub`` de la sesión coincide con el del token (nadie puede usar
-       la sesión de otro).
+    2. El par ``issuer`` + ``sub`` de la sesión coincide con el del token.
     3. Si el token trae ``jti``, debe ser el mismo que el registrado: tras
        una renovación el jti viejo queda revocado y la sesión apunta al nuevo.
     """
@@ -65,7 +88,7 @@ def sesion_activa(sid: str, jti: str | None, sub: str) -> bool:
     if not raw:
         return False
     data = json.loads(raw)
-    if data.get("sub") != sub:
+    if data.get("sub") != sub or data.get("issuer", "LOCAL") != issuer:
         return False
     if jti and jti != data.get("jti"):
         return False  # el access token fue rotado; el jti viejo ya no sirve

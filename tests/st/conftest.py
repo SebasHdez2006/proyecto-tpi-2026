@@ -275,7 +275,7 @@ def tid(identificador: str) -> int:
 
 
 def cuenta_id(sub: str) -> int | None:
-    return scalar("SELECT id FROM cuentas WHERE sub = %s", (sub,))
+    return scalar("SELECT id FROM cuentas WHERE issuer = 'LOCAL' AND sub = %s", (sub,))
 
 
 def stubs_set(cambios: dict) -> None:

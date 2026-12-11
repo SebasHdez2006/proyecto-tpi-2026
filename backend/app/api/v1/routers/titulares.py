@@ -202,7 +202,8 @@ async def crear_titular(body: TitularIn, request: Request, actor: Actor = Depend
         correo=t.correo, rol=body.tipo)
     # La cuenta puede ya existir si el IdP devolvió un sub conocido (reintento
     # idempotente): se reutiliza y se vincula al nuevo titular.
-    cuenta = db.query(Cuenta).filter(Cuenta.sub == sub).first()
+    issuer = settings.auth_issuer if settings.identidad_cuentas_api_url else "LOCAL"
+    cuenta = db.query(Cuenta).filter(Cuenta.issuer == issuer, Cuenta.sub == sub).first()
     if cuenta is not None:
         if cuenta.titular_id not in (None, t.id):
             # El sub ya está asignado a OTRO titular: no se puede reasignar —
@@ -213,7 +214,7 @@ async def crear_titular(body: TitularIn, request: Request, actor: Actor = Depend
         cuenta.rol = body.tipo
         cuenta.activa = True
     else:
-        cuenta = Cuenta(sub=sub, titular_id=t.id, rol=body.tipo, activa=True,
+        cuenta = Cuenta(issuer=issuer, sub=sub, titular_id=t.id, rol=body.tipo, activa=True,
                         ip_origen=t.ip_origen)
         db.add(cuenta)
     util.bitacora(db, actor, "TITULAR_CREADO", entidad="titulares", entidad_id=t.id,

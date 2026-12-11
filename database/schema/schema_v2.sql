@@ -66,12 +66,13 @@ CREATE INDEX IF NOT EXISTS idx_titulares_tipo_estado ON titulares(tipo, estado);
 CREATE INDEX IF NOT EXISTS idx_titulares_facultad   ON titulares(facultad_codigo);
 
 -- ============================================================================
--- 2. CUENTAS — enlace entre la identidad externa (OIDC `sub`) y el titular.
+-- 2. CUENTAS — enlace entre la identidad externa (OIDC `issuer` + `sub`) y el titular.
 --    Rol RBAC de la persona (ETAPA1 §3 / acuerdo de roles).
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS cuentas (
     id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    sub                 VARCHAR(255) NOT NULL UNIQUE,       -- 'sub' emitido por el IdP (INT-04)
+    issuer              VARCHAR(512) NOT NULL DEFAULT 'LOCAL', -- emisor OIDC; LOCAL solo para datos STUB heredados
+    sub                 VARCHAR(255) NOT NULL,              -- 'sub' emitido por el IdP (INT-04)
     titular_id          BIGINT       UNIQUE                 -- NULL solo para personal sin expediente (AJ-09, CU-04/FA-2a)
                         REFERENCES titulares(id) ON DELETE RESTRICT,
     rol                 VARCHAR(20)  NOT NULL
@@ -81,6 +82,7 @@ CREATE TABLE IF NOT EXISTS cuentas (
     creado_en           TIMESTAMPTZ  NOT NULL DEFAULT now(),
     modificado_en       TIMESTAMPTZ,
     ip_origen           INET,
+    CONSTRAINT uq_cuentas_issuer_sub UNIQUE (issuer, sub),
     CONSTRAINT ck_cuenta_titular CHECK (
         titular_id IS NOT NULL OR rol IN ('ENCARGADO','ADMINISTRADOR')
     )
@@ -337,7 +339,7 @@ CREATE INDEX IF NOT EXISTS idx_consumo_ruta      ON consumo_api(ruta);
 
 -- ============================================================================
 -- 10. ÍNDICES de apoyo a las consultas críticas de los RNF (RNF-03/RNF-11)
---    (sub e identificador ya tienen índice por su restricción UNIQUE)
+--    (issuer+sub, titular e identificador ya tienen índice por su restricción UNIQUE)
 -- ============================================================================
 -- Índice para la verificación pública del QR: GET /carnes/{codigo}/verificacion
 -- busca por código+estado en cada escaneo del validador (RNF-03).
