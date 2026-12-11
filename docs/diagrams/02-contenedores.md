@@ -13,7 +13,7 @@ flowchart TB
     end
 
     subgraph Host["Equipo servidor — Docker Desktop"]
-        subgraph Edge["Borde (red docker: frontend)"]
+        subgraph Edge["Borde (redes Docker: frontend + backend)"]
             NG["nginx:alpine<br/>TLS + estáticos PWA + proxy /api"]
         end
         subgraph Apps["Aplicación (red docker: backend)"]
@@ -63,10 +63,15 @@ flowchart TB
 - **Stateless**: `app1/2/3` no guardan estado propio; todo el estado
   compartido vive en `PG` (datos) y `RD` (sesiones). Por eso el balanceo es
   round-robin sin sticky sessions.
-- **Redes Docker**: `frontend` (nginx ↔ apps) y `backend` (apps ↔ datos).
-  Postgres y Redis **no publican puertos** al host en despliegue; solo el
-  override `docker-compose.dev.yml` los expone (`55432`, `57379`) para seed
-  y tests.
+- **Redes Docker reales**: nginx está unido a `frontend` y `backend`; app1/2/3,
+  Postgres y Redis están en `backend`. La red `frontend` solo contiene nginx,
+  así que no es actualmente el segmento nginx↔apps. Postgres y Redis no
+  publican puertos al host en despliegue; el override `docker-compose.dev.yml`
+  sí los expone (`55432`, `57379`) en localhost para seed y pruebas. nginx
+  puede alcanzar los puertos internos de datos por estar en `backend`.
+- **Segmentación pendiente**: para aislar datos de nginx, conectar nginx y
+  apps por una red de borde y dejar Postgres/Redis solo junto a las apps en
+  `backend`.
 - **Keycloak** local solo existe con `--profile idp` — es el IdP del login
   actual (realm `tpi115`). En el modo INTERNET activo el tráfico sale por
   el proxy del ecosistema (`registro.campus.dpdns.org:8443`); el IdP del

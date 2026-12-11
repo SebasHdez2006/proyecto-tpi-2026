@@ -57,9 +57,9 @@ flowchart LR
 agrupa el código, lo transpila y genera los estáticos optimizados.
 
 **Cómo se comporta en este proyecto.**
-- Todo el frontend vive en un solo árbol de componentes en
-  [`frontend/src/App.jsx`](../../frontend/src/App.jsx) (~1 700 líneas): shell de
-  navegación, vistas por rol y lógica de negocio de UI.
+- `frontend/src/App.jsx` coordina sesión, navegación y permisos; las vistas
+  están separadas por rol bajo `frontend/src/views/` y los componentes
+  reutilizables bajo `frontend/src/components/`.
 - [`frontend/src/api.js`](../../frontend/src/api.js) es el **único** punto de
   contacto con el backend: una función `request()` central que agrega
   `credentials: 'include'` (las cookies de sesión viajan solas), serializa
@@ -121,7 +121,8 @@ ejecuta. Cada nodo corre el mismo código.
 - Configuración por [`core/config.py`](../../backend/app/core/config.py):
   `pydantic-settings` lee variables de entorno (case-insensitive) — **ningún
   valor de entorno está hardcodeado**.
-- Estructura: `api/v1/router.py` agrega los 9 routers; `core/deps.py` tiene la
+- Estructura: `api/v1/router.py` agrega siete routers (`health`, `info`,
+  `sesion`, `titulares`, `documentos`, `admin` y `ofrecidas`); `core/deps.py` tiene la
   autenticación/autorización; `services/` tiene sesión-Redis, cliente Redis,
   integraciones externas y utilidades (bitácora, QR, etc.).
 
@@ -139,15 +140,15 @@ herramienta de migraciones.
 
 **Cómo se comporta.**
 - Modelos declarativos en
-  [`backend/app/models/domain.py`](../../backend/app/models/domain.py) — 11
+  [`backend/app/models/domain.py`](../../backend/app/models/domain.py) — 12
   tablas (ver [`base-de-datos.md`](base-de-datos.md)).
 - [`backend/app/db/session.py`](../../backend/app/db/session.py): `Session` por
   petición vía `Depends(get_db)`; cada router recibe `db` inyectada.
-- **Esquema**: `database/schema/schema_v2.sql` es el DDL idempotente (CHECKs,
-  triggers, índices). **No hay cadena Alembic versionada todavía**
-  (`alembic/versions/` vacío): el esquema se aplica ejecutando el SQL como
-  usuario migrador y los datos con `seed_data_v2.py`. Alembic queda
-  configurado para cuando se migre a cambios versionados.
+- **Esquema**: `database/schema/schema_v2.sql` es el DDL canónico (CHECKs,
+  triggers, índices). Alembic tiene el baseline `0001_esquema_v2` y la
+  migración `0002_consumo_api`; se aplican con `alembic upgrade head` dentro
+  de un contenedor app (`python scripts/ops.py migrate`). El seed de prueba
+  se ejecuta por separado con `seed_data_v2.py`.
 - La app se conecta como `app_user` (mínimo privilegio: DML pero no DDL ni
   gestión de `clientes_servicio` — verificado por tests ST-16).
 
@@ -222,10 +223,10 @@ JWT; nuestra API solo valida.
 **Para qué se usa.** Login institucional real cuando el IdP esté disponible;
 hoy el STUB permite probar todo el flujo sin él.
 
-**Estado.** Keycloak del ecosistema `campus.dpdns.org` identificado como IdP
-target (`idp.campus.dpdns.org:8443`, realm `campus`); falta el `client_id`/
-`secret` del docente para activarlo — ver
-[`integraciones.md`](integraciones.md).
+**Estado.** El modo activo `INTERNET`+`PRUEBAS` usa el Keycloak local
+(`:8081`, realm `tpi115`) para el login OIDC. El IdP del campus es accesible,
+pero el cliente de esta app en realm `campus` y sus credenciales siguen
+pendientes del docente — ver [`integraciones.md`](integraciones.md).
 
 ## 8. Integraciones externas — STUB / REAL
 
@@ -237,6 +238,10 @@ catálogos, Proceso de grado, Colecturía cuota) consumidas por REST + Bearer.
   escenarios deterministas por identificador (`solvente`, `deuda_matricula`,
   `deuda_mensualidad`, `multa_pendiente`, `timeout`). El archivo se **recarga
   por mtime**: el seed puede regenerarlo sin rebuild (montado como volumen).
+- `INTEGRACION_MODO_REAL` activa servicios seleccionados aunque el modo
+  global siga en `STUB`; actualmente Biblioteca está forzada a REAL por
+  `https://biblioteca.campus.dpdns.org:8443/api/v1` y se verificó con
+  `EST-001`/`EST-002`.
 - `REAL`: `httpx` con `timeout=INTEGRACION_TIMEOUT_MS` (5 s) y reintentos
   solo en GET (`INTEGRACION_REINTENTOS_GET=2`); POST nunca reintenta.
 - Cada sistema tiene su `*_API_URL` + `*_API_TOKEN` en `.env`.
@@ -259,8 +264,11 @@ INT-02) y exponer las nuestras (INT-05/08: cuota, datos académicos, vigencia).
   YAML; `STUBS_MAP_PATH` apunta al volumen montado.
 - `redis`/`postgres`: imágenes oficiales con healthchecks; datos en volúmenes
   `deploy_postgres-data` y `deploy_redis-data` → sobreviven `down`/`up`.
-- Dos `networks`: `frontend` (nginx↔apps) y `backend` (apps↔datos) → nginx no
-  tiene ruta directa a Postgres/Redis.
+- Dos `networks`: `frontend` y `backend`. En el `docker-compose.yml` actual,
+  nginx está conectado a **ambas**; las apps, Postgres y Redis están en
+  `backend`. Postgres/Redis no publican puertos al host, pero nginx sí puede
+  alcanzar esa red. La separación documentada como “nginx aislado de datos”
+  aún requiere ajustar la composición de redes.
 - Overrides por entorno: `docker-compose.intranet.yml`, `.internet.yml`,
   `.dev.yml` — el mismo `up` cambia de configuración sin tocar código.
 
@@ -273,9 +281,13 @@ sola máquina — el equipo del coordinador en la VPN.
 - **pytest + psycopg**: suites `tests/unit/test_st11..st17` que ejercitan el
   DDL directamente (CHECKs, triggers, FK, privilegios de `app_user`) con
   rollback por test — no prueban la API.
+- **pytest + httpx**: suites `tests/api/` y `tests/st/` para contratos HTTP
+  y aceptación de API.
 - **k6**: `tests/load/nodes.js` (distribución del balanceo) y
   `pnf01_concurrencia.js` (30 VUs, cupo de citas atómico, RN-15).
 - **bash**: `tests/e2e/smoke_e2e.sh` — flujo E2E contra el stack dev.
+- **Playwright local**: `tests/ui/run.mjs` sirve el build con `vite preview`
+  y ejecuta las suites `.func.js`; también pueden ejecutarse en MCP.
 
 **Cómo se comporta.** Detalle completo en [`pruebas.md`](pruebas.md).
 

@@ -57,7 +57,7 @@ tiene ID (`EST-01`, `STA-03`, `ADM-02`…) para trazabilidad en el reporte.
 
 | Área | Cómo verificar | Criterio |
 |---|---|---|
-| Contraste WCAG | `node tests/ui/contraste.mjs` | 42/42 pares |
+| Contraste WCAG | `node tests/ui/contraste.mjs` | 44 casos |
 | axe-core | `tests/ui/axe-*.func.js` (MCP) | 0 violaciones |
 | Responsive | viewport 390px — barra inferior + "Más" | `nav-movil.func.js` |
 | Offline | DevTools → Network → Offline | Banner "Sin conexión" + datos en caché |

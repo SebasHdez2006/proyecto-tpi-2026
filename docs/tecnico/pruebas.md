@@ -27,7 +27,7 @@ flowchart TB
         NODES[nodes.js<br/>distribución balanceo]
         PNF[pnf01_concurrencia.js<br/>30 VUs, cupo atómico]
     end
-    subgraph UI["tests/ui — frontend (node + Playwright MCP)"]
+    subgraph UI["tests/ui — frontend (runner local + Playwright)"]
         CONTR[contraste.mjs<br/>44 pares WCAG]
         E2E[e2e-vistas.func.js<br/>13 vistas × 3 roles]
         AXE[axe-vistas / axe-movil<br/>0 violaciones]
@@ -51,7 +51,7 @@ flowchart TB
 | Suites ST | pytest + httpx | Datasets DS-XX.n del diseño §3.6.2 contra la API real | stack arriba + seed |
 | PNF | bash + curl + docker | Tolerancia a fallos y revocación distribuida | stack arriba |
 | Contraste UI | node (`contraste.mjs`) | Pares de color WCAG 2.x en ambos temas | `frontend/dist` no hace falta |
-| E2E/axe UI | Playwright MCP (`*.func.js`) | Vistas, navegación móvil, accesibilidad axe | `npm run preview` en :4173 |
+| E2E/axe UI | `node tests/ui/run.mjs` o Playwright MCP (`*.func.js`) | Vistas, navegación móvil, accesibilidad axe | runner local inicia Vite preview en :4173; MCP requiere preview disponible |
 | Inter-grupos | manual por VPN | Consumo real de la API desde otro equipo | VPN conectada |
 
 ## 2. Suites unitarias de capa de datos (`tests/unit/`)
@@ -149,12 +149,12 @@ k6 run -e BASE_URL=https://localhost:9443 \
 Del rediseño UI/UX: contraste de tokens y E2E/axe con API mockeada.
 
 ```sh
-node tests/ui/contraste.mjs     # 42 pares WCAG — debe pasar siempre
-cd frontend && npm run build && npm run preview   # dist en :4173
+node tests/ui/contraste.mjs     # 44 casos WCAG — debe pasar siempre
+node tests/ui/run.mjs           # runner local: Playwright + Vite preview + axe
 ```
 
-Los `*.func.js` son funciones `(page) => {...}` ejecutadas con
-`browser_run_code_unsafe` (MCP Playwright) — **requieren contexto con
+Los `*.func.js` son funciones `(page) => {...}` compartidas por el runner local
+y `browser_run_code_unsafe` (MCP Playwright) — **requieren contexto con
 `serviceWorkers: 'block'`** o el SW intercepta los mocks de `/api/*`:
 
 | Archivo | Cubre |

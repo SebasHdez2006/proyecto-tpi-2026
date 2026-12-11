@@ -11,7 +11,7 @@ Redis**, **PostgreSQL centralizado** y **un solo código con dos despliegues**
 |---|---|
 | Frontend | React + Vite + vite-plugin-pwa + Bootstrap |
 | Backend | Python + FastAPI (`/api/v1`, OpenAPI en `/api/docs`) |
-| Frontal | Nginx (TLS, least_conn → app1/app2/app3, estáticos PWA) |
+| Frontal | Nginx (TLS, round-robin → app1/app2/app3, estáticos PWA) |
 | Sesiones | Redis |
 | Datos | PostgreSQL + SQLAlchemy + Alembic |
 | Identidad | OIDC — issuer configurable (externo / Keycloak intranet) |
@@ -91,8 +91,11 @@ python launcher/app.py        # o doble clic en launcher/Arrancar-Servidor.bat
 - **Modo INTERNET** (activo desde dic-2026 en `PRUEBAS`): el stack corre
   tras el proxy del ecosistema — URL oficial
   `https://registro.campus.dpdns.org:8443` (cert wildcard Let's Encrypt
-  válido, login OIDC verificado e2e). Dominio, IdP campus, client OIDC y
-  override `docker-compose.internet.yml` listos para el modo completo.
+  válido). El login e2e vigente usa el Keycloak local (`:8081`, realm
+  `tpi115`); el cliente OIDC del realm institucional `campus` sigue
+  pendiente del docente. La ruta oficial solo es accesible desde la VPN;
+  no es exposición pública a internet. Biblioteca ya está en REAL por su
+  URL oficial del ecosistema.
 - **Modo INTRANET**: respaldo — verifica Docker → conecta la VPN (vpncmd)
   → detecta la IP `10.77.2.x` real → reescribe los `.env` afectados con
   backup `.bak` → `compose up -d --profile idp` (`--build` solo si cambian
@@ -139,9 +142,9 @@ python monitor/app.py
 ## Despliegue en el servidor VPN del grupo (HUB_GRUPO2)
 
 La app se sirve desde el equipo del coordinador conectado a la VPN
-SoftEther (`vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`). La IP sale del
-SecureNAT en `10.77.2.100–200` (dinámica); el docente definió que los
-servidores usen IP **fija** del rango `10.77.2.2–99` — plan del grupo en
+SoftEther (`vpn-ues.vpnazure.net:443`, hub `HUB_GRUPO2`). El servidor usa
+IP **fija** `10.77.2.10` dentro del rango reservado `10.77.2.2–99`; los
+clientes reciben DHCP en `10.77.2.100–253` — plan del grupo en
 [`docs/vpn/PLAN-IP-FIJAS-GRUPO2.md`](docs/vpn/PLAN-IP-FIJAS-GRUPO2.md)
 (`10.77.2.10`). Requisitos en el equipo: Docker Desktop
 en ejecución y el adaptador VPN conectado.
@@ -182,9 +185,9 @@ curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/   # -> :9443
 
 La cadena Alembic versionada está en `backend/alembic/` — la revisión
 `0001_esquema_v2` ejecuta el DDL canónico `database/schema/schema_v2.sql`
-incrustado (autocontenida para la imagen Docker). El DDL sigue siendo la
-fuente de verdad para cambios manuales; el seed genera los datos de prueba
-(`APP_ENTORNO=PRUEBAS`).
+incrustado (autocontenida para la imagen Docker) y `0002_consumo_api` añade
+la tabla de consumo. El DDL sigue siendo la fuente de verdad para cambios
+manuales; el seed genera los datos de prueba (`APP_ENTORNO=PRUEBAS`).
 
 ```sh
 docker compose -f deploy/docker-compose.yml exec app1 alembic upgrade head
@@ -207,7 +210,7 @@ docs/       README.md (índice) + tecnico/ (referencia: arquitectura, api, segur
             variables-entorno, inventario, modelo-amenazas, infraestructura-red,
             observabilidad, licencias, adr/) + manuales/ (usuario, conexiones,
             despliegue, riesgos, faq, demo/, integración con sistemas externos,
-            api-keys de servicio, APIs ofrecidas) + procedimientos/ (runbooks 01-19)
+            api-keys de servicio, APIs ofrecidas) + procedimientos/ (runbooks 01-20)
             + pruebas/ (por rol) + politicas/ + diagrams/ + vpn/ + curso/
 tests/      unit/ (pytest datos ST-11..17), api/ (pytest routers FastAPI), e2e/ (smoke E2E),
             load/ (k6), ui/ (Playwright+axe)

@@ -1,8 +1,11 @@
 # Manual de integración con los sistemas de los demás grupos
 
 > Estado: **En curso** — INT-02 (Biblioteca, grupo 4) ya integrada en REAL
-y verificada e2e (dic-2026); el resto de integraciones sigue en STUB a la
-espera de que sus grupos publiquen. Explica **qué debe entregar cada grupo**,
+y verificada e2e (dic-2026), usando el dominio oficial del ecosistema.
+Colecturía, Catálogos e Identidad permanecen en STUB hasta confirmar sus
+contratos, URLs, credenciales y disponibilidad. Proceso de grado debe confirmar
+el consumo de nuestras APIs ofrecidas (INT-05); no es una API que este sistema
+consuma. Explica **qué debe entregar cada grupo**,
 qué contrato espera este sistema (Grupo 2 — carné institucional) campo por
 campo y el procedimiento paso a paso para conectar sus sistemas reales en
 lugar de los STUB.
@@ -174,9 +177,11 @@ Biblioteca, Proceso de grado) hay que entregarles:
 | `INTEGRACION_MODO=STUB` + `APP_ENTORNO≠PRODUCCION` | Las llamadas externas se responden localmente (fixtures / `stubs_map.json` / JWT de desarrollo). **Nada sale del sistema.** |
 | `INTEGRACION_MODO=REAL` (obligatorio con `APP_ENTORNO=PRODUCCION`) | Llamadas HTTP reales con timeout 5 s; GET reintenta (`INTEGRACION_REINTENTOS_GET`), POST nunca. Si falta URL/token → `503 ERR_*_NO_DISPONIBLE`. |
 
-El modo es **global por sistema**, no por integración: al pasar a `REAL` hay
-que tener **todas** las URLs reales configuradas o los endpoints que las usan
-dar `503`.
+Por defecto, `INTEGRACION_MODO` es **global**: al ponerlo en `REAL` se exigen
+todas las URLs reales. Para habilitar integraciones gradualmente, la excepción
+`INTEGRACION_MODO_REAL` activa servicios individuales; actualmente se usa para
+Biblioteca. En ambos modos, una URL o credencial faltante hace que el endpoint
+correspondiente falle de forma explícita (`503`).
 
 **Excepción — activación por servicio** (`INTEGRACION_MODO_REAL`, dic-2026):
 como cada grupo publica su API en momentos distintos, una lista separada por

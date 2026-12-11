@@ -30,7 +30,7 @@ flowchart LR
 | Componente | Detalle | Referencia |
 |---|---|---|
 | VPN Server UES | `vpn-ues.vpnazure.net:443` (140.84.162.54) — infraestructura del aula | `../vpn/` |
-| Hub del grupo | `HUB_GRUPO2`, usuario `g2_david_hernandez`, SecureNAT DHCP `10.77.2.100–200` (servidor con IP fija `10.77.2.10` — `../vpn/PLAN-IP-FIJAS-GRUPO2.md`) | `../vpn/DESPLIEGUE-VPN.md` |
+| Hub del grupo | `HUB_GRUPO2`; clientes DHCP `10.77.2.100–253`; servidor con IP fija `10.77.2.10` — `../vpn/PLAN-IP-FIJAS-GRUPO2.md` | `../vpn/DESPLIEGUE-VPN.md` |
 | Servidor SoftEther local | `vpnserver_x64` en el host — ocupa el **:443**, por eso nginx usa 9443 | riesgos.md §7 |
 | Docker Desktop | Redes `frontend`/`backend`, volúmenes, healthchecks | `inventario.md` |
 | DNS | IP directa `10.77.2.10`; `10.77.2.10.nip.io` (wildcard); DuckDNS opcional; `KC_HOSTNAME` para el IdP | `../manuales/riesgos.md` §3 |
@@ -59,6 +59,14 @@ flowchart LR
 | `6379` | redis | app1/2/3, monitor |
 | `8080` | keycloak | apps (canje OIDC) + navegador (authorize) |
 
+**Membresía real de redes Docker:** `nginx` está conectado a `frontend` y
+`backend`; `app1/2/3`, Redis y PostgreSQL están en `backend` (Keycloak se
+agrega allí con el perfil `idp`). La red `frontend` solo contiene nginx y no
+es el segmento nginx↔apps que algunas vistas proponen. Por eso, aunque
+Postgres/Redis no publiquen puertos al host, nginx puede alcanzarlos por la
+red Docker. La segmentación prevista requiere conectar nginx con apps en una
+red de borde y dejar los datos solo en la red de backend.
+
 ## 4. Reglas de firewall / exposición
 
 | Regla | Estado | Fundamento |
@@ -69,8 +77,9 @@ flowchart LR
 | Firewall de Windows | ✅ endurecido | `scripts/vpn/endurecer-red.ps1` (admin): deshabilita reglas inbound de IIS/RDP/SQL Server/Hyper-V/MSMQ/SoftEther Server/CDP, detiene `simptcp` y W3SVC, y restringe Delivery Optimization a `LocalSubnet`. Postgres local (:5434), sqlservr, SMB (:139/:445) y vpnserver_x64 quedan sin regla allow → bloqueados por defecto |
 | Reglas "Docker Desktop Backend" | ⚠️ `RemoteAddress=Any` | Son reglas especiales "defer to user" que no admiten restricción; son el mecanismo que publica los puertos de la app (9443/8081/8080) — deben aceptar `10.77.0.0/16` |
 | Sin exposición a internet público | ✅ | Todo es red privada `10.77.0.0/16` — el "modo INTERNET" de la app va tras el proxy del ecosistema, que también es IP privada |
-| Ruta oficial `registro.campus.dpdns.org:8443` | ✅ activa (dic-2026) | Proxy reverso `10.77.0.3` (Caddy) → `10.77.2.10:9443`; TLS `*.campus.dpdns.org` en el proxy |
-| Modo INTERNET completo (`PRODUCCION`+`REAL`+IdP campus) | ⏳ | Falta client OIDC realm `campus` y APIs reales — ver proc. 05 |
+| Ruta oficial `registro.campus.dpdns.org:8443` | ✅ activa (dic-2026) | Proxy reverso `10.77.0.3` (Caddy) → `10.77.2.10:9443`; TLS `*.campus.dpdns.org` en el proxy; requiere VPN |
+| Modo activo | ✅ | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`; Keycloak local `tpi115`; Biblioteca en REAL |
+| Paso a `APP_ENTORNO=PRODUCCION` | ⏳ | Cliente OIDC institucional pendiente; faltan confirmar contratos/credenciales de otras integraciones. La URL actual sigue limitada a la VPN |
 
 ## 5. DNS y nombres
 
@@ -81,7 +90,7 @@ flowchart LR
 | `10.77.2.10.nip.io` | misma IP (wildcard DNS público) | Dominio provisional sin registro |
 | `*.duckdns.org` | IP dinámica | Alternativa si nip.io falla |
 | `idp.campus.dpdns.org:8443` | proxy → Keycloak realm `campus` | IdP institucional (client propio pendiente) |
-| `biblioteca.campus.dpdns.org:8443` | proxy → grupo 4 | `BIBLIOTECA_API_URL` en modo INTERNET |
+| `biblioteca.campus.dpdns.org:8443` | proxy → grupo 4 | URL activa de `BIBLIOTECA_API_URL`; INT-02 verificada e2e con `EST-001`/`EST-002` |
 | `app.intranet.local` / `app.ejemplo.com` | — | Defaults de los overrides compose |
 | `KC_HOSTNAME` | `http://10.77.2.10:8081` | Issuer OIDC del Keycloak local |
 

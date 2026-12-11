@@ -70,7 +70,7 @@ flowchart TB
         LIB["lib/formatos.js · utils.js"]
         CMP["components/<br/>carne · carta · ui (kit de diseño)"]
     end
-    SW["Service Worker (vite-plugin-pwa)<br/>NavigateFallback + NetworkFirst /api"]
+    SW["Service Worker (vite-plugin-pwa)<br/>shell + NetworkFirst GET /api (incluye rutas privadas)"]
 
     APP --> LOGIN
     APP --> EST & STF & ADM
@@ -104,4 +104,6 @@ flowchart TB
   `backend/alembic/`.
 - En el frontend, la separación por rol es por **carpeta de vistas** +
   guardas en `App.jsx`; los componentes `ui/` son el design system
-  ([diseno-ui.md](../tecnico/diseno-ui.md)).
+  ([diseno-ui.md](../tecnico/diseno-ui.md)). Workbox cachea GET de `/api/*`
+  por URL durante 5 minutos, incluidas respuestas autenticadas, y logout no
+  la limpia; es un pendiente antes de usar datos personales reales.

@@ -168,7 +168,7 @@ navegación.
 ```bash
 cd frontend
 npm run build                 # debe quedar < ~90 KB JS gzip
-node ../../tests/ui/contraste.mjs # 42 pares WCAG deben pasar
+node ../../tests/ui/contraste.mjs # 44 casos WCAG deben pasar
 ```
 
 E2E con API mockeada (Playwright, Service Worker bloqueado — si no, el SW

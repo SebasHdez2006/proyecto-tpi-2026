@@ -57,7 +57,7 @@ flowchart LR
 ## Acto 2 — La arquitectura (2 min)
 
 Mostrar `docs/tecnico/arquitectura.md` o el diagrama:
-- **3 nodos FastAPI** stateless detrás de **nginx** (TLS + balanceo least_conn).
+- **3 nodos FastAPI** stateless detrás de **nginx** (TLS + balanceo round-robin).
 - **PostgreSQL** centralizado + **Redis** para sesiones (sin sticky sessions).
 - **Keycloak** como IdP OIDC + **un solo código, dos despliegues**
   (internet/intranet solo por `.env` y overrides de compose).
@@ -167,7 +167,7 @@ curl -s https://registro.campus.dpdns.org:8443/api/v1/carnes/<CODIGO>/verificaci
 | "¿Cómo se autentican los otros sistemas?" | `Bearer svc_...` contra `clientes_servicio` con hash Argon2id; el secreto nunca está en la BD en claro. |
 | "¿Y si el IdP institucional no existe?" | Hoy usamos un Keycloak propio en Docker (mismo flujo OIDC real). Cuando el docente entregue el del campus, solo cambian las URLs en `.env`. |
 | "¿Por qué autofirmado/mkcert?" | Solo para el acceso **directo** `10.77.2.10:9443` (fallback); la URL oficial ya sale por el proxy del ecosistema con cert Let's Encrypt válido — no hubo que gestionar DNS/cert propios. |
-| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy; `PRODUCCION`+`REAL` queda pendiente de que existan las APIs reales de los otros grupos (sin ellas daría 503 a propósito). Cert propio/IdP institucional/backups/migraciones documentados en `manuales/riesgos.md` y `manuales/despliegue.md`. |
+| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy y Biblioteca consume el endpoint oficial en REAL. El pase global a `PRODUCCION`+`REAL` requiere confirmar contratos, URLs, credenciales y disponibilidad de Colecturía, Catálogos e Identidad, además del cliente institucional OIDC. Certificados, IdP, respaldos y migraciones se detallan en `manuales/riesgos.md` y `manuales/despliegue.md`. |
 | "¿Qué pasa si se cae la VPN o el PC?" | La app solo vive en la VPN del aula; el PC del coordinador es el servidor. Mitigaciones documentadas en `manuales/riesgos.md` (IP fija, suspensión off, dumps). |
 
 ## Plan B exprés (si algo falla en vivo)

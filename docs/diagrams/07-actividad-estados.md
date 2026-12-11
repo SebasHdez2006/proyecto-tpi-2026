@@ -84,20 +84,19 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> ACTIVO : registro con carta (RN-01)
     ACTIVO --> INACTIVO : POST /titulares/{id}/inactivacion
-    INACTIVO --> ACTIVO : reactivación autorizada
 ```
 
 ```mermaid
 stateDiagram-v2
     [*] --> ACTIVA : alta OIDC sincronizada / primer login
     ACTIVA --> INACTIVA : cuentas.activa=false (baja lógica)
-    INACTIVA --> ACTIVA : reactivación
 ```
 
-> `titulares` (arriba) e `cuenta`↔`titular` (abajo): la cuenta se crea al
-> primer login del `sub` OIDC; `cuentas.activa=false` bloquea el acceso
-> aunque la sesión en Redis siga viva (`deps.py` consulta la cuenta en
-> cada petición).
+> `titulares` (arriba) e `cuenta`↔`titular` (abajo): el alta de titular crea
+> o vincula la cuenta con el `sub` del IdP; `cuentas.activa=false` bloquea el
+> acceso aunque la sesión en Redis siga viva (`deps.py` consulta la cuenta en
+> cada petición). La API de la app no tiene endpoint para reactivar titulares
+> o cuentas; el diagrama no modela una transición de reactivación.
 
 ## Cómo leer los diagramas
 

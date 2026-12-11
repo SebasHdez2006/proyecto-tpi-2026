@@ -9,6 +9,10 @@ El dominio tiene 11 tablas con relaciones, restricciones de negocio
 críticas: emisión de trámites con idempotencia, cupo de citas,
 sustitución de carnés. Se requiere un motor relacional ACID.
 
+> **Evolución del esquema:** este ADR se conserva como registro de la
+> decisión original. El esquema implementado tiene 12 tablas: la migración
+> `0002_consumo_api` agregó la tabla `consumo_api` después del baseline.
+
 ## Decisión
 
 **PostgreSQL 16** (imagen `postgres:16-alpine`) como único almacén de

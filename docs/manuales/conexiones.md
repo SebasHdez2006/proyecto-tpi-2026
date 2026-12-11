@@ -117,7 +117,7 @@ En SoftEther VPN Client: **Add VPN Connection** (doble clic) y llenar:
 2. Verificar que te asignó IP del rango del grupo:
    ```bat
    ipconfig | findstr "10.77"
-   :: debe mostrar una IP 10.77.2.x  (rango .100–.200)
+   :: cliente: debe mostrar una IP 10.77.2.x (DHCP .100–.253)
    ```
    - Si `ipconfig` **no** muestra `10.77.2.x` → revisa el Virtual Hub
      (debe ser `HUB_GRUPO2`; cada hub tiene su propio segmento).
@@ -268,8 +268,8 @@ curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
 |---|---|---|
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | ✅ proxy → `10.77.2.10:9443` |
 | DNS Technitium (admin) | `https://dns.campus.dpdns.org:5380` | ✅ dentro de la VPN |
-| Keycloak institucional | `https://idp.campus.dpdns.org:8443` | ✅ realm `campus` (pendiente integración — hoy login = Keycloak local) |
-| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ✅ INT-02 en REAL (cuando el grupo 4 esté arriba) |
+| Keycloak institucional | `https://idp.campus.dpdns.org:8443` | ✅ realm accesible; falta el cliente OIDC de esta app (hoy login = Keycloak local) |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ✅ INT-02 en REAL y verificada e2e con `EST-001`/`EST-002` |
 
 Estos se alcanzan **solo con la VPN conectada** — el DNS `10.77.0.2`
 (Teknitium) resuelve la zona `campus.dpdns.org` y también dominios
@@ -292,7 +292,7 @@ nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 |---|---|
 | URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido, solo VPN) |
 | Cliente OIDC en el IdP institucional (`campus`) | ⏳ pendiente del docente — hoy Keycloak local `tpi115` |
-| APIs reales de Colecturía/Catálogos/Progrado | ❌ no existen → `APP_ENTORNO=PRODUCCION` prohibido aún |
+| Colecturía/Catálogos/Proceso de grado | ⏳ faltan contratos, URLs y credenciales confirmados; mantener esos servicios en STUB |
 | IP pública / NAT entrante hacia `10.77.2.10` | ❌ infraestructura del docente |
 | DNS público del dominio (zona `campus.dpdns.org` en Cloudflare) | ❌ la zona interna es Technitium; la pública la maneja el ecosistema |
 

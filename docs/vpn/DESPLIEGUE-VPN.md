@@ -15,7 +15,7 @@
 | Hub del grupo | `HUB_GRUPO2` |
 | IP asignada | **`10.77.2.10` fija** (antes DHCP .100–.200; esquema docente dic-2026 — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md)) |
 | URL oficial | **`https://registro.campus.dpdns.org:8443`** — proxy reverso del ecosistema (Caddy `10.77.0.3`) → nuestro nginx, cert Let's Encrypt `*.campus.dpdns.org` válido |
-| URL directa (fallback) | `https://10.77.2.10:9443` (cert autofirmado) |
+| URL directa (fallback) | `https://10.77.2.10:9443` (cert interno mkcert; confiar en la CA o aceptar advertencia) |
 | Redirect | `http://10.77.2.10:8080` → `:9443` |
 | Modo app | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` (dic-2026) — respaldo INTRANET en `deploy/env/.env.intranet-backup` |
 | Stack | nginx + app1/2/3 + redis + postgres (Docker compose) |
@@ -25,7 +25,7 @@
 
 El equipo del coordinador ejecuta **dos** cosas de SoftEther:
 
-- **Cliente** VPN → `g2_david_hernandez` → hub `HUB_GRUPO2` (da la IP .100).
+- **Cliente** VPN → `g2_david_hernandez` → hub `HUB_GRUPO2` (IP fija del servidor `.10`; DHCP `.100–.253` es para clientes ordinarios).
 - **Servidor** SoftEther local → `vpnserver_x64` (PID del host) → **ocupa el
   443**.
 
@@ -74,7 +74,7 @@ El ecosistema `campus.dpdns.org` dentro de la VPN:
 flowchart LR
     subgraph vpn["VPN HUB_GRUPO2 — 10.77.2.0/24"]
         GRUPO["Equipo coordinador<br/>10.77.2.10"]
-        OTROS["Resto del grupo<br/>.100–.200 DHCP"]
+        OTROS["Clientes del grupo<br/>.100–.253 DHCP"]
     end
     DNS["dns.campus.dpdns.org:5380<br/>Technitium — DNS interno + externos"]
     IDP["idp.campus.dpdns.org:8443<br/>Keycloak realm 'campus'"]
@@ -90,8 +90,9 @@ flowchart LR
 > `10.77.<grupo>.x` es alcanzable desde `10.77.2.10`. El inventario de IPs
 > fijas reportadas por cada grupo está en
 > [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) §8. Primer caso real:
-> **Biblioteca (grupo 4)** en `10.77.4.10:9443` — INT-02 en producción desde
-> dic-2026.
+> **Biblioteca (grupo 4)** usa la URL oficial
+> `https://biblioteca.campus.dpdns.org:8443/api/v1` para INT-02; en modo
+> INTERNET la URL directa `10.77.4.10:9443` falla la verificación TLS.
 
 ### Estado de lo pedido al docente (dic-2026)
 
@@ -99,13 +100,13 @@ flowchart LR
 |---|---|---|
 | 1 | Dominio + DNS | ✅ **Resuelto distinto**: en vez de subdominio propio `registro-g2.*`, el docente asignó la ruta compartida `registro.campus.dpdns.org:8443` — el proxy reverso del ecosistema ya enruta a `10.77.2.10` |
 | 2 | Certificado TLS | ✅ **Resuelto**: el wildcard Let's Encrypt `*.campus.dpdns.org` lo termina el proxy (Caddy `10.77.0.3`) — nuestro nginx sigue con cert interno para el acceso directo |
-| 3 | Cliente OIDC en realm `campus` | ⏳ **Pendiente** — es lo único que falta para el IdP institucional (hoy login = Keycloak local `:8081`, realm `tpi115`) |
+| 3 | Cliente OIDC en realm `campus` | ⏳ **Pendiente** — el IdP está accesible; falta registrar el cliente de esta app (hoy login = Keycloak local `:8081`, realm `tpi115`) |
 | 4 | 2 usuarios de prueba con sus `sub` | ⏳ Depende del punto 3 (los usuarios serían del realm `campus`) |
 | 5 | ~~Estabilidad de la IP VPN~~ | ✅ Resuelto por el esquema del docente (dic-2026): IP fija `10.77.2.10` — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) |
 
 Mientras tanto, el sistema funciona con **modo INTERNET+PRUEBAS** (STUB
-en las integraciones que no existen aún; BIBLIOTECA en REAL vía
-`biblioteca.campus.dpdns.org:8443`).
+para las integraciones pendientes; BIBLIOTECA en REAL vía
+`https://biblioteca.campus.dpdns.org:8443/api/v1`, INT-02 verificada e2e).
 
 ## 5. Verificación realizada
 
@@ -135,8 +136,8 @@ Cualquier integrante con VPN conectada (cualquier hub de la malla
 
 - **App (oficial)**: `https://registro.campus.dpdns.org:8443` → cert válido,
   sin advertencias. Pasa por el proxy del ecosistema.
-- **App (directa)**: `https://10.77.2.10:9443` → aceptar advertencia del
-  cert autofirmado una vez.
+- **App (directa)**: `https://10.77.2.10:9443` → cert interno mkcert; instalar
+  la CA del grupo para evitar advertencias o aceptar la advertencia.
 - **Login**: OIDC contra el Keycloak local (`http://10.77.2.10:8081`,
   realm `tpi115`) — usuarios `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
   (claves en `secrets/credenciales.md` §4).

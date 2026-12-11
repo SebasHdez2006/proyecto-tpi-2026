@@ -16,7 +16,7 @@ flowchart LR
         HUB[HUB_GRUPO2<br/>vpn-ues.vpnazure.net]
     end
     subgraph Capa2["2. IP/DHCP del hub (10.77.2.x)"]
-        DHCP[SecureNAT<br/>asigna 10.77.2.100-200]
+        DHCP[SecureNAT<br/>DHCP clientes 10.77.2.100-253]
     end
     subgraph Capa3["3. Puertos/firewall del equipo"]
         FW[Windows Firewall<br/>8080/9443]
@@ -28,7 +28,7 @@ flowchart LR
 | Capa | Qué controla | Dónde se cambia |
 |---|---|---|
 | VPN | Quién entra y con qué usuario/clave | `vpncmd` al hub `HUB_GRUPO2` |
-| IP | Qué IP recibe cada usuario | SecureNAT del hub (admin) o DHCP |
+| IP | DHCP de clientes; IP fija del servidor | SecureNAT del hub (clientes) o adaptador VPN (`10.77.2.10`, servidor) |
 | Puertos | Qué expone el equipo a la VPN | `deploy/.env` + firewall Windows |
 
 ## 1. Usuarios VPN del grupo
@@ -80,11 +80,14 @@ Manager si es el cliente) → conectar al servidor → hub `HUB_GRUPO2` →
 > **servidores deben usar IP fija** del rango `10.77.2.2–99` asignada al
 > adaptador VPN (el DHCP `100–253` es para clientes). Plan y procedimiento:
 > [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md)
-> (servidor `10.77.2.10`). Esta sección queda como referencia del
-> comportamiento con IP dinámica.
+> (servidor `10.77.2.10`). Si el servidor pierde la IP fija, restáurala con
+> `scripts/vpn/Fijar-IP-VPN.bat`; no uses una dirección DHCP de cliente para
+> publicar el servidor. El procedimiento dinámico siguiente queda solo como
+> contingencia si el docente autoriza renumerar.
 
-La IP la asigna el **SecureNAT del hub** por DHCP en el rango
-`10.77.2.100–200`. Al reconectar la VPN puede cambiar.
+El servidor debe conservar `10.77.2.10`. El SecureNAT entrega por DHCP a
+clientes direcciones del rango `10.77.2.100–253`, que pueden cambiar al
+reconectar.
 
 ### Verificar la IP actual
 
@@ -93,11 +96,12 @@ ipconfig | findstr /C:"10.77"     # Windows
 grep "10.77" /etc/resolv.conf     # Linux (si aplica)
 ```
 
-### Si la IP cambió (ya no es .100)
+### Si el servidor perdió la IP fija `.10`
 
-La URL de la app cambia con ella. Opciones:
+Restaurar primero `.10` con el script indicado en el plan del grupo. Solo si
+el docente autoriza renumerar se actualizan también las URLs y registros:
 
-**a) Corto plazo** — compartir la nueva IP:
+**a) Contingencia autorizada** — compartir temporalmente la nueva IP:
 ```sh
 # La app sigue en el mismo puerto; solo cambia la IP en la URL
 # https://10.77.2.X:9443  (donde X es la nueva)

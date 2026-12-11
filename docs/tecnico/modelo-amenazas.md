@@ -24,7 +24,7 @@
 |---|---|---|---|
 | Robo de sesión por XSS | S / I | Cookie `HttpOnly` + `SameSite=Strict` + CSP `default-src 'self'` | ⚠️ CSP no estricta de scripts (aceptado, `seguridad.md` §9) |
 | CSRF | T | `SameSite=Strict` en cookies | Bajo |
-| Caché de datos sensibles offline | I | Solo lecturas `/api/*` con NetworkFirst 5 min; shell sin datos personales | Bajo |
+| Caché de datos sensibles offline / cambio de cuenta | I | Workbox aplica `NetworkFirst` a los GET de `/api/*`, incluidas rutas autenticadas; cachea por URL y no la purga al cerrar sesión | ⚠️ Alto hasta limitarla o borrarla por sesión; no usar con datos reales en dispositivos compartidos |
 | Suplantación de carné físico | S | QR firmado HMAC-SHA256 (`CARNE_QR_HMAC_SECRET`) + `/verificacion` | Bajo |
 
 ### 2.2 Nginx (borde)
@@ -34,7 +34,7 @@
 | Tráfico en claro | I | TLS 1.2/1.3 obligatorio, redirect 80→443, HSTS | Cert autofirmado en PoC ⚠️ |
 | Clickjacking / MIME sniffing | T | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` | Bajo |
 | DoS por fuerza bruta | D | Rate limit en app (no en nginx) | ⚠️ nginx no limita; la app sí (login 5/min, API 30/s) |
-| Exposición de nodos internos | E | Apps solo en red Docker `backend`, no publicados | Bajo |
+| Acceso desde un nginx comprometido a datos internos | E | Postgres/Redis no publicados al host, pero nginx comparte la red Docker `backend` con apps y datos | ⚠️ nginx comprometido tiene conectividad de red a los servicios de datos; separar nginx del segmento backend |
 
 ### 2.3 Apps FastAPI
 
@@ -87,6 +87,8 @@
 | R-A6 | Cookies `Secure` | **Activo** en `APP_ENV_MODE=INTERNET` — solo viajan por HTTPS (la URL oficial ya lo es) |
 | R-A7 | Postgres/Redis/nginx = SPOF | Alcance académico; mejora opcional: Sentinel/réplica (fase0/arquitectura.md) |
 | R-A8 | Datos personales en PoC | Minimización: solo lo necesario para el dominio; política en `docs/politicas/privacidad-datos.md` |
+| R-A9 | Caché PWA de GET autenticados | `NetworkFirst` almacena por URL y no se limpia al logout; acotar a respuestas públicas o limpiar/particionar por sesión antes de usar datos reales |
+| R-A10 | Red Docker compartida con nginx | nginx puede alcanzar Redis/Postgres por `backend`; corregir la membresía de redes y verificar que solo apps/monitor accedan a los datos |
 
 ## 4. Trazabilidad
 

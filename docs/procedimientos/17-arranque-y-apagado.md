@@ -25,7 +25,9 @@ Equivalente automatizado: **launcher → INICIAR TODO**, o sin intervención
 con las tareas programadas del proc. 20 §6. Estado en cualquier momento:
 `python scripts/ops.py health`.
 
-Si la IP ya no es `.100`, **no sigas** — ve a §5 antes de verificar nada.
+El adaptador del servidor debe mostrar la IP fija `10.77.2.10`. Los clientes
+usan DHCP (`10.77.2.100–253`). Si el servidor no tiene `.10`, ve a §5 antes
+de verificar el despliegue.
 
 ## 1. Qué vive en este PC (mapa de arranque)
 
@@ -77,9 +79,9 @@ UES sigue vivo — solo se cae "nuestro pedazo".
    ipconfig | findstr "10.77"
    ```
    - Debe mostrar `10.77.2.x` en el adaptador de la VPN.
-   - **¿Sigue siendo `.100`?** → continuar al paso 2.
-   - **¿Cambió?** → ir a **§5** (la URL, el cert y Keycloak hay que
-     actualizarlos antes de dar el sistema por bueno).
+   - **¿Es `10.77.2.10`?** → continuar al paso 2.
+   - **¿No tiene `.10`?** → ir a **§5** y reaplicar la IP fija antes de
+     dar el sistema por bueno.
 
 ### Paso 2 — Levantar el stack
 
@@ -154,7 +156,7 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 | Código y `.env` | ✅ | disco + git |
 | Certificados mkcert | ✅ | disco; la **CA raíz sigue instalada** en los clientes — solo cambia el leaf si se regenera |
 | Sesiones Redis | ⚠️ | AOF persiste en volumen; las sesiones de 8h pueden seguir válidas, pero si Redis no cerró limpio algunos usuarios tendrán que re-loguear |
-| **IP VPN** | ⚠️ | puede cambiar al reconectar → §5; la **URL oficial también depende de ella** (el proxy `10.77.0.3` apunta a `10.77.2.10:9443` — si la IP cambia hay que pedir al docente re-apuntar la ruta) |
+| **IP VPN** | ✅ | servidor fijado en `10.77.2.10`; los clientes sí reciben DHCP. Si cambia la configuración del adaptador, seguir §5; la ruta oficial apunta a `.10` |
 | Stack corriendo | ❌ | hay que volver a levantar (§2) |
 
 ### Lo que NUNCA hacer al apagar
@@ -172,7 +174,7 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 | 2 | Apagado prolongado (días) | Nadie del grupo puede entrar — la app es su único acceso | Avisar antes/después; al volver §2; si la defensa es ese día, hacer dry-run la víspera |
 | 3 | Olvidé conectar la VPN | `ipconfig` sin `10.77.x`; el stack puede estar up pero nadie entra por IP | Conectar SoftEther → verificar IP → si cambió, §5 |
 | 4 | Docker Desktop no arrancó solo | `docker info` falla / ícono pausado | Abrir Docker Desktop, esperar engine; habilitar inicio auto (§6) |
-| 5 | La IP VPN ya no es .100 | App responde pero cert marca error y/o login OIDC falla | **§5 completo** antes de avisar al grupo |
+| 5 | El servidor ya no tiene `10.77.2.10` | Puede fallar el acceso directo, certificado o proxy | Reaplicar la IP fija con el plan del grupo; seguir §5 completo solo si el docente autorizó renumerar |
 | 6 | Keycloak no levantó | Login da error de IdP (los STUB locales sí entrarían) | `compose --profile idp up -d keycloak` + `logs keycloak`; revisar `:8081` |
 | 7 | Quiero apagar "bien" la próxima vez | — | §3 (avisar + backup si aplica + `stop`) |
 
@@ -183,15 +185,18 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 > `100–253` = clientes dinámicos). El servidor quedó con IP fija
 > **`10.77.2.10`** — ver
 > [`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md).
-> Este § queda como **contingencia** si la IP llegara a cambiar.
+> Este § queda como **contingencia** si se pierde la asignación fija o el
+> docente aprueba renumerar. En el caso normal, restaura `.10` con
+> `scripts/vpn/Fijar-IP-VPN.bat`; el rango DHCP `.100–.253` es para clientes.
 
 ### Por qué pasa
 
-La IP la asigna el **SecureNAT del hub** por DHCP en el rango
-`10.77.2.100–200`. Al desconectar/reconectar la VPN el hub puede asignar
-otra IP del rango — no es un error, es DHCP.
+La IP del servidor debe ser fija (`10.77.2.10`, rango reservado `.2–.99`).
+El rango DHCP `10.77.2.100–253` corresponde a clientes. Si el adaptador
+del servidor vuelve a DHCP y obtiene otra IP, fija de nuevo `.10` con el
+procedimiento de `docs/vpn/PLAN-IP-FIJAS-GRUPO2.md`.
 
-### Mapa de impacto — qué se rompe con `10.77.2.10 → 10.77.2.X`
+### Mapa de impacto — solo si se autoriza `10.77.2.10 → 10.77.2.X`
 
 | Elemento | Dónde vive | ¿Rompe? | Acción |
 |---|---|---|---|
@@ -293,7 +298,7 @@ Configuración manual equivalente (si no usas el launcher):
 
 ```text
 [ ] Docker Desktop "Engine running" (docker info responde)
-[ ] VPN conectada — ipconfig muestra 10.77.2.x (¿sigue siendo .100?)
+[ ] VPN conectada — servidor en 10.77.2.10; clientes DHCP en .100–.253
 [ ] compose up -d con --profile idp ejecutado
 [ ] docker compose ps → nginx + app×3 + postgres + redis + keycloak Up
 [ ] curl -k https://localhost:9443/api/v1/health → ok

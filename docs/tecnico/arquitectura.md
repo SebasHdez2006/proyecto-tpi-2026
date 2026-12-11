@@ -166,8 +166,11 @@ flowchart TB
     API -->|offline sin caché| ERR[ApiError → UI muestra error]
 ```
 
-- **Offline**: el shell (HTML/JS/CSS/íconos) carga siempre; las **lecturas**
-  `/api/*` se sirven de caché si tienen <5 min (NetworkFirst).
+- **Offline**: el shell (HTML/JS/CSS/íconos) carga siempre; los GET de
+  `/api/*` se sirven de caché si tienen <5 min (NetworkFirst). La regla
+  incluye rutas autenticadas; Workbox cachea por URL, no por cookie, y el
+  logout no vacía esa caché. Es un pendiente de seguridad: no usar datos
+  personales reales ni perfiles compartidos hasta limitarla o purgarla.
 - ** Escrituras** (citas, fotos, trámites): requieren conexión — no hay cola
   de escrituras offline implementada (mejora pendiente documentada).
 - `autoUpdate`: nueva versión del SW se activa en la próxima visita.
@@ -180,7 +183,7 @@ flowchart TB
         PC[PC/celular del grupo<br/>o del docente]
     end
     subgraph SoftEther["vpn-ues.vpnazure.net (140.84.162.54:443)"]
-        HUB[HUB_GRUPO2<br/>SecureNAT DHCP 10.77.2.100-200]
+        HUB[HUB_GRUPO2<br/>SecureNAT clientes DHCP 10.77.2.100-253]
     end
     subgraph PCCoord["Equipo coordinador (10.77.2.10)"]
         direction TB
@@ -208,9 +211,9 @@ flowchart TB
 | Frontera | Qué cruza | Control |
 |---|---|---|
 | Navegador ↔ Nginx | HTTPS + cookies `SameSite=Strict` | TLS, cabeceras de seguridad |
-| Nginx ↔ apps | HTTP interno `:8000` | Red Docker `backend` aislada |
+| Nginx ↔ apps | HTTP interno `:8000` | Comparten la red Docker `backend` |
 | Apps ↔ PostgreSQL | SQLAlchemy | Usuario `app_user` mínimo privilegio |
-| Apps ↔ Redis | Protocolo Redis | Red interna, sin auth (solo red Docker) |
+| Apps ↔ Redis | Protocolo Redis | Red `backend`, sin auth; nginx también está conectado a esa red |
 | Apps ↔ IdP | canje OIDC / JWKS | `client_secret` en BFF, nunca en navegador |
 | Apps ↔ APIs externas | REST + `Bearer <api_key>` | Timeout 5 s, reintentos solo GET |
 | Servicios externos ↔ nosotros | `Authorization: Bearer svc_...` | Hash Argon2id en `clientes_servicio` |

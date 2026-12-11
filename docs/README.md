@@ -13,7 +13,7 @@
 | [`procedimientos/`](procedimientos/README.md) | Runbooks paso a paso por caso operativo |
 | [`pruebas/`](pruebas/README.md) | Manuales de pruebas por rol (devs, QA, testers) |
 | [`vpn/`](vpn/) | Entorno VPN SoftEther UES y ecosistema `campus.dpdns.org` |
-| [`curso/`](curso/) | Entregables del curso: `fase0/` (diseño de referencia) y `etapas/` (informes) |
+| [`curso/`](curso/) | Entregables históricos del curso: `fase0/` (diseño de referencia) y `etapas/` (informes por etapa) |
 | [`diagrams/`](diagrams/README.md) | Diagramas del sistema tal como está construido (Mermaid/UML) |
 | [`politicas/`](politicas/README.md) | Políticas ligeras: privacidad de datos, credenciales, respaldos |
 | [`img/`](img/) | Capturas de pantalla usadas por los manuales |
@@ -102,6 +102,12 @@
 | [`vpn/`](vpn/) | Documentos del entorno VPN SoftEther de la UES y del ecosistema `campus.dpdns.org`, más el registro del despliegue realizado y el plan de IPs fijas del grupo. |
 
 ## Lectura sugerida
+
+> **Qué documento manda para el estado actual:** usa `tecnico/`,
+> `manuales/` y `procedimientos/` para operar el código desplegado. Los
+> documentos de `curso/fase0/` y `curso/etapas/` conservan el diseño y los
+> informes entregados en su momento; sus URLs, rangos de red y decisiones
+> pueden describir estados anteriores y no sustituyen las guías actuales.
 
 1. **Primera vez en el proyecto**: `tecnico/tecnologias.md` → `tecnico/arquitectura.md` → `manuales/usuario.md`.
 2. **Para probar o defender**: `tecnico/pruebas.md` → `tecnico/api.md` → `tecnico/seguridad.md` → `manuales/demo/`.

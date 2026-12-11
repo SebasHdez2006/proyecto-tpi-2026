@@ -16,6 +16,7 @@
 | Estado de cuenta (`activa`), último acceso | `cuentas` | Acceso y auditoría | Operación |
 | Historial de acciones (login, emisiones, consultas externas, config) | `bitacora_auditoria` | Trazabilidad y seguridad | Auditoría interna |
 | IP de origen en registros sensibles | varias (`ip_origen`) | Investigación de incidentes | Seguridad |
+| IP, user-agent, ruta, método, estado y duración de cada petición | `consumo_api` | Diagnóstico y medición de uso de API | Operación/seguridad |
 
 ## 2. Finalidades (para qué NO se usan)
 
@@ -46,6 +47,11 @@
   fotos; `creado_por`/`ip_origen` en registros sensibles.
 - **Minimización**: `PATCH /mi-expediente` solo permite campos de
   contacto; los institucionales/académicos los edita el staff.
+- **Caché local de la PWA (pendiente de corregir)**: Workbox guarda por URL
+  las respuestas GET de `/api/*` durante hasta 5 minutos, incluidas rutas
+  autenticadas; no se particiona por usuario ni se borra al cerrar sesión.
+  Hasta que se limite o purgue por sesión, no usar datos personales reales
+  ni cuentas de varias personas en un mismo perfil de navegador.
 
 ## 5. Retención y eliminación
 
@@ -56,6 +62,7 @@
 | Cuentas | Mientras la persona esté registrada | Baja lógica (`activa=false`), no borrado físico |
 | Bitácora | Permanente | Append-only por diseño (trigger) |
 | Respaldos | Ver `respaldos.md` | Se purgan con la política de retención de backups |
+| Consumo de API (`consumo_api`) | Sin plazo automático configurado | No existe purga programada; requiere definir y aplicar una retención |
 
 ## 6. Derechos del titular (canal interno)
 

@@ -149,10 +149,10 @@ prestar.
 | `404` | `ERR_RECURSO_NO_ENCONTRADO` | El identificador o código de carné no existe |
 | `422` | `ERR_DATOS_ACADEMICOS_INCOMPLETOS` | INT-03/05 sobre alguien sin ficha académica (ej. docente/empleado o registro incompleto) |
 
-Formato de error:
+Formato de error (igual al formato único de `core/errors.py`):
 
 ```json
-{"error": "ERR_RECURSO_NO_ENCONTRADO", "mensaje": "Titular no encontrado"}
+{"error_code":"ERR_RECURSO_NO_ENCONTRADO","mensaje":"Titular no encontrado","detalle":null,"request_id":"…","fecha":"…"}
 ```
 
 ## 5. Datos de prueba (semilla)

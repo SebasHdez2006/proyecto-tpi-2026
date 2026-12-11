@@ -53,7 +53,7 @@ flowchart TD
 |---|---|---|
 | Cliente dice "connecting" eterno | Servidor inalcanzable o clave mala | Verificar `vpn-ues.vpnazure.net:443`, usuario `g2_*` y clave correctos |
 | Conecta pero sin IP `10.77.x` | DHCP del hub no respondió | Desconectar y reconectar; si persiste, avisar al docente |
-| IP cambió (ya no .100) | DHCP reasignó | La app sigue en la nueva IP — compartir `https://10.77.2.NUEVA:9443` (§3 del proc.04) |
+| Servidor perdió IP fija `.10` | Adaptador volvió a DHCP o configuración cambió | Restaurar `10.77.2.10` con `scripts/vpn/Fijar-IP-VPN.bat`; seguir proc.04 §2 |
 
 **Reconexión rápida**:
 ```sh

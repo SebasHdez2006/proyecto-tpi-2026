@@ -57,6 +57,18 @@ final es por **rol** en cada endpoint.
 - **TLS obligatorio**: nginx termina HTTPS; el redirect 80→443 evita tráfico
   claro.
 
+### Caché de la PWA: riesgo pendiente
+
+`frontend/vite.config.js` registra una ruta Workbox `NetworkFirst` para
+`/api/*` (solo GET por defecto), con timeout de red de 5 s y retención de
+5 min. Esto incluye respuestas autenticadas como `/api/v1/mi-expediente` y
+`/api/v1/sesion/actual`. La caché se identifica por URL, no por la cookie de
+sesión, y el cierre de sesión en `App.jsx` no la purga. En un dispositivo
+compartido o al cambiar de cuenta, Workbox puede devolver datos cacheados de
+otra sesión si la red tarda o no responde. El comportamiento offline de
+lecturas autenticadas **no debe usarse con datos personales reales hasta
+limitar la caché o purgarla por sesión**.
+
 ## 3. Autorización — RBAC + aislamiento por titular
 
 | Capa | Mecanismo | Dónde |
@@ -157,6 +169,8 @@ Middleware en `main.py`, ventana fija en Redis por IP:
 | Cert autofirmado | ⚠️ | Aceptable en PoC/VPN; el cert real del docente lo resuelve |
 | Redis sin auth | ⚠️ | Solo red Docker interna; no expuesto al host |
 | `verify=False` en TLS INTRANET | ⚠️ deliberado | `APP_ENV_MODE=INTRANET` acepta certs de CA interna (step-ca) |
+| Caché PWA de GET autenticados | ⚠️ pendiente | Workbox guarda por URL hasta 5 min; no está ligada a la identidad y no se borra al cerrar sesión |
+| nginx en red `backend` | ⚠️ pendiente | nginx puede alcanzar Redis/Postgres por red Docker aunque esos puertos no se publiquen al host |
 | JWT HS256 dev | ⚠️ | Solo STUB/DESARROLLO; con JWKS real es RS256 asimétrico |
 | Rate-limit fail-open | ⚠️ deliberado | Si Redis cae, la API sigue (disponibilidad) |
 | Cookies `Secure` off en INTRANET | ⚠️ | El flag solo se marca en INTERNET; en la VPN el canal ya es VPN+cifrado |

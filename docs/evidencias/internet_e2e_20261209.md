@@ -5,6 +5,14 @@ la **ruta oficial asignada** `https://registro.campus.dpdns.org:8443`
 (proxy reverso del ecosistema `10.77.0.3` / Caddy → `10.77.2.10:9443`,
 cert wildcard Let's Encrypt `*.campus.dpdns.org` válido).
 
+> **Actualización documental (11-dic-2026):** esta evidencia conserva los
+> resultados observados el 09-dic. Biblioteca ya se integró e2e usando la URL
+> oficial `https://biblioteca.campus.dpdns.org:8443/api/v1` con los titulares
+> `EST-001`/`EST-002`; el 502 que aparece abajo describe solo aquella prueba
+> histórica. El modo actual es `INTEGRACION_MODO=STUB` más
+> `INTEGRACION_MODO_REAL=BIBLIOTECA`. Colecturía, Catálogos e Identidad siguen
+> pendientes de confirmar contratos, URLs, credenciales y disponibilidad.
+
 ## 1. Config aplicada
 
 `deploy/env/.env` (respaldo INTRANET en `deploy/env/.env.intranet-backup`):
@@ -37,14 +45,18 @@ real del realm `tpi115` recreado (según `secrets/credenciales.md` §4).
 | Cookies de sesión | `Secure; HttpOnly; SameSite=Strict` (efecto `APP_ENV_MODE=INTERNET`) |
 | Sesión distribuida | 6 requests rotando app1/2/3 con la misma sesión (Redis compartido) |
 | `*.campus.ues` (nameserver sin respaldo) | `registro.campus.ues` → `10.77.0.2` pero TCP `:9443` timeout — no usable |
-| BIBLIOTECA (grupo 4) | `biblioteca.campus.dpdns.org:8443` → 502 / `10.77.4.10` inalcanzable en el momento de la prueba |
+| BIBLIOTECA (grupo 4) | `biblioteca.campus.dpdns.org:8443` → 502 en esa prueba histórica; ver actualización vigente arriba |
 
 ## 3. Lo que falta para "INTERNET completo"
 
 - Client OIDC propio en el realm `campus` (`idp.campus.dpdns.org:8443`)
   con sus usuarios/`sub` — hoy el login usa el Keycloak local `tpi115`.
-- APIs reales de Colecturía / Catálogos / Proceso de grado → recién ahí
-  `APP_ENTORNO=PRODUCCION` + `INTEGRACION_MODO=REAL` global.
+- Contratos, URLs, credenciales de servicio y prueba e2e de Colecturía,
+  Catálogos e Identidad antes de habilitarlos en REAL. Proceso de grado consume
+  nuestras APIs ofrecidas y debe confirmar que puede integrarse con ellas.
+- Validación operativa y de seguridad antes de `APP_ENTORNO=PRODUCCION`;
+  activar `INTEGRACION_MODO=REAL` global solo cuando estén disponibles todas
+  las integraciones salientes requeridas.
 - IP pública/NAT si se quisiera alcance fuera de la VPN (infraestructura
   del docente — hoy todo sigue en red privada `10.77.0.0/16`).
 

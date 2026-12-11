@@ -73,8 +73,11 @@ flowchart TB
   443 del host; nginx publica TLS en `${HTTPS_PORT}` (9443 en el servidor
   del grupo, definido en `deploy/.env`).
 - **Postgres y Redis no se publican**: solo son alcanzables desde la red
-  Docker `backend`. El override `docker-compose.dev.yml` los expone
-  (`55432`, `57379`, `app1:8001`) únicamente para desarrollo local.
+  Docker `backend` y el override `docker-compose.dev.yml` los expone
+  (`55432`, `57379`, `app1:8001`) únicamente para desarrollo local. En la
+  configuración actual nginx también está en `backend`, por lo que puede
+  alcanzar los puertos internos de datos; la segmentación nginx/datos que
+  muestra el diseño aún falta implementarla.
 - **Certificado**: por la URL oficial (`registro.campus.dpdns.org:8443`)
   el TLS `*.campus.dpdns.org` lo termina el proxy del ecosistema
   (`10.77.0.3`, Let's Encrypt válido); nuestro nginx conserva el cert

@@ -73,17 +73,27 @@ Esto levanta 6 contenedores: `nginx`, `app1`, `app2`, `app3`, `redis`,
 `postgres`. Las imágenes se construyen en multi-stage (frontend se compila
 dentro de la imagen de nginx).
 
-### Esquema y datos
+### Migraciones y datos
 
-El esquema **no** se aplica solo — hay que correrlo una vez:
+El esquema se aplica con `ops migrate` desde la raíz del repositorio (o con
+Alembic dentro de un contenedor de la app):
 
 ```sh
-# Esquema (idempotente) como usuario migrador
-psql "$DATABASE_URL_MIGRADOR" -f database/schema/schema_v2.sql
-
+# Desde la raíz del repositorio:
+python scripts/ops.py migrate
 # Datos de prueba (destructivo: TRUNCATE)
-APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
+python scripts/ops.py seed --si
 ```
+
+Equivalente manual solo para la migración (desde `deploy/`):
+
+```sh
+docker compose exec app1 alembic upgrade head
+```
+
+La cadena actual contiene `0001_esquema_v2` (baseline con el DDL canónico)
+y `0002_consumo_api`. El seed está separado de las migraciones y borra
+datos existentes; úsalo solo en PRUEBAS/DESARROLLO.
 
 ## 4. Puertos y el conflicto del 443
 
@@ -166,9 +176,9 @@ docker compose up -d --build        # reconstruye y recrea en ~1-3 min
 - **Frontend/backend**: rebuild de imagen; downtime de segundos. Los datos
   persisten.
 - **`stubs_map.json`**: se actualiza sin rebuild (volumen montado).
-- **Esquema de BD**: aquí está la fricción — no hay migraciones Alembic
-  versionadas para v2. Cambios de esquema = SQL manual cuidadoso o re-seed
-  (destructivo). Para cambios menores, `schema_v2.sql` es idempotente.
+- **Esquema de BD**: después de desplegar código con una migración nueva,
+  ejecutar `python scripts/ops.py migrate` (o `alembic upgrade head` dentro
+  de un app). No uses el seed como actualización de esquema: es destructivo.
 - **Recomendación**: durante la ventana de pruebas de la VPN, evitar
   cambios — cada rebuild son minutos de indisponibilidad para los demás
   grupos.
@@ -205,7 +215,7 @@ cambia al reconectar la VPN.
 | PWA no instala | SW no registrado | Verificar `sw.js` 200 en `/` y HTTPS válido |
 | Sesión no persiste entre nodos | Redis caído o URLs distintas | `redis-cli ping` dentro del contenedor; `REDIS_URL` compartida |
 | 413 al subir foto | `client_max_body_size` de nginx por defecto (1m) | Debe ser `6m` en `location /api/` de `nginx.conf` (cubre `FOTO_MAX_MB`=5MB) |
-| App lenta en balanceo | Un nodo saturado | `least_conn` en vez de round-robin en `nginx.conf` |
+| App lenta en balanceo | Un nodo saturado | El balanceador está en round-robin; `least_conn` es una alternativa que requiere cambiar `nginx.conf` y reconstruir nginx |
 
 ## 11. Checklist post-despliegue
 

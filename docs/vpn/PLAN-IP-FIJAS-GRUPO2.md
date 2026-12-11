@@ -193,7 +193,7 @@ hasta que sus sistemas estén arriba; la conectividad es plana `/16`.
 | Grupo 1 | `10.77.1.10` (coord.), `.11`, `.12`, `.13` | reportado |
 | Grupo 2 (nosotros) | `10.77.2.10` servidor; `.11–.19` reserva | **vigente** (§2) |
 | Grupo 3 | `10.77.1.10`–`.13` (mismo reporte que G1 — ¿error o comparten?) | reportado, **dudoso** |
-| Grupo 4 (Biblioteca) | `10.77.4.10` — **confirmado**; API `https://10.77.4.10.nip.io:9443/api/v1` (INT-02 en REAL) | activo |
+| Grupo 4 (Biblioteca) | `10.77.4.10` — **confirmado**; API oficial `https://biblioteca.campus.dpdns.org:8443/api/v1` (INT-02 en REAL; la URL por IP no valida TLS en INTERNET) | activo |
 | Grupo 5 | `10.77.5.10` (coord.), `.11`, `.12`, `.13` | reportado |
 | Grupo 6 | `10.77.6.60` (coord.), `.61`, `.62`, `.63` | reportado |
 | Grupo 7 | `10.77.7.70` + "otras del mismo segmento" | reportado, incompleto |

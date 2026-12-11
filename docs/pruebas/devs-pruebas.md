@@ -45,7 +45,7 @@ citas → fotos → carné → carta → bitácora. Imprime `ok`/`XX` por cheque
 node tests/ui/contraste.mjs    # desde la RAÍZ del repo
 ```
 
-Verifica los 42 pares de tokens (texto/fondo, botón/estado) contra WCAG
+Verifica los 44 casos de contraste (texto/fondo, botón/estado) contra WCAG
 2.x en ambos temas. **Si añades un color a `tokens.css`, este test es
 obligatorio** — un par por debajo de 4.5:1 rompe el build de calidad.
 
@@ -173,8 +173,8 @@ flowchart LR
     subgraph suites["tests/"]
         U["unit/ — pytest + psycopg<br/>DDL y reglas de negocio"]
         SM["e2e/smoke_e2e.sh<br/>humo API + flujos"]
-        UI["ui/*.func.js — Playwright MCP<br/>vistas × roles + axe"]
-        CC["ui/contraste.mjs<br/>44 pares WCAG"]
+        UI["ui/*.func.js — runner local / Playwright MCP<br/>vistas × roles + axe"]
+        CC["ui/contraste.mjs<br/>44 casos WCAG"]
         LD["load/nodes.js — k6<br/>balanceo y resiliencia"]
     end
     U --> SM --> UI --> LD
@@ -224,7 +224,7 @@ para la regresión de UI). El CI corre lo mismo en cada push. Por partes:
 
 ```sh
 cd frontend && npm run build        # compila limpio, JS < ~90 KB gz
-node tests/ui/contraste.mjs         # 42/42 pares WCAG
+node tests/ui/contraste.mjs         # 44 casos WCAG
 # (opcional pero recomendado si tocaste vistas)
 #   tests/ui/e2e-vistas.func.js + axe-vistas.func.js vía MCP
 ```

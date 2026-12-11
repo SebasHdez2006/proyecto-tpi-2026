@@ -77,6 +77,12 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 
 ### Changed
 
+- **INT-02 Biblioteca en INTERNET**: la configuración activa usa ahora
+  `https://biblioteca.campus.dpdns.org:8443/api/v1` con
+  `INTEGRACION_MODO_REAL=BIBLIOTECA`. La verificación e2e con los titulares
+  sintéticos `EST-001`/`EST-002` está registrada en
+  `docs/evidencias/int02_grupo4_e2e_20261209.md`; la URL directa por IP no
+  valida TLS en `APP_ENV_MODE=INTERNET`.
 - **INT-06 implementado**: `POST /titulares` da de alta la cuenta en el
   IdP (`externals.crear_cuenta_identidad`) con rollback si falla;
   `inactivar` notifica `/cuentas/{sub}/inactivacion` y desactiva

@@ -115,16 +115,16 @@ CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
 | Cookies `Secure` + verify TLS | ✅ activo (`APP_ENV_MODE=INTERNET`) |
 | Cert público válido | ✅ lo pone el proxy (`*.campus.dpdns.org`) |
 | IdP OIDC real del campus | ⏳ pendiente `client_id`/`secret` en realm `campus` (hoy Keycloak local) |
-| APIs reales Colecturía/Catálogos/Proceso de grado | ❌ no existen aún → `APP_ENTORNO` no puede ser `PRODUCCION` |
-| BIBLIOTECA REAL | ✅ configurada vía dominio campus (grupo 4 debe estar arriba; al 09-dic daba 502) |
+| APIs reales Colecturía/Catálogos/Proceso de grado | ⏳ falta recibir/confirmar contratos, URLs y credenciales; mantener esos servicios en STUB hasta completar integración |
+| BIBLIOTECA REAL | ✅ activa con `INTEGRACION_MODO_REAL=BIBLIOTECA`; verificada e2e por `https://biblioteca.campus.dpdns.org:8443/api/v1` con `EST-001`/`EST-002` |
 
 ### Qué cambia en INTERNET
 
 | Comportamiento | Valor en INTERNET |
 |---|---|
 | Cookies `Secure` | **ON** — solo viajan por HTTPS |
-| Verificación TLS saliente | **ON** (`verify=True`) — solo certs públicos válidos |
-| Cert | Let's Encrypt (público) — `deploy/certs/server.crt` real |
+| Verificación TLS saliente | **ON** (`verify=True`) — valida certificados confiables por el sistema |
+| Cert del acceso oficial | Let's Encrypt `*.campus.dpdns.org`, terminado por el proxy `10.77.0.3`; nginx conserva su cert interno para el acceso directo |
 | IdP | Externo o el del campus vía internet |
 | STUB | **Prohibido** — `APP_ENTORNO=PRODUCCION` lo desactiva; sin APIs reales → 503 |
 
@@ -138,7 +138,7 @@ CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
 | Cookies `Secure` | off | **on** | on |
 | TLS saliente verify | off (CA interna) | **on** | on |
 | Colecturía/Biblioteca | STUB + BIBLIOTECA REAL por IP | STUB + BIBLIOTECA REAL por dominio campus | todo REAL |
-| Quién entra | solo VPN `HUB_GRUPO2` | solo VPN (el proxy es IP privada) | público (con auth) |
+| Quién entra | malla VPN `10.77.0.0/16` | malla VPN `10.77.0.0/16` (el proxy es IP privada) | requiere NAT/DNS público del docente además de autenticación |
 | `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRUEBAS | PRODUCCION |
 
 ## 4. Cómo cambiar de modo (paso a paso)

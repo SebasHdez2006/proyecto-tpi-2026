@@ -121,16 +121,18 @@ El cert del nginx directo lo emite **mkcert** con SAN
 
 ### Si la IP del servidor cambió
 
-La IP `.100` la asigna el SecureNAT del hub por DHCP; al reconectar la VPN
-puede cambiar. Verificar y usar la nueva:
+El servidor debe conservar la IP fija `10.77.2.10`; los clientes usan el
+rango DHCP `10.77.2.100–253`. Si el adaptador del servidor pierde su IP
+fija, verifica el estado y reaplica el plan del grupo:
 
 ```bat
 ipconfig | findstr "10.77"     :: tu IP de VPN
 ```
 
-La IP **del servidor** (`.100`) se consulta desde el propio equipo con
-Docker (`ipconfig` en la máquina coordinadora) — si cambió, la URL pasa a
-ser `https://10.77.2.NUEVA:9443` y hay que avisar al grupo.
+El servidor se consulta desde el propio equipo con Docker (`ipconfig` en la
+máquina coordinadora). Si no tiene `10.77.2.10`, reaplica la IP fija según
+[`../vpn/PLAN-IP-FIJAS-GRUPO2.md`](../vpn/PLAN-IP-FIJAS-GRUPO2.md); la URL
+oficial y el proxy están configurados para `.10`.
 
 ### Dominio provisional (evaluado)
 
@@ -208,8 +210,8 @@ son "la app" pero comparten el acceso:
 |---|---|---|
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | Proxy del ecosistema → `10.77.2.10:9443`. Es la URL oficial |
 | DNS admin Technitium | `https://dns.campus.dpdns.org:5380` | Zona DNS interna |
-| IdP Keycloak campus | `https://idp.campus.dpdns.org:8443` | OIDC institucional — realm `campus` (pendiente docente, proc. 01) |
-| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | INT-02 vía proxy del ecosistema |
+| IdP Keycloak campus | `https://idp.campus.dpdns.org:8443` | Realm accesible; falta el cliente OIDC de esta app (hoy login = Keycloak local) |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | INT-02 en REAL, verificada e2e con `EST-001`/`EST-002` |
 | Otros sistemas | `colecturia.`, `seminario.`, `asignacion.`, `email.`, `catalogos.` `.campus.dpdns.org:8443` | Resto del ecosistema (tabla del docente) |
 
 Y en local, el perfil `idp` del compose levanta un **Keycloak de pruebas
@@ -245,7 +247,7 @@ público mientras el DNS `campus.dpdns.org` solo resuelva dentro de la VPN.
 | URL pública con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido) |
 | `APP_ENV_MODE=INTERNET` | ✅ activo |
 | IdP OIDC del campus (realm `campus`) | ⏳ falta `client_id`/`secret` del docente — hoy Keycloak local |
-| APIs reales Colecturía/Catálogos/Proceso de grado | ❌ no existen → `APP_ENTORNO=PRODUCCION` prohibido aún |
+| Colecturía/Catálogos/Proceso de grado | ⏳ faltan contratos, URLs y credenciales confirmados; mantener esos servicios en STUB |
 | Exposición a internet público real | ❌ el proxy es IP privada `10.77.0.3` |
 
 > En `PRODUCCION` el modo STUB queda **prohibido**: sin IdP y APIs reales

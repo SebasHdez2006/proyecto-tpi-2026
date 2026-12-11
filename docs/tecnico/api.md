@@ -35,7 +35,7 @@ flowchart TB
     end
     subgraph usuario["Usuario — cookie carne_sesion / Bearer JWT"]
         U1["/sesion/actual · /mi-expediente"]
-        U2["/titulares (propio) · /citas · /catalogos"]
+        U2["/titulares (propio) · /citas · /catalogos · /mi-solvencia"]
         U3["/fotografias · /carnes · /cartas-egresado (lectura)"]
     end
     subgraph staff["Staff — rol ENCARGADO / ADMINISTRADOR"]
@@ -100,6 +100,7 @@ flowchart TB
 | PUT | `/titulares/{tid}/datos-academicos` | **staff** | Actualizar calidad/CUM/carrera_finalizada/cuota |
 | GET | `/mi-expediente` | usuario | El expediente del propio titular (RN-25) |
 | PATCH | `/mi-expediente/contacto` | usuario | Actualizar solo datos de contacto propios |
+| GET | `/mi-solvencia` | usuario | Consulta de solvencia propia en Colecturía y multas en Biblioteca; devuelve `{solvencia, multas}` y reporta `disponible:false` si un servicio no responde |
 
 \* el alcance (propio vs. ajeno) lo resuelve `titular_del_actor` — un
 estudiante solo toca su expediente; staff puede tocar cualquiera.
