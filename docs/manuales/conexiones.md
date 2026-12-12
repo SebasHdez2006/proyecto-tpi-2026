@@ -269,7 +269,7 @@ curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | ✅ proxy → `10.77.2.10:9443` |
 | DNS Technitium (admin) | `https://dns.campus.dpdns.org:5380` | ✅ dentro de la VPN |
 | Keycloak institucional | `https://idp.campus.dpdns.org:8443` | ✅ realm accesible; falta el cliente OIDC de esta app (hoy login = Keycloak local) |
-| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ✅ INT-02 en REAL y verificada e2e con `EST-001`/`EST-002` |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ⚠️ URL/TLS y cliente REAL activos; la evidencia e2e con `EST-001`/`EST-002` es histórica y los IDs vigentes están pendientes de reconfirmación |
 
 Estos se alcanzan **solo con la VPN conectada** — el DNS `10.77.0.2`
 (Teknitium) resuelve la zona `campus.dpdns.org` y también dominios

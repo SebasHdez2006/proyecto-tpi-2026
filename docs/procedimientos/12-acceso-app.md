@@ -211,7 +211,7 @@ son "la app" pero comparten el acceso:
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | Proxy del ecosistema → `10.77.2.10:9443`. Es la URL oficial |
 | DNS admin Technitium | `https://dns.campus.dpdns.org:5380` | Zona DNS interna |
 | IdP Keycloak campus | `https://idp.campus.dpdns.org:8443` | Realm accesible; falta el cliente OIDC de esta app (hoy login = Keycloak local) |
-| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | INT-02 en REAL, verificada e2e con `EST-001`/`EST-002` |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | Cliente INT-02 en REAL; transporte/TLS operativos; evidencia e2e con `EST-001`/`EST-002` histórica, IDs actuales pendientes |
 | Otros sistemas | `colecturia.`, `seminario.`, `asignacion.`, `email.`, `catalogos.` `.campus.dpdns.org:8443` | Resto del ecosistema (tabla del docente) |
 
 Y en local, el perfil `idp` del compose levanta un **Keycloak de pruebas

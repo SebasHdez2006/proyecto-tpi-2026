@@ -1,7 +1,9 @@
 # Manual de integración con los sistemas de los demás grupos
 
-> Estado: **En curso** — INT-02 (Biblioteca, grupo 4) ya integrada en REAL
-y verificada e2e (dic-2026), usando el dominio oficial del ecosistema.
+> Estado: **En curso** — INT-02 (Biblioteca, grupo 4) está configurada en REAL
+mediante el dominio oficial del ecosistema. La evidencia e2e disponible es
+histórica (dic-2026); los identificadores usados entonces deben reconfirmarse
+antes de una nueva demo.
 Colecturía, Catálogos e Identidad permanecen en STUB hasta confirmar sus
 contratos, URLs, credenciales y disponibilidad. Proceso de grado debe confirmar
 el consumo de nuestras APIs ofrecidas (INT-05); no es una API que este sistema
@@ -38,7 +40,7 @@ consumen. La correspondencia según el diseño (documento de diseño §3.4.1.4):
 | **1 y 3** — Identidad y Catálogos (IdP) | INT-04 login OIDC · INT-06 altas/bajas de cuentas · INT-07 catálogos | Nosotros → ellos; su `sub` identifica a las personas | Implementado (INT-06/07 con contrato supuesto) |
 | 2 (este) — Carné institucional | INT-10 a INT-17 propios | — | — |
 | **Colecturía** | INT-01 solvencia (consumida) · INT-03 cuota mensual (ofrecida) | Ambos sentidos | Implementado |
-| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **INT-02 en REAL** (dic-2026: `https://biblioteca.campus.dpdns.org:8443/api/v1` — la IP `10.77.4.10:9443` falla verify TLS en modo INTERNET); INT-08 entregada |
+| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **Cliente INT-02 en REAL** (URL vigente: `https://biblioteca.campus.dpdns.org:8443/api/v1`; la IP `10.77.4.10:9443` falla verify TLS en modo INTERNET). La prueba e2e con IDs sintéticos es histórica; INT-08 entregada y operativa. |
 | **Proceso de grado** | INT-05 datos académicos (ofrecida) | Ellos → nosotros | Implementado |
 
 > **Regla de oro**: hay **un solo código**. Toda diferencia entre STUB y REAL,
@@ -132,12 +134,13 @@ altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
       y respuesta `{solvente, multas[{concepto, monto}]}`.
 - [x] TLS: su servidor usa el cert que le emitimos (`deploy/certs/
       biblioteca-grupo4.crt|key`, firmado por nuestra CA mkcert).
-- [x] IDs de prueba: `EST-001` (solvente) y `EST-002` (multa 12.5) —
-      titulares sintéticos creados en nuestra BD (ids 1501/1502) y
-      verificados **e2e** vía `GET /titulares/{id}/elegibilidad`:
-      `EST-001` → `solvente:true`; `EST-002` → `solvente:false` + multa;
-      `ST24001` (sin registro en Biblioteca) → `disponible:false`
-      (404 → fail-closed, correcto).
+- [ ] IDs de prueba vigentes: `EST-001` y `EST-002` fueron los fixtures
+      sintéticos de la evidencia histórica (titulares propios 1501/1502),
+      pero el 11-dic-2026 la API de Biblioteca respondió 404 para esos IDs.
+      Grupo 4 debe entregar/reconfirmar identificadores vigentes antes de
+      volver a marcar esta integración como e2e actual.
+- [x] Caso inexistente: `ST24001` sin registro en Biblioteca →
+      `disponible:false` (404 → fail-closed, correcto).
 
 ### 1.5 Entregables de Proceso de grado
 
@@ -485,11 +488,17 @@ Errores: timeout/caída/JSON inválido → `503 ERR_COLECTURIA_NO_DISPONIBLE`
 (equivalente al escenario `timeout` del stub). En la pantalla de elegibilidad
 un 503 se muestra como `disponible: false`, no tumba la vista (RN-08).
 
-### 3.5 Multas Biblioteca (INT-02) — implementada y verificada en REAL
+### 3.5 Multas Biblioteca (INT-02) — cliente REAL configurado; prueba funcional pendiente
 
-`externals.multas_biblioteca` (~línea 256). Llamada GET — **confirmada en vivo
-dic-2026** contra `https://10.77.4.10:9443/api/v1` (grupo 4); desde el
-cambio a `APP_ENV_MODE=INTERNET` la URL configurada es
+`externals.multas_biblioteca` (~línea 256). Llamada GET — la configuración
+vigente apunta a `https://biblioteca.campus.dpdns.org:8443/api/v1` (grupo 4);
+la URL directa `https://10.77.4.10:9443/api/v1` se conserva solo como
+referencia histórica porque falla la verificación TLS en modo INTERNET. La
+evidencia funcional de diciembre de 2026 se conserva en
+[`docs/evidencias/int02_grupo4_e2e_20261209.md`](../evidencias/int02_grupo4_e2e_20261209.md),
+pero sus identificadores sintéticos deben reconfirmarse.
+
+La URL configurada es
 `https://biblioteca.campus.dpdns.org:8443/api/v1` (mismo backend vía proxy):
 
 `GET {BIBLIOTECA_API_URL}/multas?identificador=…`
@@ -508,7 +517,9 @@ Respuesta:
 
 Mismo manejo de errores que INT-01 (`ERR_BIBLIOTECA_NO_DISPONIBLE`).
 
-**Contrato confirmado por Biblioteca (dic-2026)** — verificado en vivo:
+**Contrato confirmado por Biblioteca (dic-2026)** — la forma de la respuesta
+y el manejo fail-closed constan en la evidencia histórica; los siguientes
+resultados no deben tratarse como una prueba vigente:
 
 - `GET /multas?identificador=EST-001` → `200 {"solvente":true,"multas":[]}`
 - `GET /multas?identificador=EST-002` → `200 {"solvente":false,"multas":[{"concepto":"Retraso en devolución (2 día(s))","monto":12.5}]}`

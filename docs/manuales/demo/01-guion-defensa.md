@@ -125,11 +125,11 @@ Recorrer el ciclo del carné (detalle por rol en
 - **STUB vs REAL**: `INTEGRACION_MODO=STUB` responde Colecturía/Catálogos/
   Identidad desde `database/stubs/stubs_map.json` — mostrar `ST24075`
   (deuda), `ST24078` (timeout) en el expediente/elegibilidad. **Biblioteca
-  ya va en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA`, dic-2026): los
-  titulares sintéticos `EST-001` (solvente) y `EST-002` (multa 12.5)
-  consultan la API verdadera del grupo 4 en
-  `biblioteca.campus.dpdns.org:8443` — se puede
-  mostrar el contraste STUB/REAL en vivo.
+  está configurada en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA`, dic-2026),
+  pero los fixtures `EST-001`/`EST-002` de la evidencia histórica ya no
+  responden en el servicio actual. No presentarlos como prueba en vivo sin
+  confirmación del grupo 4; para la demo usar STUB o un identificador vigente
+  que Biblioteca confirme por canal privado.
 - **APIs para otros equipos**: `GET /estudiantes/{id}/cuota-mensual` con
   `Bearer svc_...` — demuestra consumo de API por otro equipo (requisito).
   Las credenciales están en `database/secrets/service_credentials.local.txt`.

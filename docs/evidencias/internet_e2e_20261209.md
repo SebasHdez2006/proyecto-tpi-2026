@@ -6,10 +6,11 @@ la **ruta oficial asignada** `https://registro.campus.dpdns.org:8443`
 cert wildcard Let's Encrypt `*.campus.dpdns.org` válido).
 
 > **Actualización documental (11-dic-2026):** esta evidencia conserva los
-> resultados observados el 09-dic. Biblioteca ya se integró e2e usando la URL
-> oficial `https://biblioteca.campus.dpdns.org:8443/api/v1` con los titulares
-> `EST-001`/`EST-002`; el 502 que aparece abajo describe solo aquella prueba
-> histórica. El modo actual es `INTEGRACION_MODO=STUB` más
+> resultados observados el 09-dic. La configuración de Biblioteca usa la URL
+> oficial `https://biblioteca.campus.dpdns.org:8443/api/v1`; la prueba e2e con
+> `EST-001`/`EST-002` quedó como evidencia histórica porque una validación
+> posterior recibió 404 para ambos IDs. El 502 que aparece abajo describe solo
+> aquella prueba histórica. El modo actual es `INTEGRACION_MODO=STUB` más
 > `INTEGRACION_MODO_REAL=BIBLIOTECA`. Colecturía, Catálogos e Identidad siguen
 > pendientes de confirmar contratos, URLs, credenciales y disponibilidad.
 

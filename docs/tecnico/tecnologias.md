@@ -240,8 +240,9 @@ catálogos, Proceso de grado, Colecturía cuota) consumidas por REST + Bearer.
   por mtime**: el seed puede regenerarlo sin rebuild (montado como volumen).
 - `INTEGRACION_MODO_REAL` activa servicios seleccionados aunque el modo
   global siga en `STUB`; actualmente Biblioteca está forzada a REAL por
-  `https://biblioteca.campus.dpdns.org:8443/api/v1` y se verificó con
-  `EST-001`/`EST-002`.
+  `https://biblioteca.campus.dpdns.org:8443/api/v1`. La validación e2e con
+  `EST-001`/`EST-002` quedó como evidencia histórica y sus fixtures deben
+  reconfirmarse.
 - `REAL`: `httpx` con `timeout=INTEGRACION_TIMEOUT_MS` (5 s) y reintentos
   solo en GET (`INTEGRACION_REINTENTOS_GET=2`); POST nunca reintenta.
 - Cada sistema tiene su `*_API_URL` + `*_API_TOKEN` en `.env`.

@@ -87,7 +87,7 @@ que no puede alcanzar directamente los puertos internos de datos.
 | `10.77.2.10.nip.io` | misma IP (wildcard DNS público) | Dominio provisional sin registro |
 | `*.duckdns.org` | IP dinámica | Alternativa si nip.io falla |
 | `idp.campus.dpdns.org:8443` | proxy → Keycloak realm `campus` | IdP institucional (client propio pendiente) |
-| `biblioteca.campus.dpdns.org:8443` | proxy → grupo 4 | URL activa de `BIBLIOTECA_API_URL`; INT-02 verificada e2e con `EST-001`/`EST-002` |
+| `biblioteca.campus.dpdns.org:8443` | proxy → grupo 4 | URL activa de `BIBLIOTECA_API_URL`; transporte/TLS operativo; fixtures e2e de INT-02 pendientes de reconfirmación |
 | `app.intranet.local` / `app.ejemplo.com` | — | Defaults de los overrides compose |
 | `KC_HOSTNAME` | `http://10.77.2.10:8081` | Issuer OIDC del Keycloak local |
 

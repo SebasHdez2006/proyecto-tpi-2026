@@ -4,10 +4,12 @@
 > y cómo otros equipos consumen las nuestras, en modos **STUB** y **REAL**.
 
 > **Estado operativo (dic-2026):** `INTEGRACION_MODO=STUB` con
-> `INTEGRACION_MODO_REAL=BIBLIOTECA`. INT-02 usa
-> `https://biblioteca.campus.dpdns.org:8443/api/v1` y está verificada e2e
-> con `EST-001`/`EST-002`. El endpoint directo por IP de grupo 4 no es la ruta
-> vigente en modo INTERNET por la validación TLS.
+> `INTEGRACION_MODO_REAL=BIBLIOTECA`. INT-02 está configurada en REAL mediante
+> `https://biblioteca.campus.dpdns.org:8443/api/v1`; la prueba e2e con
+> `EST-001`/`EST-002` es histórica y esos identificadores deben
+> reconfirmarse con el grupo 4 antes de usarlos en una demo. El endpoint
+> directo por IP de grupo 4 no es la ruta vigente en modo INTERNET por la
+> validación TLS.
 
 ## 1. Mapa de integraciones
 
@@ -36,7 +38,7 @@ flowchart LR
 | Dirección | Integración | Estado |
 |---|---|---|
 | Nosotros → Colecturía | INT-01 solvencia por trámite | Implementado (STUB/REAL) |
-| Nosotros → Biblioteca | INT-02 multas | Implementado; REAL activa y verificada por endpoint oficial (EST-001/EST-002) |
+| Nosotros → Biblioteca | INT-02 multas | Implementado; cliente REAL activo y prueba e2e histórica; fixtures actuales pendientes de reconfirmación |
 | Nosotros → Identidad | INT-06 altas/bajas de cuentas | Implementado (`externals.py`, contrato supuesto hasta que los grupos 1 y 3 confirmen) |
 | Nosotros → Catálogos | INT-07 adscripciones | Implementado (STUB/REAL, validación jerárquica en REAL) |
 | Nosotros → IdP | INT-09 login OIDC | Keycloak local ✓ (perfil `idp`); campus pendiente de `client_id`/`secret` |

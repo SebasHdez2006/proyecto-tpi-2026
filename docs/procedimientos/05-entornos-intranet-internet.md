@@ -116,7 +116,7 @@ CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
 | Cert público válido | ✅ lo pone el proxy (`*.campus.dpdns.org`) |
 | IdP OIDC real del campus | ⏳ pendiente `client_id`/`secret` en realm `campus` (hoy Keycloak local) |
 | APIs reales Colecturía/Catálogos/Proceso de grado | ⏳ falta recibir/confirmar contratos, URLs y credenciales; mantener esos servicios en STUB hasta completar integración |
-| BIBLIOTECA REAL | ✅ activa con `INTEGRACION_MODO_REAL=BIBLIOTECA`; verificada e2e por `https://biblioteca.campus.dpdns.org:8443/api/v1` con `EST-001`/`EST-002` |
+| BIBLIOTECA REAL | ⚠️ cliente activo con `INTEGRACION_MODO_REAL=BIBLIOTECA`; URL/TLS operativos, pero la prueba e2e con `EST-001`/`EST-002` es histórica y los IDs actuales están pendientes de reconfirmación |
 
 ### Qué cambia en INTERNET
 
