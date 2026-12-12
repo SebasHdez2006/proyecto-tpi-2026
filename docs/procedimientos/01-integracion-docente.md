@@ -21,9 +21,10 @@
 > [`13-checklist-credenciales-docente.md`](13-checklist-credenciales-docente.md).
 >
 > **Actualización 11-dic-2026**: Grupo 1/3 entregó el cliente OIDC Campus,
-> Catálogos INT-07, la CA y los vínculos privados. El código y los `.env`
-> locales ya están preparados; falta sincronizar los `sub` en `cuentas` y
-> desplegar/verificar el login. Ver
+> Catálogos INT-07, la CA y los vínculos privados. El código, los `.env`
+> locales y las cuatro vinculaciones activas por `issuer + sub` ya están
+> desplegados. La verificación pendiente es repetir el login interactivo desde
+> un navegador que confíe en la CA Campus. Ver
 > [`14-integracion-oidc-campus-grupo1-3.md`](14-integracion-oidc-campus-grupo1-3.md).
 >
 > **✅ ACTUALIZACIÓN dic-2026 — dominio/cert YA RESUELTOS (distinto a lo
@@ -152,131 +153,55 @@ nslookup registro-g2.campus.dpdns.org
 > `server.crt`/`server.key`. El entrypoint **solo genera autofirmado si los
 > archivos NO existen** — al existir los reales, los usa tal cual.
 
-## 3. Cliente OIDC — configuración en Keycloak
+## 3. Cliente OIDC — configuración Campus (ya aplicada)
 
-El docente pudo crearlo por ti, o puedes crearlo tú si te dieron acceso de
-admin al realm `campus` (`https://idp.campus.dpdns.org:8443/admin/master/console/`):
+El cliente Campus ya está configurado y el backend usa
+`https://10.77.1.10:8444/oidc`. No volver a crear un cliente ni copiar el
+secret a este documento. Si el docente entrega una rotación, verificar que el
+cliente sea confidencial, que el flujo Authorization Code esté activo y que la
+redirect URI exacta sea `https://registro.campus.dpdns.org:8443/`.
 
-1. **Clients → Create client**:
-   - Client ID: `registro-g2` (o el entregado)
-   - Client authentication: **ON** (confidential — el canje lo hace el backend)
-   - Standard flow: **ON**
-   - Valid redirect URIs (con la ruta compartida asignada):
-     - `https://registro.campus.dpdns.org:8443/*`
-     - `https://registro.campus.dpdns.org/*` (por si el proxy migra al 443)
-     - `https://10.77.2.10:9443/*` (acceso directo por IP, fallback)
-2. Copiar el **client_secret** de la pestaña Credentials.
-3. Anotar el `aud` por defecto del access token (suele ser `account`).
+## 4. Cambios de código y cuentas (ya implementados)
 
-## 4. Cambios de código (los 3 pendientes)
-
-Estos son los ajustes que el sistema necesita para el OIDC real — **sin
-ellos el login institucional falla**. Son pequeños y quirúrgicos.
-
-### 4.1 Backend — `AUTH_REDIRECT_URI` en el canje
-
-Keycloak **exige** `redirect_uri` en el POST a `/token` cuando va en el
-authorize. Actualmente `sesion.py` no lo envía.
-
-**a) `backend/app/core/config.py`** — agregar la variable:
-```python
-auth_redirect_uri: str = ""             # redirect_uri del flujo OIDC (Keycloak lo exige)
-```
-(junto a las otras `auth_*`, ~línea 37)
-
-**b) `backend/app/api/v1/routers/sesion.py`** — en `_canjear_en_idp`, agregar
-`redirect_uri` al POST de token (~línea 46-49):
-```python
-r = await cli.post(f"{settings.identidad_api_url}/token",
-                   data={"grant_type": "authorization_code", "code": code,
-                         "code_verifier": verifier, "client_id": settings.auth_client_id,
-                         "client_secret": settings.auth_client_secret,
-                         "redirect_uri": settings.auth_redirect_uri})
-```
-
-### 4.2 Frontend — PKCE completo
-
-El `Login` actual arma la URL con `code_challenge_method=S256` pero **no
-genera ni envía `code_challenge`**, y `pkce_verifier` se lee de
-sessionStorage sin que nadie lo escriba. Hay que implementarlo:
-
-**a) `frontend/src/App.jsx`** — en el componente `Login` (o un helper):
-```js
-// Generar verifier (43-128 chars urlsafe) y challenge S256
-const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
-  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-async function pkce() {
-  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)))
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
-  return { verifier, challenge: b64url(digest) }
-}
-// Al hacer click en "Ingresar con la cuenta institucional":
-//   const {verifier, challenge} = await pkce()
-//   sessionStorage.setItem('pkce_verifier', verifier)
-//   sessionStorage.setItem('oauth_state', state)   // state aleatorio anti-CSRF
-//   href = `${IDP_AUTH}?client_id=...&redirect_uri=...&response_type=code
-//          &scope=openid profile&code_challenge=${challenge}
-//          &code_challenge_method=S256&state=${state}`
-```
-- Agregar `state` aleatorio y **validarlo** al volver (`?state=` debe coincidir
-  con el guardado — anti-CSRF).
-- En el boot (~línea 1550), donde hoy se lee `?code=`, también leer `?state=`
-  y verificarlo antes de llamar `api.crearSesion(code, verifier)`.
-
-**b) Build args** — `deploy/nginx/Dockerfile`: agregar los ARG para que el
-build reciba las URLs del IdP:
-```dockerfile
-ARG VITE_IDP_AUTHORIZE_URL=
-ARG VITE_IDP_CLIENT_ID=
-ARG VITE_IDP_REDIRECT_URI=
-ENV VITE_IDP_AUTHORIZE_URL=$VITE_IDP_AUTHORIZE_URL \
-    VITE_IDP_CLIENT_ID=$VITE_IDP_CLIENT_ID \
-    VITE_IDP_REDIRECT_URI=$VITE_IDP_REDIRECT_URI
-```
-(y pasarlos como `build.args` en `docker-compose.yml` bajo `nginx.build`)
-
-### 4.3 `cuentas` — mapear los `sub` de Keycloak
-
-Los usuarios de prueba del IdP tienen un `sub` (UUID) que debe existir en
-nuestra tabla `cuentas` para que el login los reconozca:
-
-```sql
--- Como migrador (tpi115). Reemplazar <sub> por el ID real de cada usuario.
--- titular_id apunta al titular del seed que representa a esa persona.
-INSERT INTO cuentas (sub, titular_id, rol, activa) VALUES
-  ('<SUB_KEYCLOAK_USER1>', <id_titular>, 'ESTUDIANTE', true),
-  ('<SUB_KEYCLOAK_USER2>', <id_titular>, 'ENCARGADO', true)
-ON CONFLICT (sub) DO NOTHING;
-```
-
-> Si el docente solo dio usuarios sin `sub`, obtenerlo del token: hacer login
-> y decodificar el JWT (el `sub` está en el payload), o consultarlo en
-> Keycloak admin → Users → ID.
+- El backend crea state, nonce y PKCE, los guarda en Redis con binding de
+  cookie temporal y canjea el código con `client_secret_basic` y
+  `redirect_uri`.
+- El frontend valida el callback y, ante error, limpia la sesión local y
+  ofrece **Probar con otra cuenta**. Campus no ofrece logout global; el
+  siguiente inicio añade `prompt=login`.
+- La cuenta local se resuelve por `issuer + sub`. Las cuatro cuentas activas
+  del grupo 1/3 ya están vinculadas con sus roles. Los `sub`, correos y
+  secretos se mantienen en `secrets/` y no se pegan en SQL, tickets ni logs.
+- Si una vinculación se pierde, usar la reconciliación privada del
+  procedimiento 14 o restaurar un respaldo. No ejecutar el seed sobre datos
+  que deban conservarse sin respaldo: el seed puede hacer `TRUNCATE`.
 
 ## 5. Variables de entorno — `deploy/env/.env`
 
 > **Con la ruta compartida ya asignada** el FQDN es `registro.campus.dpdns.org:8443`
 > (el TLS lo termina el proxy — nuestro nginx sigue en `:9443` interno con
-> su cert interno, que solo se usa por el fallback directo). Valores ya
-> aplicados en `.env` (dic-2026); lo que falta es el client del realm `campus`:
+> su cert interno, que solo se usa por el fallback directo). El cliente OIDC
+> Campus ya está aplicado; las cuatro cuentas activas del grupo 1/3 están
+> vinculadas por `issuer + sub`. Los valores sensibles se consultan solo en
+> `deploy/env/.env` y `secrets/`:
 
 ```ini
 APP_FQDN=registro.campus.dpdns.org
 CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,https://10.77.2.10:9443
 
-# Identidad OIDC real (pendiente: client propio en realm `campus`)
-IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect
-AUTH_ISSUER=https://idp.campus.dpdns.org:8443/realms/campus
-AUTH_JWKS_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs
+# Identidad OIDC Campus (activo)
+IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
+AUTH_ISSUER=https://10.77.1.10:8444
+AUTH_JWKS_URL=<JWKS Campus configurado en privado>
 AUTH_AUDIENCE=account
-AUTH_CLIENT_ID=<client_id campus>          # pendiente del docente
-AUTH_CLIENT_SECRET=<secreto campus>        # pendiente del docente
+AUTH_CLIENT_ID=<client_id Campus en privado>
+AUTH_CLIENT_SECRET=<secreto Campus en privado>
 AUTH_REDIRECT_URI=https://registro.campus.dpdns.org:8443/
 ```
 
 > **IMPORTANTE sobre el puerto**: el proxy escucha en **`:8443`** → la
-> redirect URI oficial lleva `:8443` (ya registrada en el client local
-> `carne-pwa`). Las redirect URIs del client OIDC deben coincidir
+> redirect URI oficial lleva `:8443` (ya registrada en el cliente Campus).
+> Las redirect URIs del cliente OIDC deben coincidir
 > **exactamente** con la URL final — `:8443` en Keycloak, `AUTH_REDIRECT_URI`
 > y el frontend.
 
@@ -292,8 +217,8 @@ nginx:
     dockerfile: deploy/nginx/Dockerfile
     args:
       VITE_API_BASE: /api/v1
-      VITE_IDP_AUTHORIZE_URL: https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/auth
-      VITE_IDP_CLIENT_ID: <client_id campus>
+      VITE_IDP_AUTHORIZE_URL: https://10.77.1.10:8444/oidc/authorize
+      VITE_IDP_CLIENT_ID: <client_id Campus en privado>
       VITE_IDP_REDIRECT_URI: https://registro.campus.dpdns.org:8443/
 ```
 
@@ -301,7 +226,8 @@ nginx:
 
 ```sh
 cd deploy
-docker compose up -d --build        # reconstruye nginx (frontend) + apps
+docker compose build --parallel app1 app2 app3 nginx
+docker compose up -d --no-deps app1 app2 app3 nginx
 docker compose ps                   # todo healthy
 ```
 
@@ -311,12 +237,12 @@ Verificación completa:
 # 1. DNS + cert (ya verificado dic-2026)
 curl -v https://registro.campus.dpdns.org:8443/api/v1/health   # cert VÁLIDO *.campus.dpdns.org
 
-# 2. Discovery del IdP
-curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-configuration | head
+# 2. Discovery del IdP (la CA Campus puede requerirse en curl)
+curl -k https://10.77.1.10:8444/oidc/.well-known/openid-configuration | head
 
 # 3. Login real: abrir https://registro.campus.dpdns.org:8443
-#    → "Ingresar con la cuenta institucional" → Keycloak campus → ?code=
-#    → POST /sesion canjea en Keycloak → cookies → app adentro
+#    → "Ingresar con la cuenta institucional" → Campus → ?code=
+#    → POST /sesion canjea en Campus → cookies → app adentro
 
 # 4. Las APIs de servicio siguen igual (STUB se mantiene para Colecturía/Proceso)
 ```
@@ -326,17 +252,16 @@ curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-confi
 | Pieza que falta | Qué puedes hacer |
 |---|---|
 | ~~DNS/cert~~ ya resueltos (proxy) | ✅ Hecho — `registro.campus.dpdns.org:8443` con cert válido |
-| Solo OIDC (sin client campus) | Login real vía Keycloak local `tpi115` + URL oficial limpia → estado actual |
-| OIDC campus sin usuarios `sub` | Pedir los `sub` y actualizar `cuentas` (como se hizo con los 3 del local) |
+| Cliente OIDC Campus + cuentas vinculadas | ✅ Estado actual: login Campus activo con cuatro roles locales |
+| CA Campus próxima a vencer | Renovar `deploy/certs/campus-ca.crt` y comprobar el login desde navegador |
 | Solo usuarios de prueba | Útil solo junto con el client OIDC |
 
 ## 9. Después de integrar — checklist final
 
 - [x] DNS + cert: `registro.campus.dpdns.org:8443` → proxy `10.77.0.3` → `10.77.2.10:9443`, wildcard válido
-- [x] Login OIDC real funciona de punta a punta (Keycloak local `tpi115`, usuarios `oidc.*`, verificado dic-2026)
-- [x] `cuentas` tiene los `sub` de los usuarios de prueba locales
-- [ ] Client OIDC propio en realm `campus` + sus `sub` → migrar `IDENTIDAD_API_URL`/`AUTH_*`/`VITE_IDP_*`
-- [ ] Redirect URIs del client campus registradas (`https://registro.campus.dpdns.org:8443/*`)
+- [x] Login OIDC Campus está configurado y el backend valida issuer/JWKS/audience/nonce
+- [x] `cuentas` tiene cuatro vinculaciones Campus activas por `issuer + sub`
+- [x] Redirect URI Campus configurada: `https://registro.campus.dpdns.org:8443/`
 - [x] La app sigue accesible por `https://10.77.2.10:9443` (fallback directo)
 - [ ] Otros grupos pueden entrar por el dominio oficial (verificar inter-grupos)
 - [x] `docs/vpn/DESPLIEGUE-VPN.md` y `manuales/conexiones.md` actualizados con la URL oficial

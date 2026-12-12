@@ -29,20 +29,24 @@
    instalar la CA `deploy/certs/mkcert-rootCA.pem`).
    `https://10.77.2.10.nip.io:9443` sigue resolviendo como provisional
    (el viejo `registro-g2.duckdns.org` ya no es la URL oficial).
-3. Tocar **"Iniciar sesión con tu cuenta institucional"** → Keycloak local
-   (`10.77.2.10:8081`) → usuario y clave → vuelve autenticado.
+3. Tocar **"Iniciar sesión con tu cuenta institucional"** → IdP OIDC Campus
+   (`10.77.1.10:8444/oidc`) → correo institucional → vuelve autenticado. El
+   navegador debe confiar en `deploy/certs/campus-ca.crt`.
 
-## Cuentas OIDC de prueba (realm `tpi115`)
+## Cuentas Campus disponibles para la demo
 
-| Usuario Keycloak | Clave | Rol en la app | Titular / alcance |
+| Cuenta Campus | Rol en la app | Titular / alcance |
 |---|---|---|---|
-| `oidc.estudiante` | `secrets/credenciales.md` §4 | ESTUDIANTE | `OIDCEST01` (expediente propio) |
-| `oidc.encargado` | `secrets/credenciales.md` §4 | ENCARGADO | Sin titular — gestiona a cualquier titular |
-| `oidc.admin` | `secrets/credenciales.md` §4 | ADMINISTRADOR | Sin titular — todo + Entorno/Bitácora |
+| Correo asignado por el grupo 1/3 | ESTUDIANTE | Cuenta local Campus activa, expediente propio |
+| Correo asignado por el grupo 1/3 | DOCENTE | Cuenta local Campus activa, expediente propio |
+| Correo asignado por el grupo 1/3 | ENCARGADO | Cuenta local Campus activa, gestiona titulares |
+| Correo asignado por el grupo 1/3 | ADMINISTRADOR | Cuenta local Campus activa, todo + Entorno/Bitácora |
 
-> Las claves **no van en el repo** (regla del proyecto): están en
-> `secrets/credenciales.md` §4, gitignored. Si el realm de Keycloak se
-> recreó, los `sub` cambian — ver `secrets/credenciales.md` §4/§8.
+> Los correos, `sub` y cualquier secreto se consultan únicamente en la
+> carpeta privada `secrets/identidad-campus-grupo1-3/`; no se copian al repo.
+> La autorización local usa el par `issuer + sub` y la cuenta debe estar
+> activa. Después de cerrar sesión, **Probar con otra cuenta** fuerza el
+> formulario Campus mediante `prompt=login`.
 
 ## Si el IdP cae → modo STUB
 
@@ -84,8 +88,8 @@ ipconfig | findstr "10.77"                                    # VPN conectada
 cd deploy && docker compose -f docker-compose.yml ps           # todo healthy
 curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"} (oficial)
 curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # rota app1/2/3
-# Keycloak arriba (login OIDC):
-docker compose ps | findstr keycloak
+# IdP Campus alcanzable y CA instalada en el navegador:
+curl -k https://10.77.1.10:8444/oidc/.well-known/openid-configuration
 ```
 
 Ver también el checklist de riesgos en [`../riesgos.md`](../riesgos.md) §final.
@@ -98,10 +102,11 @@ flowchart LR
         VPN["VPN (cualquier hub)<br/>red plana 10.77.0.0/16"] --> PROXY["Proxy ecosistema<br/>registro.campus.dpdns.org:8443"]
         PROXY --> URL["https://10.77.2.10:9443<br/>(backend nginx)"]
     end
-    subgraph oidc["Cuentas OIDC (realm tpi115)"]
-        OE["oidc.estudiante"] --> RO1["ESTUDIANTE → OIDCEST01"]
-        OC["oidc.encargado"] --> RO2["ENCARGADO → gestiona titulares"]
-        OA["oidc.admin"] --> RO3["ADMIN → todo + Entorno/Bitácora"]
+    subgraph oidc["Cuentas OIDC Campus"]
+        OE["Cuenta Campus estudiante"] --> RO1["ESTUDIANTE → expediente propio"]
+        OD["Cuenta Campus docente"] --> RO2["DOCENTE → expediente propio"]
+        OC["Cuenta Campus encargado"] --> RO3["ENCARGADO → gestiona titulares"]
+        OA["Cuenta Campus admin"] --> RO4["ADMIN → todo + Entorno/Bitácora"]
     end
     subgraph fallback["Si el IdP cae"]
         STUB["modo STUB:<br/>ST24001 · encargado_test · admin_test"]

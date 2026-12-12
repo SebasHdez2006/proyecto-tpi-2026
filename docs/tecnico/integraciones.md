@@ -3,12 +3,14 @@
 > Estado: **Aprobado**. Documenta cómo el sistema consume APIs de otros equipos
 > y cómo otros equipos consumen las nuestras, en modos **STUB** y **REAL**.
 
-> **Estado operativo (dic-2026):** `INTEGRACION_MODO=STUB` con
-> `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`. INT-02 está configurada en
-> REAL mediante `https://biblioteca.campus.dpdns.org:8443/api/v1`; la prueba e2e con
-> `EST-001`/`EST-002` es histórica y esos identificadores deben
-> reconfirmarse con el grupo 4 antes de usarlos en una demo. El endpoint
-> directo por IP de grupo 4 no es la ruta vigente en modo INTERNET por la
+> **Estado operativo (11-dic-2026):** `APP_ENV_MODE=INTERNET` +
+> `APP_ENTORNO=PRUEBAS`, `INTEGRACION_MODO=STUB` con
+> `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`. Biblioteca y Catálogos usan
+> contratos REAL ya disponibles; Colecturía e Identidad–cuentas permanecen en
+> STUB hasta que sus servicios estén listos. Las configuraciones REAL se
+> conservan en `.env`, pero cada servicio se activa solo después de confirmar
+> contrato, credenciales, TLS y un identificador de prueba. La ruta directa
+> por IP de grupo 4 no es la ruta vigente en modo INTERNET por la
 > validación TLS.
 
 ## 1. Mapa de integraciones
@@ -21,9 +23,9 @@ flowchart LR
     subgraph Externos["Sistemas de otros equipos"]
         CO[Colecturía<br/>solvencias + cuota]
         BI[Biblioteca<br/>multas]
-        CA[Catálogos UES<br/>facultades/escuelas/carreras]
+        CA[Catálogos UES<br/>facultades/carreras]
         PG2[Proceso de grado]
-        IDP[IdP OIDC<br/>Keycloak local ✓<br/>campus — pendiente]
+        IDP[IdP OIDC Campus<br/>activo · CA Campus]
     end
     APP -->|INT-01 GET /solvencia| CO
     APP -->|INT-02 GET /multas| BI
@@ -38,10 +40,10 @@ flowchart LR
 | Dirección | Integración | Estado |
 |---|---|---|
 | Nosotros → Colecturía | INT-01 solvencia por trámite | Implementado (STUB/REAL) |
-| Nosotros → Biblioteca | INT-02 multas | Implementado; cliente REAL activo y prueba e2e histórica; fixtures actuales pendientes de reconfirmación |
+| Nosotros → Biblioteca | INT-02 multas | Implementado; cliente REAL activo; asociación estudiantil pendiente de confirmación |
 | Nosotros → Identidad | INT-06 altas/bajas de cuentas | Implementado (`externals.py`, contrato supuesto hasta que los grupos 1 y 3 confirmen) |
-| Nosotros → Catálogos | INT-07 adscripciones | Cliente REAL activo y jerarquía corregida; migración de códigos de la BD pendiente |
-| Nosotros → IdP | INT-09 login OIDC | Keycloak local ✓ (perfil `idp`); campus pendiente de `client_id`/`secret` |
+| Nosotros → Catálogos | INT-07 adscripciones | Implementado; cliente REAL activo con contrato canónico UES de dos niveles |
+| Nosotros → IdP | INT-09 login OIDC | Campus activo; cuatro cuentas locales vinculadas por `issuer + sub` |
 | Ellos → nosotros | INT-03 cuota, INT-05 datos académicos, INT-08 vigencia | Implementado (`ofrecidas.py`) |
 
 ## 2. Modo STUB — `INTEGRACION_MODO=STUB`
@@ -170,10 +172,24 @@ autentican con `Authorization: Bearer svc_...`.
 | Validación JWT por JWKS / issuer / audience | Implementado en `deps.py` (camino Bearer; la app usa cookies) |
 | Sesión centralizada en Redis + revocación | Implementado |
 | Mapeo `sub` → `cuentas` → titular/rol | Implementado |
-| **IdP local Keycloak 26** (`perfil idp`, `http://10.77.2.10:8081`) | **Funcionando** — realm `tpi115`, cliente `carne-pwa`, usuarios `oidc.estudiante/encargado/admin` |
-| IdP institucional `idp.campus.dpdns.org:8443` realm `campus` | **Pendiente del docente** — falta `client_id`/`secret`; los cambios de código ya están hechos, solo cambia `.env` |
+| IdP OIDC Campus (`https://10.77.1.10:8444/oidc`) | **Activo** — validación JWKS/issuer/audience/nonce y cliente confidencial en backend; cuatro cuentas locales vinculadas |
+| Keycloak local (`perfil idp`, `http://10.77.2.10:8081`) | **Respaldo INTRANET** — realm `tpi115` para desarrollo y contingencia; no es el login oficial INTERNET |
 
-### 6.1 IdP local (Keycloak en Docker)
+### 6.1 IdP Campus (despliegue oficial)
+
+- El navegador se redirige a `https://10.77.1.10:8444/oidc/authorize`.
+- El backend canjea el código en `/token` con `client_secret_basic` y valida
+  la firma RS256 mediante JWKS, `issuer`, `audience`, expiración y `nonce`.
+- La cuenta local se resuelve por `issuer + sub`; el rol del token debe
+  coincidir con el rol local y la cuenta debe estar activa.
+- La CA `deploy/certs/campus-ca.crt` se monta en `/run/certs/campus-ca.crt`
+  en los tres nodos. Los secretos y `sub` permanecen fuera de la
+  documentación versionada.
+- Campus no ofrece refresh token ni logout global. `AUTH_REFRESH_ENABLED`
+  queda apagado; `/sesion/cierre` revoca la sesión Redis y elimina cookies.
+  Para cambiar de cuenta el siguiente inicio añade `prompt=login`.
+
+### 6.2 IdP local (Keycloak en Docker, respaldo INTRANET)
 
 Se levanta con el perfil `idp` del override intranet:
 
@@ -187,8 +203,8 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
 - Realm `tpi115`, cliente confidencial `carne-pwa` (secret en `env/.env`).
 - Aprovisionamiento repetible: `python scripts/oidc/keycloak_setup.py`.
 - Prueba E2E del flujo: `python scripts/oidc/test_oidc_e2e.py [usuario] [clave]`.
-- `sub` de cada usuario insertado en `cuentas.sub` (estudiante→titular
-  `OIDCEST01`; encargado/admin sin titular, permitido por `ck_cuenta_titular`).
+- Los usuarios de este realm son datos de desarrollo y no representan las
+  cuentas Campus activas del despliegue INTERNET.
 - **Nota**: Keycloak corre en HTTP (start-dev). El redirect authorize es una
   navegación top-level HTTPS→HTTP, permitida por los navegadores; no es
   mixed-content porque no es un fetch.
@@ -199,7 +215,7 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
 |---|---|---|
 | `INTEGRACION_MODO` | `STUB` | `REAL` |
 | `APP_ENTORNO` | `PRUEBAS`/`DESARROLLO` | `PRODUCCION` (fuerza REAL) |
-| `IDENTIDAD_API_URL` | vacío | `https://idp…/realms/campus/protocol/openid-connect` |
+| `IDENTIDAD_API_URL` | vacío | `https://10.77.1.10:8444/oidc` en el despliegue Campus |
 | `IDENTIDAD_CUENTAS_API_URL` / `IDENTIDAD_API_TOKEN` | vacíos (sub `stub_*`) | URL + Bearer del equipo de identidad (INT-06) |
 | `AUTH_JWKS_URL` | vacío (→ HS256 dev) | `…/certs` |
 | `AUTH_ISSUER` / `AUTH_AUDIENCE` | dev | issuer del realm / aud real |

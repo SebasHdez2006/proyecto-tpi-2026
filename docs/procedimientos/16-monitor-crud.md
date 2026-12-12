@@ -272,7 +272,10 @@ Cuando llega un usuario de prueba del IdP (o se crea uno en Keycloak):
 
 ### 4.1 Cuentas OIDC — sincronizar usuarios del IdP
 
-Para usuarios `oidc.*` del Keycloak local (o del IdP configurado):
+Para usuarios del IdP configurado. El Keycloak local solo aplica al respaldo
+INTRANET; las cuatro cuentas Campus activas del despliegue INTERNET se
+reconciliaron mediante el procedimiento privado de identidad y no deben
+reemplazarse con el mapeo genérico del monitor.
 
 1. **"Listar usuarios del IdP"** → tabla con `username`, `sub`, rol
    esperado, titular sugerido y si ya tiene cuenta en la BD.
@@ -290,10 +293,10 @@ Para usuarios `oidc.*` del Keycloak local (o del IdP configurado):
    (opcional para ENCARGADO/ADMIN). Equivale al INSERT de §3.1 pero sin
    abrir el CRUD.
 
-> El sync consulta la **Admin API de Keycloak** — necesita `KC_ADMIN_URL`
-> alcanzable desde donde corre el monitor y `KC_ADMIN_USER/PASSWORD`
-> válidos. Contra el IdP del campus (cuando llegue) el realm/credenciales
-> cambian con `KC_REALM`/`KC_ADMIN_*`.
+> El sync consulta una **Admin API compatible con Keycloak** — necesita
+> `KC_ADMIN_URL` alcanzable y credenciales privadas. En Campus, si el grupo
+> de identidad no entrega esa API, no usar este sync: mantener la
+> reconciliación privada por `issuer + sub` y no copiar valores a logs.
 
 ### 4.2 Sesiones de carga (PNF-01) — generar `tokens.json`
 

@@ -14,8 +14,9 @@
 | **API cruda** | `http://localhost:8001` (solo `.dev.yml`) | FastAPI sin nginx | Pruebas de contrato/rendimiento |
 | **Internet público** | — | Producción pública real | No existe: todo es red `10.77.0.0/16` (proc. 05) |
 
-> En el entorno oficial el login es **OIDC** (Keycloak local realm
-> `tpi115`: `oidc.estudiante`/`oidc.encargado`/`oidc.admin`). Si el IdP
+> En el entorno oficial el login es **OIDC Campus**. Las cuatro cuentas
+> activas del grupo 1/3 se validan por `issuer + sub` y rol local; los correos
+> y `sub` están en `secrets/identidad-campus-grupo1-3/`. Si el IdP
 > cae, el modo STUB sigue disponible con identificadores
 > (`estudiante_test`, `admin_test`, `ST24001`…) — claves en
 > `secrets/credenciales.md` §4 y `manuales/usuario.md` §1.

@@ -3,10 +3,11 @@
 > Estado al 11-dic-2026: OIDC Campus está desplegado en modo INTERNET. La
 > revisión Alembic `0003_issuer_cuenta` está aplicada y nginx/backend/Postgres/
 > Redis pasan health; el balanceador respondió desde app1, app2 y app3. El
-> contenedor Keycloak local se retiró del stack y sus volúmenes se conservaron.
-> Se vinculó la cuenta administrativa activa. Las otras tres identidades del
-> mapeo no tienen cuenta local activa asociada al identificador y rol recibidos;
-> no se crearon titulares ni se cambiaron roles.
+> contenedor Keycloak local se retiró del despliegue INTERNET y sus volúmenes
+> se conservaron para el respaldo INTRANET. Las cuatro cuentas activas del
+> grupo 1/3 están vinculadas en la BD por `issuer + sub`, con los roles
+> ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE. Los `sub`, correos y secretos
+> se mantienen únicamente en la configuración privada.
 
 ## Ubicación de los archivos
 
@@ -30,8 +31,14 @@
   el rol local. El expediente asociado también debe estar activo.
 - La sesión de la app es local, compartida por Redis y de 8 horas. El IdP no
   anuncia refresh token ni logout global, así que el cierre revoca la sesión
-  local y el siguiente login inicia un flujo nuevo. `AUTH_REFRESH_ENABLED`
+  local, limpia las cookies (`carne_sesion`, `carne_rt` y `carne_oidc_tx`) y
+  el siguiente login inicia un flujo nuevo. Cuando se solicita otra cuenta,
+  el backend añade `prompt=login` a la autorización del IdP. `AUTH_REFRESH_ENABLED`
   queda apagado para Campus; no se llama al grant de refresh.
+- Si el callback devuelve un error o el intercambio del código no completa,
+  el frontend invalida la sesión local, conserva un indicador no sensible de
+  reautenticación en `localStorage` y muestra **Probar con otra cuenta**. No
+  se guardan tokens ni `code_verifier` en `localStorage`.
 - Catálogos usa `X-API-Key`, recorre todas las páginas y convierte la
   respuesta del proveedor al contrato estable `{items: [{codigo, nombre}]}`.
   Exige páginas y metadatos completos, filtra `/escuelas` por
@@ -51,33 +58,38 @@
 - La base tenía marcadores Alembic legados (`0001` y `0002_consumo_api`) aunque
   el esquema base y `consumo_api` ya existían. Se reconciliaron los marcadores
   a `0002_consumo_api` y luego se aplicó `0003_issuer_cuenta`.
-- La sincronización privada completa abortó y revirtió al no encontrar cuentas
-  locales activas para DOCENTE, ESTUDIANTE y ENCARGADO. La cuenta
-  ADMINISTRADOR sí tuvo una coincidencia local única y se vinculó por separado.
-  `database/secrets/sync-campus-subs.sql` conserva el control atómico para
-  cuando existan los tres registros locales correctos.
+- La sincronización privada se ejecutó dentro de una transacción atómica y
+  vinculó las cuatro cuentas activas de los roles recibidos. Se reutilizaron
+  los registros locales existentes para conservar sus titulares y datos de
+  prueba; no se auto-crearon titulares ni se cambiaron roles. El script
+  privado `database/secrets/sync-campus-subs.sql` conserva el control de
+  reconciliación y no debe copiarse a documentación ni logs.
 - Desde un contenedor se validaron el JWKS de Campus y Catálogos con la CA de
   Campus; ambos respondieron HTTP 200. El endpoint OIDC de inicio genera una
   autorización hacia `https://10.77.1.10:8444/oidc/authorize`.
 - Health respondió HTTP 200 y nginx distribuyó solicitudes entre los tres
-  nodos. El login interactivo con la cuenta del usuario aún debe confirmarse
-  desde un navegador.
+  nodos. El endpoint de inicio genera la autorización hacia Campus y, cuando
+  se solicita cambiar de cuenta, incluye `prompt=login`. El cierre devuelve
+  `Cache-Control: no-store` y elimina también la cookie de transacción OIDC.
 
-## Pendiente para completar el acceso de otras cuentas
+## Operación actual y pendientes de mantenimiento
 
-1. Instalar la CA de Campus en el navegador del equipo de prueba y abrir el
-   sitio oficial de Registro: `https://registro.campus.dpdns.org:8443/`.
-2. Probar la cuenta administrativa habilitada por Campus. El flujo nuevo ya no
-   debe abrir el realm local `tpi115`; debe dirigirse al endpoint OIDC Campus.
-3. Para DOCENTE, ESTUDIANTE y ENCARGADO, confirmar con el grupo 1/3 el
-   identificador local y el `sub` correspondiente, y asegurar que cada persona
-   exista como titular con una cuenta local activa del rol esperado. Después
-   ejecutar el script privado completo; no se auto-crean titulares ni se
-   cambian roles.
-4. Si la cuenta administrativa falla en Campus o vuelve a fallar en el
-   callback, registrar el mensaje de error sin compartir contraseñas ni tokens.
+1. Instalar `deploy/certs/campus-ca.crt` en el almacén de confianza del
+   navegador que realizará el login. Esta CA es para el IdP Campus; la CA
+   `deploy/certs/mkcert-rootCA.pem` y `Instalar-Certificado-App.bat` solo
+   corresponden al certificado directo de nuestra app por IP.
+2. Probar la URL oficial `https://registro.campus.dpdns.org:8443/`. Tras
+   cerrar sesión, usar **Probar con otra cuenta**; la pantalla debe volver al
+   formulario Campus y no quedarse reutilizando la cuenta anterior.
+3. Si aparece `403` después de `token_verified`, revisar en la BD la cuenta
+   activa que coincida por `issuer + sub` y que el rol del token coincida con
+   el rol local. No insertar `sub` ni secretos en un documento o un log.
+4. Renovar la CA Campus antes de su vencimiento (22-dic-2026) y actualizar
+   el archivo montado en los tres nodos. Volver a comprobar JWKS, Catálogos y
+   un inicio/cierre OIDC después del cambio.
 
 La configuración del cliente está en `deploy/env/.env`; no usar el perfil
-Keycloak local `tpi115` para el despliegue Campus. BIBLIOTECA permanece REAL y
-CATALOGOS se añade a `INTEGRACION_MODO_REAL`; Colecturía e INT-06 conservan su
-modo actual.
+Keycloak local `tpi115` para el despliegue INTERNET. BIBLIOTECA y CATALOGOS
+permanecen en `INTEGRACION_MODO_REAL`; Colecturía e INT-06 conservan su modo
+actual. El respaldo INTRANET se activa con `deploy/env/.env.intranet-backup` y
+el override que levanta el perfil `idp`.

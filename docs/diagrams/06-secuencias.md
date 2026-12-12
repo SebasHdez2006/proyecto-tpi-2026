@@ -10,7 +10,7 @@
 sequenceDiagram
     autonumber
     participant N as Navegador (PWA)
-    participant I as IdP OIDC<br/>(Keycloak / campus)
+    participant I as IdP OIDC<br/>(Campus INTERNET / Keycloak backup INTRANET)
     participant G as Nginx
     participant A as Backend (appN)
     participant R as Redis

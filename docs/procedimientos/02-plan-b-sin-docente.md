@@ -6,24 +6,28 @@
 
 > **✅ SUPERADO (dic-2026)**: el docente **sí asignó** la ruta
 > `https://registro.campus.dpdns.org:8443` (proxy del ecosistema con cert
-> válido, verificado e2e) — este Plan B quedó como **respaldo histórico**:
+> válido, verificado e2e) y habilitó el IdP OIDC Campus. Este Plan B quedó como **respaldo histórico**:
 > las opciones 1–3 son las que permitieron llegar hasta aquí sin él y
 > siguen siendo útiles si el proxy cae (fallback directo
-> `https://10.77.2.10:9443`). Lo que sigue pendiente del docente: client
-> OIDC en realm `campus` e integración con APIs reales.
+> `https://10.77.2.10:9443`). Lo que sigue pendiente para pasar a
+> `PRODUCCION` es completar las APIs reales restantes; las cuatro cuentas
+> Campus de prueba ya están vinculadas por `issuer + sub`.
 > Estado actual en `05-entornos-intranet-internet.md` y `12-acceso-app.md`.
 
 ## 0. Qué ya funciona sin nada del docente
 
-El sistema **ya está desplegado y funcional** en `https://10.77.2.10:9443`:
+El sistema **ya está desplegado y funcional** en la URL oficial
+`https://registro.campus.dpdns.org:8443` y en el fallback directo
+`https://10.77.2.10:9443`:
 
 - Balanceo app1/2/3, Redis+Postgres, PWA instalable.
-- Login STUB completo (todo el flujo real menos la firma del IdP).
+- Login OIDC Campus activo; Keycloak local queda solo como respaldo INTRANET.
 - APIs de servicio para otros equipos (Bearer `svc_...`).
 - Todas las vistas y trámites.
 
-**Lo único que falta sin el docente**: certificado válido (sin advertencia
-del navegador), dominio `campus.dpdns.org`, y login con el IdP institucional.
+La instalación del CA Campus en el navegador es necesaria para que el
+acceso al IdP por su IP no quede bloqueado por la validación TLS. El CA
+mkcert de la aplicación solo aplica al fallback directo `:9443`.
 
 > **✅ ESTADO (ejecutado):** las 3 opciones ya están aplicadas —
 > **Opción 1** mkcert (cert en `deploy/certs/`, CA pública en

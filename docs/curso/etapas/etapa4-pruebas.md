@@ -2,6 +2,9 @@
 
 > Estado: **En revisión** — cubre lo implementado; la carga completa y la
 > prueba inter-grupos formal quedan para la ventana de pruebas VPN.
+> La fila de OIDC conserva el estado de esta etapa histórica: actualmente
+> el entorno INTERNET usa el IdP Campus y el respaldo INTRANET usa Keycloak
+> local; ver `docs/evidencias/internet_e2e_20261209.md`.
 > Documentación detallada de cada suite: [`../../tecnico/pruebas.md`](../../tecnico/pruebas.md).
 > Convenciones y simbología: `../../convenciones.md`
 
@@ -16,7 +19,7 @@ Funcionalidades entregadas vs. requisitos (trazabilidad resumida):
 | RF-06 Carné institucional | Emisión, QR firmado HMAC, renovación, verificación pública | ✅ |
 | RF-07 Carta de egresado | Emisión con snapshot, documento imprimible | ✅ |
 | RF-08 Citas de atención | Franjas con cupo atómico, comprobante, cancelación | ✅ |
-| RF-09 Sesión institucional | OIDC BFF + PKCE (STUB activo, REAL pendiente IdP) | ✅ STUB |
+| RF-09 Sesión institucional | OIDC BFF + PKCE (STUB histórico de esta etapa; Campus activo en INTERNET) | ✅ STUB histórico / ✅ Campus verificado |
 | RF-10 RBAC por rol | `exigir_staff/admin`, aislamiento por titular (RN-25) | ✅ |
 | RF-11 APIs para otros equipos | `/estudiantes/...`, `/carnes/.../vigencia` + `clientes_servicio` | ✅ |
 | RNF-01..03 Balanceo 3 nodos | nginx round-robin, stateless + Redis | ✅ |

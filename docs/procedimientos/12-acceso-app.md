@@ -78,9 +78,22 @@ curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"}
 curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # rota app1/app2/app3
 ```
 
-> Detalle: el `iss` de los tokens OIDC sigue siendo el Keycloak **local**
-> (`http://10.77.2.10:8081`) — el IdP del campus realm `campus` está
-> pendiente del docente (proc. `01`).
+> Detalle: en el despliegue oficial el `iss` corresponde al IdP OIDC Campus
+> (`https://10.77.1.10:8444`). El Keycloak local (`:8081`, realm `tpi115`)
+> queda solo como respaldo INTRANET; no es el proveedor del login oficial.
+
+### Login Campus: confianza TLS y cambio de cuenta
+
+El navegador que inicia sesión debe confiar en `deploy/certs/campus-ca.crt`,
+porque el endpoint OIDC Campus usa el certificado de la CA del ecosistema.
+Esto es independiente de `deploy/certs/mkcert-rootCA.pem`, que solo elimina
+la advertencia del certificado directo de nuestra app por IP.
+
+El flujo vigente mantiene la sesión propia en Redis. Al cerrar sesión se
+revoca esa sesión y se eliminan sus cookies; Campus no ofrece logout global.
+Por eso la pantalla muestra **Probar con otra cuenta** y el siguiente inicio
+envía `prompt=login`. Si el callback falla, la app limpia la sesión y permite
+reintentar sin reutilizar el intento anterior.
 
 ## 1b. Acceso directo por IP (fallback dentro de la VPN)
 
@@ -210,12 +223,12 @@ son "la app" pero comparten el acceso:
 |---|---|---|
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | Proxy del ecosistema → `10.77.2.10:9443`. Es la URL oficial |
 | DNS admin Technitium | `https://dns.campus.dpdns.org:5380` | Zona DNS interna |
-| IdP Keycloak campus | `https://idp.campus.dpdns.org:8443` | Realm accesible; falta el cliente OIDC de esta app (hoy login = Keycloak local) |
+| IdP OIDC Campus | `https://10.77.1.10:8444/oidc` | Proveedor activo del login oficial; requiere la CA Campus en el navegador |
 | Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | Cliente INT-02 en REAL; transporte/TLS operativos; evidencia e2e con `EST-001`/`EST-002` histórica, IDs actuales pendientes |
 | Otros sistemas | `colecturia.`, `seminario.`, `asignacion.`, `email.`, `catalogos.` `.campus.dpdns.org:8443` | Resto del ecosistema (tabla del docente) |
 
-Y en local, el perfil `idp` del compose levanta un **Keycloak de pruebas
-YA EN USO** (es el IdP real del login actual):
+Y en modo INTRANET, el perfil `idp` del compose levanta un **Keycloak de
+respaldo** para pruebas locales:
 
 ```sh
 cd deploy
@@ -224,10 +237,9 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile id
 ```
 
 > El Keycloak local mapea **`8081:8080`** (8080 lo ocupa nginx `HTTP_PORT`) y
-> `KC_HOSTNAME=http://10.77.2.10:8081` para que el `iss` sea estable.
-> Usuarios de prueba: `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
-> (claves en `scripts/oidc/keycloak_setup.py`). Verificación:
-> `python scripts/oidc/test_oidc_e2e.py`.
+> `KC_HOSTNAME=http://10.77.2.10:8081` para que el `iss` sea estable. Sus
+> usuarios de prueba y claves solo aplican al respaldo INTRANET; ver
+> `scripts/oidc/keycloak_setup.py` y `secrets/credenciales.md`.
 
 ## 5. Acceso "INTERNET" — estado actual y lo que falta
 
@@ -246,7 +258,7 @@ público mientras el DNS `campus.dpdns.org` solo resuelva dentro de la VPN.
 |---|---|
 | URL pública con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido) |
 | `APP_ENV_MODE=INTERNET` | ✅ activo |
-| IdP OIDC del campus (realm `campus`) | ⏳ falta `client_id`/`secret` del docente — hoy Keycloak local |
+| IdP OIDC Campus | ✅ cliente configurado y cuatro cuentas locales vinculadas por `issuer + sub` |
 | Colecturía e Identidad | ⏳ faltan contratos, URLs y credenciales confirmados; mantenerlos en STUB |
 | Catálogos (INT-07) | ⚠️ cliente REAL activo; falta migrar los códigos de adscripción de la BD al catálogo oficial |
 | Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta confirmación del grupo consumidor |
@@ -278,4 +290,4 @@ público mientras el DNS `campus.dpdns.org` solo resuelva dentro de la VPN.
 - **Quiero probar la app en mi teléfono** → VPN en el teléfono → URL oficial → instalar PWA
 - **Quiero desarrollar el frontend contra datos reales** → `VITE_API_BASE=https://registro.campus.dpdns.org:8443/api/v1 npm run dev` (o la directa `:9443`)
 - **Quiero la API cruda / tests de carga** → override `.dev.yml` → `http://localhost:8001`, o k6 contra la URL oficial
-- **Quiero el IdP del campus (realm `campus`)** → pendiente del docente — hoy el login usa el Keycloak local `:8081` (proc. `01`)
+- **Quiero el IdP Campus** → abrir la URL oficial con la CA Campus confiada; el login ya usa el endpoint OIDC Campus. Para el respaldo local, activar el perfil `idp` y usar la configuración INTRANET.

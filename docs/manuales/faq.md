@@ -55,10 +55,12 @@ inicio". Requiere HTTPS válido (por eso el cert debe aceptarse primero).
 ## 2. Uso de la app
 
 **¿Con qué usuario entro?**
-Con OIDC (Keycloak local): `oidc.estudiante`, `oidc.encargado`,
-`oidc.admin` — claves en `secrets/credenciales.md`. En modo STUB (sin
-IdP) vale cualquier identificador registrado (`estudiante_test`,
-`admin_test`, `ST24001`…). → [usuario.md](usuario.md) §1
+Con OIDC Campus, usando uno de los cuatro correos institucionales asignados
+por el grupo 1/3. La app valida el par `issuer + sub` contra una cuenta local
+activa y su rol. Los datos privados están en
+`secrets/identidad-campus-grupo1-3/`. En modo STUB (sin IdP) vale un
+identificador registrado (`estudiante_test`, `admin_test`, `ST24001`…). →
+[usuario.md](usuario.md) §1
 
 **"Sesión expirada" — ¿qué hago?**
 La sesión dura 8 h o hasta cerrar sesión. Vuelve a iniciar sesión; si
@@ -150,9 +152,16 @@ Redis. `redis-cli ping` dentro del contenedor. →
 [despliegue.md](despliegue.md) §10
 
 **Login siempre falla con 403.**
-La cuenta `sub` del IdP no existe o está inactiva en `cuentas`. En
-Keycloak local corre el sync del monitor/seed; verifica `cuentas` en la
-BD. → [06-emergencias.md](../procedimientos/06-emergencias.md) §4
+El IdP sí pudo validar el token, pero no encontró una cuenta Campus activa que
+coincida por `issuer + sub`, o el rol no coincide. Verifica también que la
+cuenta tenga titular activo cuando el rol lo exige. No copies `sub` ni
+secretos a logs. → [06-emergencias.md](../procedimientos/06-emergencias.md) §4
+
+**Cerré sesión y no puedo entrar con otra cuenta.**
+Pulsa **Probar con otra cuenta**. El cierre limpia las cookies locales y el
+siguiente inicio envía `prompt=login`; Campus no ofrece logout global. Si la
+pantalla no cambia, recarga la URL oficial y verifica la CA Campus en el
+navegador. → [usuario.md](usuario.md) §1
 
 **¿Cómo restauro la BD?**
 Dump con `pg_dump` → restore con `pg_restore`/`psql`. Los datos de

@@ -46,8 +46,8 @@ flowchart LR
     subgraph internet["INTERNET — ACTIVO (PRUEBAS, dic-2026)"]
         N1["registro.campus.dpdns.org:8443<br/>proxy ecosistema → :9443"]
         N2["cert Let's Encrypt *.campus.dpdns.org"]
-        N3["IdP: Keycloak local (campus pendiente)"]
-        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRUEBAS<br/>INTEGRACION_MODO=STUB+BIBLIOTECA"]
+        N3["IdP: Campus OIDC activo<br/>CA Campus en navegador"]
+        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRUEBAS<br/>STUB + BIBLIOTECA/CATALOGOS REAL"]
     end
     intranet -.->|"mismo código,<br/>solo cambian .env + compose"| internet
 ```
@@ -71,9 +71,9 @@ AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
 AUTH_ISSUER=http://10.77.2.10:8081/realms/tpi115   # = KC_HOSTNAME del IdP local
 ```
 
-> El IdP es el **Keycloak local** (perfil `idp`, `:8081`); el campus
-> `idp.campus.dpdns.org` queda como destino final cuando el docente entregue
-> el `client_id`/`secret` (proc. `01`).
+> El IdP de este respaldo es el **Keycloak local** (perfil `idp`, `:8081`).
+> No se utiliza para el acceso oficial INTERNET, que apunta al IdP Campus
+> configurado en `10.77.1.10:8444/oidc`.
 
 ### Qué implica INTRANET en el código
 
@@ -104,8 +104,9 @@ INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS
 BIBLIOTECA_API_URL=https://biblioteca.campus.dpdns.org:8443/api/v1
                                 # (la URL por IP 10.77.4.10:9443 falla verify TLS)
 CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
-# AUTH_*/IDENTIDAD_* siguen apuntando al Keycloak local (realm tpi115);
-# el cliente OIDC del realm campus es lo único pendiente del docente.
+AUTH_ISSUER=https://10.77.1.10:8444
+IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
+# La CA Campus se monta en /run/certs/campus-ca.crt en app1/2/3.
 ```
 
 ### Qué falta para INTERNET completo (`PRODUCCION` + `REAL`)
@@ -114,7 +115,7 @@ CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
 |---|---|
 | Cookies `Secure` + verify TLS | ✅ activo (`APP_ENV_MODE=INTERNET`) |
 | Cert público válido | ✅ lo pone el proxy (`*.campus.dpdns.org`) |
-| IdP OIDC real del campus | ⏳ pendiente `client_id`/`secret` en realm `campus` (hoy Keycloak local) |
+| IdP OIDC Campus | ✅ activo; cuatro cuentas locales vinculadas por `issuer + sub` |
 | Colecturía e Identidad | ⏳ faltan contrato, URL y credencial; mantener en STUB hasta completar integración |
 | Catálogos (INT-07) | ⚠️ cliente REAL activo y jerarquía consultable; los códigos de adscripción actuales de la BD no coinciden con el catálogo oficial y requieren migración |
 | Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta que el grupo consumidor confirme la integración |
@@ -136,7 +137,7 @@ CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
 |---|---|---|---|
 | URL | `https://10.77.2.10:9443` | `https://registro.campus.dpdns.org:8443/` (vía proxy) | misma ruta pública |
 | Cert | autofirmado / mkcert / CA interna | Let's Encrypt `*.campus.dpdns.org` (lo pone el proxy) | igual |
-| Login | OIDC Keycloak local (`:8081`) | OIDC Keycloak local (`:8081`) | OIDC realm `campus` obligatorio |
+| Login | OIDC Keycloak local (`:8081`) | OIDC Campus (`10.77.1.10:8444`) | OIDC Campus publicado |
 | Cookies `Secure` | off | **on** | on |
 | TLS saliente verify | off (CA interna) | **on** | on |
 | Colecturía/Biblioteca | STUB + BIBLIOTECA REAL por IP | STUB + BIBLIOTECA REAL por dominio campus | todo REAL |
@@ -154,9 +155,9 @@ cp env/.env env/.env.intranet-backup     # respaldo (ya existe)
 # APP_FQDN=registro.campus.dpdns.org, BIBLIOTECA_API_URL por dominio campus,
 # CORS_ALLOWED_ORIGINS con la URL pública
 docker compose up -d app1 app2 app3      # recrear apps (leen env_file)
-# En Keycloak local: agregar redirect URIs https://registro.campus.dpdns.org:8443/*
-# y https://registro.campus.dpdns.org/* al cliente carne-pwa (Admin API)
-# Corregir cuentas.sub si el realm se recreó (los UUID del IdP deben coincidir)
+# El IdP activo es Campus: validar con el responsable del IdP las redirect URIs
+# oficiales/fallback y conservar la vinculación privada de cuentas por issuer+sub.
+# No actualizar el realm Keycloak local para resolver un fallo del entorno INTERNET.
 ```
 
 > No hizo falta `docker-compose.internet.yml` ni certs propios: el proxy

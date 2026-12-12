@@ -23,12 +23,22 @@
   que reenvía a nuestro nginx `:9443`; `deploy/certs/` sigue siendo el cert
   interno (autofirmado si faltan; mkcert recomendado) para el acceso directo
   por IP dentro de la VPN.
-- Estado actual (dic-2026): `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`
-  activos tras el proxy `registro.campus.dpdns.org:8443` (verificado e2e:
-  login OIDC + cookies Secure + sesión distribuida). Respaldo INTRANET en
-  `deploy/env/.env.intranet-backup`. IdP sigue siendo el Keycloak local
-  (`:8081`, realm `tpi115`); el cliente OIDC del realm `campus` sigue
-  pendiente del docente.
+- Estado actual (11-dic-2026): `APP_ENV_MODE=INTERNET` +
+  `APP_ENTORNO=PRUEBAS` activos tras el proxy
+  `registro.campus.dpdns.org:8443`. El login usa el IdP OIDC Campus, valida
+  `issuer + sub` contra las cuentas locales y tiene vinculadas las cuatro
+  cuentas activas del grupo 1/3 (ADMINISTRADOR, DOCENTE, ENCARGADO y
+  ESTUDIANTE). Los `sub` y secretos permanecen en `secrets/`/configuración
+  privada. El Keycloak local (`:8081`, realm `tpi115`) queda únicamente como
+  respaldo INTRANET en `deploy/env/.env.intranet-backup`.
+- Flujo de sesión vigente: el cierre revoca la sesión Redis y limpia las
+  cookies locales; Campus no ofrece logout global, por lo que el siguiente
+  intento con "otra cuenta" usa `prompt=login`. Si el callback OIDC falla,
+  la app limpia la sesión y permite reintentar.
+- Certificados: la URL oficial usa el certificado público del proxy. La CA
+  `deploy/certs/campus-ca.crt` es necesaria para que el navegador confíe en
+  el IdP Campus; `scripts/windows/Instalar-Certificado-App.bat` instala solo
+  la CA mkcert del certificado directo de la app.
 - Verificación rápida: `curl -k https://localhost/api/v1/info` debe rotar
   `node_id` entre app1/app2/app3; `/api/v1/session` mantiene el contador
   aunque responda otro nodo. URL pública del ecosistema (proxy reverso del

@@ -223,10 +223,17 @@ JWT; nuestra API solo valida.
 **Para qué se usa.** Login institucional real cuando el IdP esté disponible;
 hoy el STUB permite probar todo el flujo sin él.
 
-**Estado.** El modo activo `INTERNET`+`PRUEBAS` usa el Keycloak local
-(`:8081`, realm `tpi115`) para el login OIDC. El IdP del campus es accesible,
-pero el cliente de esta app en realm `campus` y sus credenciales siguen
-pendientes del docente — ver [`integraciones.md`](integraciones.md).
+**Estado.** El modo activo `INTERNET`+`PRUEBAS` usa el IdP OIDC Campus
+(`https://10.77.1.10:8444/oidc`) para el login. Las cuatro cuentas activas del
+grupo 1/3 están vinculadas por `issuer + sub` a cuentas locales con los roles
+ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE. El Keycloak local (`:8081`,
+realm `tpi115`) queda como respaldo INTRANET — ver
+[`integraciones.md`](integraciones.md).
+
+Campus no ofrece refresh token ni logout global. El cierre revoca la sesión
+Redis y limpia cookies; el siguiente intento con otra cuenta añade
+`prompt=login`. La CA del IdP (`deploy/certs/campus-ca.crt`) es distinta de
+la CA mkcert utilizada por el certificado directo de nginx.
 
 ## 8. Integraciones externas — STUB / REAL
 

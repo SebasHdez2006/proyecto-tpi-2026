@@ -4,8 +4,14 @@
 mediante el dominio oficial del ecosistema. La evidencia e2e disponible es
 histórica (dic-2026); los identificadores usados entonces deben reconfirmarse
 antes de una nueva demo.
-Colecturía e Identidad permanecen en STUB hasta confirmar sus contratos, URLs,
-credenciales y disponibilidad. Catálogos está habilitado en REAL para leer la
+> El acceso OIDC Campus (INT-04/INT-09) ya está activo en INTERNET: el issuer
+> operativo es `https://10.77.1.10:8444`, la aplicación usa `client_secret_basic`
+> y hay cuatro cuentas de prueba vinculadas por `issuer + sub`. Keycloak local
+> solo queda como respaldo INTRANET. La API de cuentas INT-06 todavía depende
+> del contrato del grupo 1/3 y no debe confundirse con el login OIDC.
+Colecturía y la API de cuentas de Identidad permanecen en STUB hasta confirmar
+sus contratos, URLs, credenciales y disponibilidad. El login OIDC no está en
+STUB. Catálogos está habilitado en REAL para leer la
 jerarquía; la migración de códigos de adscripción de la BD sigue pendiente.
 Proceso de grado debe confirmar
 el consumo de nuestras APIs ofrecidas (INT-05); no es una API que este sistema
@@ -51,37 +57,30 @@ consumen. La correspondencia según el diseño (documento de diseño §3.4.1.4):
 
 ### 1.2 Entregables del Grupo 1 y 3 — Identidad y Catálogos
 
-Es la integración más crítica: sin ella no hay login real (INT-04/09), no hay
-altas/bajas de cuentas (INT-06) y no se validan adscripciones (INT-07).
+Es la integración más crítica para mantener el acceso institucional y las
+operaciones dependientes de Identidad. El login Campus (INT-04/09) ya está
+activo; las altas/bajas de cuentas (INT-06) y la validación de adscripciones
+(INT-07) siguen sujetas a sus contratos específicos.
 
-**A. Proveedor OIDC (INT-04 / INT-09)** — lo que deben entregarnos:
+**A. Proveedor OIDC (INT-04 / INT-09)** — estado actual y mantenimiento:
 
-- [ ] **Issuer URL** del realm/tenant OIDC (ej. `https://idp.campus…/realms/ues`).
-- [ ] **URL de claves públicas JWKS** (ej. `…/certs` o `…/jwks.json`). En docker
-      puede ser la URL **interna**; el backend la consulta directo.
-- [ ] **Audience** que deben llevar los access tokens (ej. `carne-api`).
-- [ ] **Cliente OIDC confidencial registrado para esta app**: `client_id` +
-      `client_secret`. El secreto lo generamos/registramos con ellos y viaja
-      solo en `.env`.
-- [ ] **Redirect URIs registradas** en ese cliente: la URL pública de la app
-      (`https://registro.campus.dpdns.org:8443/` oficial, o
-      `https://10.77.2.10:9443/` fallback).
-- [ ] **URL del endpoint de autorización** completa (la que el frontend abre
-      en el navegador, ej. `…/protocol/openid-connect/auth`).
-- [ ] Confirmación de que el `/token` endpoint responde al grant
-      `authorization_code` con `code_verifier` (PKCE S256) y acepta
-      `client_secret_post` (form params — es lo que enviamos).
-- [ ] **Claims del JWT**: `sub` (obligatorio, estable por persona), `jti`
+- [x] **Issuer URL** Campus: `https://10.77.1.10:8444`.
+- [x] **JWKS, audience y cliente confidencial**: valores cargados en los
+      `.env` privados; no copiar `client_id`, `client_secret`, URL JWKS
+      privada ni `sub` a documentación versionada.
+- [x] **Redirect URIs** para la URL oficial y el fallback directo, registradas
+      en el cliente Campus según la configuración vigente.
+- [x] **Flujo authorization code + PKCE S256**: el backend canjea con
+      `client_secret_basic`.
+- [x] **Claims del JWT**: `sub` (obligatorio, estable por persona), `jti`
       (recomendado, para revocación), `aud`, `iss`, `exp`. `rol`/`role` es
       **opcional**: si no lo emiten, el rol sale de nuestra tabla `cuentas`
       (fuente de verdad local). Claim `sid` opcional.
-- [ ] Soporte de **refresh token** (el backend lo guarda en cookie `carne_rt`
-      y lo devuelve al navegador en renovaciones).
-- [ ] **Endpoint de logout** tipo RP-Initiated (`…/logout?client_id=…&
-      id_token_hint=…&post_logout_redirect_uri=…`) — si no existe, el cierre
-      de sesión local funciona igual, solo no cierra la sesión SSO del IdP.
-- [ ] Datos de prueba: al menos un usuario por rol (ESTUDIANTE/DOCENTE/
-      EMPLEADO) con su `sub` conocido.
+- [x] **Sin refresh token ni logout global** en el contrato actual: el cierre
+      de sesión local revoca Redis, limpia cookies y el siguiente intento usa
+      `prompt=login` para permitir otra cuenta.
+- [x] **Datos de prueba**: una cuenta activa por rol en los archivos privados
+      (`ADMINISTRADOR`, `DOCENTE`, `ENCARGADO`, `ESTUDIANTE`).
 
 **B. API REST de cuentas (INT-06)** — contrato en §3.2:
 
@@ -184,9 +183,12 @@ Biblioteca, Proceso de grado) hay que entregarles:
 
 Por defecto, `INTEGRACION_MODO` es **global**: al ponerlo en `REAL` se exigen
 todas las URLs reales. Para habilitar integraciones gradualmente, la excepción
-`INTEGRACION_MODO_REAL` activa servicios individuales; actualmente se usa para
-Biblioteca. En ambos modos, una URL o credencial faltante hace que el endpoint
-correspondiente falle de forma explícita (`503`).
+`INTEGRACION_MODO_REAL` activa servicios individuales. El perfil de PRUEBAS
+vigente mantiene REAL solo para Biblioteca y Catálogos; Colecturía e
+Identidad–cuentas siguen en STUB, de modo que el sistema funciona sin depender
+de los proveedores que aún no están disponibles. En ambos modos, una URL o
+credencial faltante hace que el endpoint REAL correspondiente falle de forma
+explícita (`503`).
 
 **Excepción — activación por servicio** (`INTEGRACION_MODO_REAL`, dic-2026):
 como cada grupo publica su API en momentos distintos, una lista separada por
@@ -492,7 +494,7 @@ Errores: timeout/caída/JSON inválido → `503 ERR_COLECTURIA_NO_DISPONIBLE`
 (equivalente al escenario `timeout` del stub). En la pantalla de elegibilidad
 un 503 se muestra como `disponible: false`, no tumba la vista (RN-08).
 
-### 3.5 Multas Biblioteca (INT-02) — cliente REAL configurado; prueba funcional pendiente
+### 3.5 Multas Biblioteca (INT-02) — cliente REAL configurado; prueba vigente pendiente de reconfirmación
 
 `externals.multas_biblioteca` (~línea 256). Llamada GET — la configuración
 vigente apunta a `https://biblioteca.campus.dpdns.org:8443/api/v1` (grupo 4);
@@ -617,20 +619,20 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 
 ### Fase 1 — Identidad OIDC (Grupo 1 y 3)
 
-1. **Pedir al grupo** la lista A de §1.2: issuer, JWKS, audience, cliente
-   confidencial (o que lo registren), redirect URIs, URL de autorización,
-   confirmación de claims y logout.
-2. **Anotar en `secrets/credenciales.md`**: issuer, JWKS, client_id (el secret
-   también, marcado como secreto).
+1. **Si cambia el IdP**, coordinar con el grupo 1/3 la lista A de §1.2 y
+   actualizar únicamente los archivos privados: issuer, JWKS, audience,
+   cliente confidencial, redirect URIs y claims.
+2. **Mantener en `secrets/credenciales.md`** los valores privados; nunca
+   copiarlos a este manual ni a otro archivo versionado.
 3. **Llenar `deploy/env/.env`** (backend):
    ```
-   AUTH_ISSUER=https://idp.campus…/realms/ues
-   AUTH_JWKS_URL=https://idp.campus…/protocol/openid-connect/certs
-   AUTH_AUDIENCE=carne-api
-   AUTH_CLIENT_ID=carne-pwa
+   AUTH_ISSUER=https://10.77.1.10:8444
+   AUTH_JWKS_URL=<valor privado configurado>
+   AUTH_AUDIENCE=<valor privado configurado>
+   AUTH_CLIENT_ID=<valor privado configurado>
    AUTH_CLIENT_SECRET=<secreto que nos dieron>
    AUTH_REDIRECT_URI=            # vacío = location.origin
-   IDENTIDAD_API_URL=https://idp.campus…/realms/ues/protocol/openid-connect
+   IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
    ```
    > `IDENTIDAD_API_URL` es la **base que contiene `/token`**: el backend hace
    > `POST {IDENTIDAD_API_URL}/token`. Para Keycloak es
@@ -638,8 +640,8 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 4. **Llenar las `VITE_IDP_*`** en **`deploy/.env`** (el de interpolación de
    compose, NO `env/.env` — ese es el env_file de los contenedores):
    ```
-   VITE_IDP_AUTHORIZE_URL=https://idp.campus…/protocol/openid-connect/auth
-   VITE_IDP_CLIENT_ID=carne-pwa
+   VITE_IDP_AUTHORIZE_URL=<valor privado configurado>
+   VITE_IDP_CLIENT_ID=<valor privado configurado>
    VITE_IDP_REDIRECT_URI=        # vacío = location.origin
    ```
 5. **Levantar con rebuild del frontend** (los `VITE_*` van horneados):
@@ -647,7 +649,8 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
    cd deploy && docker compose up -d --build
    ```
 6. **Verificar**: login real desde la PWA → `GET /api/v1/sesion/actual` debe
-   responder con el `sub` del IdP; logout debe devolver `idp_logout_url`.
+   responder con la cuenta vinculada; logout debe limpiar la sesión local y
+   permitir reintentar con el mismo u otro correo mediante `prompt=login`.
 7. **Sincronizar `sub`s**: si sus `sub` no coinciden con `cuentas.sub`
    sembrados, cargar el mapeo con `OIDC_CUENTAS_JSON` al re-sembrar, o crear
    las cuentas por el flujo INT-06 (que ya las registra con el `sub` real).

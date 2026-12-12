@@ -4,8 +4,9 @@
 
 ## Contexto
 
-La autenticación es delegada a un **proveedor OIDC** (Keycloak local en
-intranet; el IdP del campus en internet). La PWA es un SPA en el navegador:
+La autenticación es delegada a un **proveedor OIDC**. En el despliegue vigente
+INTERNET el proveedor es Campus; Keycloak local se conserva como respaldo
+INTRANET. La PWA es un SPA en el navegador:
 no puede custodiar `client_secret` ni tokens de forma segura.
 
 ## Decisión
@@ -15,14 +16,15 @@ Patrón **Backend-for-Frontend**:
 1. El frontend redirige al IdP con `response_type=code` + **PKCE S256** +
    `state`.
 2. El backend (`POST /api/v1/sesion`) canjea el `code` en `/token` con
-   `client_secret` + `redirect_uri` — el secreto **nunca** llega al
+   `client_secret_basic` + `redirect_uri` — el secreto **nunca** llega al
    navegador.
-3. El backend crea la **sesión propia en Redis** (cookie opaca) y guarda
-   el refresh token en cookie `carne_rt`; los access tokens del IdP se
-   validan por JWKS/`iss`/`aud`/`jti`.
+3. El backend crea la **sesión propia en Redis** (cookie opaca). Los access
+   tokens del IdP se validan por JWKS/`iss`/`aud`/`jti`; `carne_rt` solo existe
+   cuando el proveedor entrega refresh token.
 4. Logout = `POST /sesion/cierre` → borra sesión Redis + revoca `jti` +
-   devuelve `idp_logout_url` (RP-Initiated Logout con `id_token_hint`
-   guardado en la sesión, nunca expuesto al navegador).
+   elimina cookies locales. Si el proveedor ofrece RP-Initiated Logout puede
+   devolver `idp_logout_url`; Campus no lo ofrece, por lo que el siguiente
+   login con otra cuenta usa `prompt=login`.
 
 En modo STUB (sin IdP, solo DESARROLLO/PRUEBAS) el "código" es el
 identificador del titular y el backend firma un JWT HS256 de desarrollo.

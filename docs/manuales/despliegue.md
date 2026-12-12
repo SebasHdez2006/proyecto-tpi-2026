@@ -47,7 +47,7 @@ flowchart TB
             A1["app1:8000"] --- A2["app2:8000"] --- A3["app3:8000"]
             RDS[("redis:6379")]
             PG[("postgres:5432")]
-            KC["keycloak:8080<br/>perfil idp, opcional"]
+            KC["keycloak:8080<br/>perfil idp, respaldo INTRANET"]
         end
         VOL[("volúmenes:<br/>postgres-data · redis-data")]
     end
@@ -57,15 +57,22 @@ flowchart TB
     A1 & A2 & A3 --> PG
     PG -.->|"persiste"| VOL
     RDS -.->|"persiste"| VOL
-    A1 & A2 & A3 -.->|"canje OIDC"| KC
+    CAMPUS(("IdP OIDC Campus<br/>10.77.1.10:8444/oidc"))
+    A1 & A2 & A3 -.->|"canje OIDC oficial"| CAMPUS
+    A1 & A2 & A3 -.->|"respaldo INTRANET"| KC
 ```
 
 ## 3. Puesta en marcha
 
+> **Entorno activo:** conservar `deploy/env/.env` privado con la configuración
+> `INTERNET`+`PRUEBAS` y el IdP Campus. No copiar encima la plantilla
+> `.env.intranet`/`.env.internet` sin comparar antes; el respaldo INTRANET está
+> en `deploy/env/.env.intranet-backup`.
+
 ```sh
 cd deploy
-cp env/.env.intranet env/.env      # o .env.internet — ajustar valores
 # deploy/.env ya debe tener HTTP_PORT=8080, HTTPS_PORT=9443, DOMAIN=<fqdn>
+# deploy/env/.env ya debe contener los valores privados del entorno elegido
 docker compose up -d --build
 ```
 
@@ -120,9 +127,9 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 | `DATABASE_URL` | `postgresql+psycopg://app_user:***@postgres:5432/tpi115` | Conexión app→BD |
 | `REDIS_URL` | `redis://redis:6379/0` | Sesiones + rate limit |
 | `INTEGRACION_MODO` | `STUB` | `REAL` para llamar APIs verdaderas |
-| `INTEGRACION_MODO_REAL` | `BIBLIOTECA` | Servicios en REAL aunque el modo global sea STUB (integración gradual por grupo) |
+| `INTEGRACION_MODO_REAL` | `BIBLIOTECA,CATALOGOS` | Servicios en REAL aunque el modo global sea STUB (integración gradual por grupo) |
 | `BIBLIOTECA_API_URL` | `https://biblioteca.campus.dpdns.org:8443/api/v1` | En INTERNET la URL por IP `10.77.4.10:9443` falla verify TLS — usar siempre el dominio del ecosistema |
-| `IDENTIDAD_API_URL` / `AUTH_*` | Keycloak local (`:8081`, realm `tpi115`) | IdP OIDC real — realm `campus` pendiente docente (proc. 01) |
+| `IDENTIDAD_API_URL` / `AUTH_*` | IdP OIDC Campus (`https://10.77.1.10:8444/oidc`) | Cliente activo; cuatro cuentas locales vinculadas por `issuer + sub` |
 | `COLECTURIA/CATALOGOS/PROCESO_GRADO_API_*` | vacío | URLs/tokens de sistemas reales |
 | `CORS_ALLOWED_ORIGINS` | incluye `https://registro.campus.dpdns.org:8443` + IPs de respaldo | Orígenes permitidos |
 | `FOTO_MAX_MB`, `RATE_*`, `CARNE_*`, `ARANCEL_*` | defaults | Reglas de negocio |
@@ -170,11 +177,13 @@ curl -k https://localhost:9443/api/v1/health
 ```sh
 cd deploy
 git pull                            # o copiar los cambios
-docker compose up -d --build        # reconstruye y recrea en ~1-3 min
+docker compose build --parallel app1 app2 app3 nginx
+docker compose up -d --no-deps app1 app2 app3 nginx
 ```
 
-- **Frontend/backend**: rebuild de imagen; downtime de segundos. Los datos
-  persisten.
+- **Frontend/backend**: rebuild de las imágenes propias de app1/app2/app3 y
+  de nginx (el frontend queda horneado en nginx); downtime de segundos. Los
+  datos persisten.
 - **`stubs_map.json`**: se actualiza sin rebuild (volumen montado).
 - **Esquema de BD**: después de desplegar código con una migración nueva,
   ejecutar `python scripts/ops.py migrate` (o `alembic upgrade head` dentro
@@ -223,6 +232,6 @@ cambia al reconectar la VPN.
 - [ ] `curl -k https://localhost:9443/api/v1/info` → rota `app1/app2/app3`
 - [ ] `curl -k https://localhost:9443/api/v1/health` → `{"status":"ok"}`
 - [ ] `curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/` → `:9443`
-- [ ] Login OIDC funciona (`oidc.estudiante` → expediente OIDCEST01; claves en `secrets/credenciales.md` §4); STUB solo si `IDENTIDAD_API_URL` vacío
+- [ ] Navegador confía en `deploy/certs/campus-ca.crt` y el login OIDC Campus funciona con las cuentas disponibles; STUB solo si `IDENTIDAD_API_URL` está vacío
 - [ ] PWA instala y `sw.js`/`manifest` responden 200
 - [ ] Desde otro equipo VPN: `https://registro.campus.dpdns.org:8443` accesible (oficial) y `https://10.77.2.10:9443` (directa)

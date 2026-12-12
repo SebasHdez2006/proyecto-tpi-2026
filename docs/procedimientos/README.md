@@ -45,7 +45,7 @@
 | IP del equipo | `10.77.2.10` (verificar con `ipconfig` tras reconectar VPN) |
 | Puerto HTTP (redirect) | `8080` |
 | Puerto HTTPS (app) | `9443` |
-| Login OIDC (Keycloak `tpi115`) | `oidc.estudiante` / `oidc.encargado` / `oidc.admin` — claves en `secrets/credenciales.md` §4 |
+| Login OIDC Campus | Cuatro cuentas institucionales del grupo 1/3; correos y `sub` en `secrets/identidad-campus-grupo1-3/` |
 | Login STUB (solo si `IDENTIDAD_API_URL` vacío) | `estudiante_test`, `docente_test`, `empleado_test`, `encargado_test`, `admin_test`, `staff_test` o cualquier identificador `ST24001`…`EG24xxx` |
 | Admin del hub VPN | en `secrets/credenciales.md` §2 (vpncmd, hub `HUB_GRUPO2`) |
 | Servidor VPN | `vpn-ues.vpnazure.net:443` |

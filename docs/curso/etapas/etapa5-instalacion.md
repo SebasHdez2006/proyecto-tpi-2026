@@ -4,9 +4,11 @@
 > **Actualización dic-2026**: la app corre hoy en `APP_ENV_MODE=INTERNET` +
 > `APP_ENTORNO=PRUEBAS` detrás de la ruta oficial
 > `https://registro.campus.dpdns.org:8443` (proxy del ecosistema →
-> `10.77.2.10:9443`, cert wildcard Let's Encrypt válido, login OIDC
-> verificado e2e). Lo que sigue "pendiente docente" es el client OIDC en
-> realm `campus` y las APIs reales — ver `../../procedimientos/05-entornos-intranet-internet.md`.
+> `10.77.2.10:9443`, cert wildcard Let's Encrypt válido. El cliente OIDC
+> Campus y las cuatro vinculaciones locales están activas; la prueba
+> interactiva requiere que el navegador confíe en `campus-ca.crt`. Lo que
+> sigue pendiente son las APIs reales restantes — ver
+> `../../procedimientos/05-entornos-intranet-internet.md`.
 > Procedimiento general: [`../../manuales/despliegue.md`](../../manuales/despliegue.md) ·
 > Registro del despliegue VPN: [`../../vpn/DESPLIEGUE-VPN.md`](../../vpn/DESPLIEGUE-VPN.md).
 > Convenciones y simbología: `../../convenciones.md`
@@ -21,7 +23,7 @@
 - **Esquema y datos**: `database/schema/schema_v2.sql` (idempotente) +
   `database/seed/seed_data_v2.py` (`APP_ENTORNO=PRUEBAS`).
 
-## 2. Despliegue realizado — modo INTRANET (VPN del grupo)
+## 2. Despliegue histórico — modo INTRANET (respaldo VPN del grupo)
 
 El despliegue efectivo fue en modo intranet/VPN. Procedimiento:
 
@@ -67,7 +69,7 @@ flowchart LR
     subgraph vpn["VPN HUB_GRUPO2 — 10.77.2.x"]
         USR["Estudiantes / staff<br/>g2_* → DHCP .100–.200"]
     end
-    subgraph srv["Equipo coordinador — 10.77.2.100"]
+    subgraph srv["Equipo coordinador — 10.77.2.10"]
         KC["keycloak :8081<br/>(perfil idp, opcional)"]
         NGX["nginx :9443 TLS<br/>:8080 → redirect"]
         subgraph st["red backend"]
@@ -86,11 +88,13 @@ flowchart LR
     RDS -.-> VOL
 ```
 
-## 3. Despliegue modo INTERNET (referencia, no usado aún)
+## 3. Despliegue modo INTERNET (activo)
 
 ```sh
-cp deploy/env/.env.internet deploy/env/.env
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.internet.yml up -d --build
+# La configuración activa está en deploy/env/.env (privada); no sobrescribirla
+# con la plantilla pública. Si se requiere recuperar la plantilla, comparar
+# primero contra deploy/env/.env.internet y conservar los valores del entorno.
+docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 - Certificados Let's Encrypt en `deploy/certs/` (ver `deploy/certs/README.md`).
@@ -110,9 +114,9 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.intranet.ym
 ## 5. Verificación post-despliegue (checklist real ejecutado)
 
 ```sh
-curl -k https://10.77.2.100:9443/api/v1/info     # node_id rota app1/app2/app3
-curl -k https://10.77.2.100:9443/api/v1/health   # {"status":"ok"}
-curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.100:8080/  # -> :9443
+curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # node_id rota app1/app2/app3
+curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"}
+curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.10:8080/  # -> :9443
 ```
 
 - [x] 6 contenedores `running`/`healthy` (nginx, app1-3, redis, postgres)
@@ -123,7 +127,8 @@ curl -s -o /dev/null -w '%{redirect_url}' http://10.77.2.100:8080/  # -> :9443
 - [x] PWA: `manifest.webmanifest` y `sw.js` responden 200
 - [x] Accesible desde la VPN en `https://10.77.2.100:9443`
 - [x] Certificado válido + dominio `campus.dpdns.org` — vía proxy del ecosistema (`registro.campus.dpdns.org:8443`, wildcard Let's Encrypt); la IP directa sigue con cert interno
-- [x] Login OIDC real — Keycloak local realm `tpi115` verificado e2e (dic-2026); falta migrar a el IdP `campus` cuando el docente entregue el client
+- [x] Cliente OIDC Campus configurado y cuatro cuentas locales vinculadas por `issuer + sub`
+- [ ] Login interactivo Campus desde navegador con `campus-ca.crt` confiada
 
 ## 6. Operación y actualizaciones
 
@@ -140,7 +145,7 @@ Guion sugerido (todos los elementos ya verificados):
 
 1. **Balanceo**: `curl /api/v1/info` repetido → `node_id` rota app1/2/3.
 2. **Sesión compartida**: login → request a otro nodo → misma sesión (Redis).
-3. **Flujo completo**: login STUB → expediente → subir foto → agendar cita →
+3. **Flujo completo**: login Campus (o STUB en plan B) → expediente → subir foto → agendar cita →
    (staff) confirmar foto → emitir carné → ver QR → verificar público.
 4. **PWA offline**: modo avión → la app abre y muestra datos cacheados.
 5. **Cambio de entorno**: mostrar que `APP_ENV_MODE`/`INTEGRACION_MODO`/`APP_ENTORNO`

@@ -109,8 +109,10 @@ New-NetFirewallRule -DisplayName "App-HTTP-8080" -Direction Inbound -Protocol TC
 |---|---|---|
 | `ERR_NO_AUTENTICADO` 401 | Sin cookie ni token | Volver a hacer login |
 | `ERR_TOKEN_REVOCADO` | Sesión expirada (8h) o cerrada | Login de nuevo |
-| `ERR_ACCESO_DENEGADO` 403 | `cuentas.sub` no existe o inactiva | Verificar seed / `cuentas` en BD |
-| Login OK pero "sin permisos" | Rol incorrecto en `cuentas` | `UPDATE cuentas SET rol='ENCARGADO' WHERE sub='...'` |
+| `ERR_ACCESO_DENEGADO` 403 después de `token_verified` | No existe una cuenta Campus activa para el par `issuer + sub`, o el rol del token no coincide | Verificar la cuenta local por consulta controlada; no copiar `sub` ni secretos a logs |
+| Login OK pero "sin permisos" | Rol local distinto al del token, o titular requerido inactivo | Corregir la vinculación privada con el grupo de identidad; no cambiar roles manualmente para saltarse RBAC |
+| Tras cerrar sesión no aparece otra cuenta | Campus no ofrece logout global o quedó una transacción OIDC anterior | Pulsar **Probar con otra cuenta**; debe enviarse `prompt=login`. Si persiste, limpiar la cookie de sitio y revisar `carne_oidc_tx` |
+| Error TLS en la pantalla del IdP | CA Campus no confiada en el navegador | Instalar `deploy/certs/campus-ca.crt`; la CA mkcert de la app directa es distinta |
 | Todo da 401 tras rebuild | Redis se reinició y perdió sesiones | Es normal — volver a loguear (las sesiones no sobreviven a `down -v` de redis) |
 | `ERR_DEMASIADAS_PETICIONES` 429 | Rate limit (5 login/min, 30 req/s) | Esperar 1 min |
 
@@ -153,7 +155,7 @@ cd deploy && docker compose restart app1 app2 app3
 
 | Síntoma | Causa | Solución |
 |---|---|---|
-| Advertencia "no seguro" | autofirmado (esperado hoy) | Aceptar una vez, o mkcert/cert real (proc.01/02) |
+| Advertencia "no seguro" | URL directa de la app usa cert interno | Usar la URL oficial con cert público, o instalar la CA mkcert; si el aviso aparece en el IdP, instalar la CA Campus |
 | `ERR_SSL` / handshake fail | cert corrupto o key no coincide | Verificar `deploy/certs/server.crt` y `.key` son pareja |
 | nginx no levanta por cert | archivos mal nombrados | deben ser exactamente `server.crt` y `server.key` en `deploy/certs/` |
 | Cert expiró | autofirmado dura 365 días | regenerar o poner cert real |

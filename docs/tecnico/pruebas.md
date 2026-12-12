@@ -99,9 +99,26 @@ bash tests/e2e/smoke_e2e.sh    # BASE=http://localhost:8001/api/v1 por defecto
 
 Imprime `ok`/`XX` por chequeo y un resumen `PASS/FAIL`.
 
-### Pruebas OIDC contra el Keycloak local (`scripts/`)
+### Pruebas OIDC y cierre de sesión
 
-Contra el stack intranet (`--profile idp`, Keycloak en `:8081`, app en `:9443`).
+El contrato Campus se cubre sin guardar credenciales ni `sub` en el repo:
+
+```sh
+pytest -q tests/api/test_campus_contract.py
+pytest -q tests/api/test_api.py -k "sesion_cierre or sesion_stub"
+cd frontend && npm test -- --run
+```
+
+Estas pruebas comprueban el endpoint Campus, `client_secret_basic`, la
+validación de state/nonce/PKCE, `prompt=login`, limpieza de
+`carne_oidc_tx`, `Cache-Control: no-store` y la revocación de la sesión local.
+La prueba interactiva con cuentas Campus debe ejecutarse manualmente desde un
+navegador que confíe en `deploy/certs/campus-ca.crt`; los correos, `sub` y
+secretos se mantienen en `secrets/`.
+
+### Pruebas OIDC contra el Keycloak local de respaldo (`scripts/`)
+
+Contra el stack INTRANET (`--profile idp`, Keycloak en `:8081`, app en `:9443`).
 Simulan el navegador completo (authorize → login → canje → sesión):
 
 ```sh
@@ -116,7 +133,8 @@ OIDC_TEST_USER2=oidc.encargado OIDC_TEST_PASS2=<c2> \
     python scripts/oidc/test_oidc_logout.py
 ```
 
-Las claves están en `secrets/credenciales.md` §4 (gitignored — nunca en el repo).
+Las claves del respaldo están en `secrets/credenciales.md` §4 (gitignored —
+nunca en el repo). Este flujo no valida el proveedor Campus activo.
 
 ## 4. Pruebas de carga (`tests/load/`)
 

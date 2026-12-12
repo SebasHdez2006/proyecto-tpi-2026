@@ -72,11 +72,11 @@ flowchart TB
 - **Segmentación pendiente**: para aislar datos de nginx, conectar nginx y
   apps por una red de borde y dejar Postgres/Redis solo junto a las apps en
   `backend`.
-- **Keycloak** local solo existe con `--profile idp` — es el IdP del login
-  actual (realm `tpi115`). En el modo INTERNET activo el tráfico sale por
-  el proxy del ecosistema (`registro.campus.dpdns.org:8443`); el IdP del
-  campus (`idp.campus.dpdns.org:8443`, realm `campus`) sigue pendiente del
-  docente — sin él se opera STUB solo fuera de producción.
+- **Keycloak** local solo existe con `--profile idp` — es el respaldo INTRANET
+  (realm `tpi115`). En el modo INTERNET activo el tráfico sale por el proxy
+  del ecosistema (`registro.campus.dpdns.org:8443`) y el login usa Campus
+  (`10.77.1.10:8444/oidc`). Si Campus no responde, se opera STUB solo fuera
+  de producción o se activa el respaldo INTRANET.
 - `monitor/` se lanza como contenedor efímero `tpi115-monitor` dentro de la
   red `backend` (`ops monitor`, botón del launcher o `Monitor.bat`; también
   puede correr en el host con `python monitor/app.py`) — panel local de

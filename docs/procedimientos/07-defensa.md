@@ -10,7 +10,7 @@
 > | [`../manuales/demo/02-secuencias-por-rol.md`](../manuales/demo/02-secuencias-por-rol.md) | Recorridos detallados por rol + titulares del seed |
 > | [`../manuales/demo/03-plan-b.md`](../manuales/demo/03-plan-b.md) | Qué hacer si algo falla en vivo |
 >
-> Este archivo queda como resumen operativo rápido. Si el IdP (Keycloak)
+> Este archivo queda como resumen operativo rápido. Si el IdP Campus
 > no responde en vivo, el plan B está en `manuales/demo/03-plan-b.md` §2
 > (modo STUB).
 
@@ -20,27 +20,32 @@
 # Checklist previo — todo debe estar verde
 ipconfig | findstr "10.77"                                   # VPN conectada, IP 10.77.2.x
 cd deploy && docker compose -f docker-compose.yml ps          # 6 contenedores
-docker compose ps | findstr keycloak                          # IdP local arriba (perfil idp)
+# El IdP Campus debe ser alcanzable y la CA Campus debe estar instalada en el navegador
 curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # {"status":"ok"} — oficial
 curl -s https://registro.campus.dpdns.org:8443/api/v1/info     # node_id app1/2/3
 ```
 
 Ten a la mano:
-- Navegador con la app abierta y sesión OIDC iniciada (`oidc.admin` para lo completo; `oidc.estudiante` para el flujo del titular). Claves en `secrets/credenciales.md` §4.
+- Navegador con la app abierta y sesión OIDC Campus iniciada (cuenta
+  ADMINISTRADOR para lo completo o ESTUDIANTE para el flujo del titular).
+  Correos y `sub` se consultan solo en `secrets/identidad-campus-grupo1-3/`.
 - Terminal lista para los `curl` de balanceo.
 - Celular de un compañero con la VPN (acceso real desde otro equipo).
 - `manuales/demo/03-plan-b.md` por si algo cae en vivo.
 
 ## 1. Guion resumido (~15–20 min)
 
-1. **Login OIDC** — `oidc.estudiante` salta a Keycloak (`10.77.2.10:8081`) y vuelve. *"Login real con PKCE + canje BFF; el client_secret nunca toca el navegador."*
+1. **Login OIDC** — una cuenta Campus salta al IdP (`10.77.1.10:8444/oidc`) y vuelve. *"Login real con PKCE + canje BFF; el client_secret nunca toca el navegador."* Cerrar sesión y usar **Probar con otra cuenta** para demostrar `prompt=login`.
 2. **Arquitectura** — 3 nodos stateless + nginx + Postgres + Redis; un solo código internet/intranet. `docs/tecnico/arquitectura.md`.
 3. **Balanceo** — `for i in 1 2 3 4 5 6; do curl -s https://registro.campus.dpdns.org:8443/api/v1/info; echo; done` → rota app1/2/3 (atraviesa el proxy del ecosistema); opcional `docker compose stop app2` para ver resiliencia.
 4. **Sesión en Redis** — `docker compose exec redis redis-cli keys "sesion:*"`; cualquier nodo atiende cualquier sesión.
-5. **Flujo funcional** — estudiante (`OIDCEST01`): expediente, foto, citas, carné. Encargado (`oidc.encargado`): Titulares/elegibilidad, Gestionar foto (`ST24079`), Generar carné (`ST24080`), carta (`EG24070`). Admin (`oidc.admin`): Entorno + Bitácora.
+5. **Flujo funcional** — estudiante (cuenta Campus vinculada): expediente,
+   foto, citas, carné. Encargado (cuenta Campus vinculada): Titulares/
+   elegibilidad, Gestionar foto (`ST24079`), Generar carné (`ST24080`), carta
+   (`EG24070`). Admin (cuenta Campus vinculada): Entorno + Bitácora.
 6. **PWA** — instalable; modo avión muestra caché.
 7. **Integraciones** — STUB (`ST24075`/`76`/`77`/`78`) vs REAL; APIs `Bearer svc_...`; seguridad (rate limit, bitácora, QR HMAC).
-8. **Despliegue real** — corre en la VPN del aula **detrás del proxy del ecosistema** (`registro.campus.dpdns.org:8443`, cert Let's Encrypt válido); otro equipo entra; falta migrar al IdP `campus`.
+8. **Despliegue real** — corre en la VPN del aula **detrás del proxy del ecosistema** (`registro.campus.dpdns.org:8443`, cert Let's Encrypt válido); otro equipo entra. El navegador debe confiar en la CA Campus para acceder al IdP.
 
 Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 `manuales/demo/02-secuencias-por-rol.md`.
@@ -65,7 +70,7 @@ Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 
 | Si falla… | Plan B |
 |---|---|
-| Keycloak / login OIDC | `IDENTIDAD_API_URL=` vacío + `docker compose restart app1 app2 app3` → login STUB con `ST24001`/`encargado_test`/`admin_test` (detalle: `manuales/demo/03-plan-b.md` §2) |
+| IdP Campus / login OIDC | Activar respaldo INTRANET o usar `IDENTIDAD_API_URL=` vacío + `docker compose restart app1 app2 app3` → login STUB con `ST24001`/`encargado_test`/`admin_test` (detalle: `manuales/demo/03-plan-b.md` §2) |
 | La VPN se cae | `https://localhost:9443` local (misma imagen) + capturas de respaldo |
 | Un nodo cae "a propósito" y no vuelve | `docker compose start app2` o seguir con 2 nodos |
 | El navegador no abre la URL | `curl -k` en terminal + capturas previas |
@@ -77,9 +82,9 @@ Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 
 | Dato | Valor |
 |---|---|
-| Login OIDC estudiante | `oidc.estudiante` → titular `OIDCEST01` |
-| Login OIDC encargado / admin | `oidc.encargado` / `oidc.admin` (sin titular — eligen con Titulares) |
-| Claves OIDC | `secrets/credenciales.md` §4 (gitignored) |
+| Login OIDC estudiante | Cuenta Campus ESTUDIANTE → cuenta local vinculada |
+| Login OIDC docente / encargado / admin | Cuentas Campus vinculadas por `issuer + sub` y rol local |
+| Datos privados OIDC | `secrets/identidad-campus-grupo1-3/` (gitignored) |
 | Login STUB (plan B) | `ST24001`, `encargado_test`, `admin_test`, `staff_test` |
 | Escenarios STUB | `ST24075` deuda mat., `ST24076` deuda mens., `ST24077` multa, `ST24078` timeout |
 | Emisión feliz / foto pendiente | `ST24080` / `ST24079` |
@@ -92,9 +97,9 @@ Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 
 - [ ] Guion repasado, comandos probados 10 min antes
 - [ ] VPN estable, IP verificada
-- [ ] Stack healthy **incluido keycloak**
-- [ ] Login OIDC probado con los 3 usuarios
-- [ ] Sesión de `oidc.admin` iniciada en el navegador
+- [ ] Stack healthy (nginx + app1/2/3 + postgres + redis)
+- [ ] CA Campus instalada y login OIDC probado con las cuentas disponibles
+- [ ] Sesión de la cuenta Campus ADMINISTRADOR iniciada en el navegador
 - [ ] Capturas de respaldo por si falla lo visual
 - [ ] `manuales/demo/03-plan-b.md` a la mano
 - [ ] Documentos listos para mostrar: `tecnico/arquitectura.md`, `tecnico/tecnologias.md`, `tecnico/api.md`

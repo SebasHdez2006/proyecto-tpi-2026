@@ -10,9 +10,12 @@ REM      directa https://10.77.2.10:9443 (cert mkcert).
 REM    - NO hace falta para la URL oficial
 REM      https://registro.campus.dpdns.org:8443 (cert Let's Encrypt
 REM      del proxy del ecosistema, ya es de confianza publica).
+REM    - NO instala la CA del IdP Campus. Si el login muestra un error TLS,
+REM      instalar deploy\certs\campus-ca.crt en el navegador/almacen de
+REM      confianza siguiendo docs\procedimientos\14-*.md.
 REM
 REM  Que hace:
-REM    1. Localiza deploy\certs\mkcert-rootCA.pem (la CA publica,
+REM    1. Localiza deploy\certs\mkcert-rootCA.pem (CA local de mkcert,
 REM       commiteada en el repo - no es un secreto).
 REM    2. La instala en CurrentUser\Root con certutil.
 REM    3. Windows muestra un aviso de seguridad: elegir "Si".
@@ -32,7 +35,7 @@ if not exist "%CA%" (
     exit /b 1
 )
 
-echo Instalando la CA raiz del carné UES en el almacen de confianza...
+echo Instalando la CA raiz mkcert de la app en el almacen de confianza...
 echo.
 echo   Origen : %CA%
 echo   Destino: Cert:\CurrentUser\Root  (solo tu usuario)

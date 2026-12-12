@@ -15,8 +15,7 @@
 docker info                                    # 1. ¿Docker Desktop arriba?
 # conectar VPN en SoftEther Client Manager      # 2. hasta tener 10.77.2.x
 cd deploy
-docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
-  --profile idp up -d                           # 3. levantar TODO
+docker compose -f docker-compose.yml up -d       # 3. levantar INTERNET
 curl -s https://registro.campus.dpdns.org:8443/api/v1/health   # 4. verificar (oficial)
 # abrir https://registro.campus.dpdns.org:8443 y login        # 5. probar + avisar al grupo
 ```
@@ -41,7 +40,7 @@ flowchart TB
             APP[app1 · app2 · app3]
             PG[(postgres — datos)]
             RD[(redis — sesiones)]
-            KC[keycloak :8081<br/>profile idp]
+            KC[keycloak :8081<br/>perfil idp · respaldo]
         end
         SE[SoftEther VPN Client<br/>→ vpn-ues.vpnazure.net]
         SV[SoftEther VPN Server local<br/>vpnserver_x64 → :443]
@@ -55,8 +54,9 @@ flowchart TB
     PROXY -->|"→ :9443"| NGX
 ```
 
-**Consecuencia**: si este PC se apaga, la app, el IdP local, la BD y las
-sesiones quedan **inaccesibles para todo el grupo**. El servidor VPN de la
+**Consecuencia**: si este PC se apaga, la app, la BD y las sesiones quedan
+**inaccesibles para todo el grupo**. El IdP Campus es remoto; el Keycloak
+local solo se usa como respaldo INTRANET. El servidor VPN de la
 UES sigue vivo — solo se cae "nuestro pedazo".
 
 ## 2. Arranque paso a paso
@@ -87,13 +87,13 @@ UES sigue vivo — solo se cae "nuestro pedazo".
 
 ```sh
 cd "D:\Backup_Sebas\UES\Ciclo 6\TPI115\Proyecto_TPI115_2026\deploy"
-docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
-  --profile idp up -d
+docker compose -f docker-compose.yml up -d
 ```
 
-> **`--profile idp` es obligatorio**: sin él Keycloak no arranca y el login
-> OIDC falla para todos. Es idempotente — crea lo que falte, no reinicia
-> lo que ya corre.
+> Para el despliegue INTERNET el perfil `idp` no es necesario: el login usa
+> Campus. Solo agrega `-f docker-compose.intranet.yml --profile idp` si vas a
+> activar el respaldo INTRANET de Keycloak. El comando es idempotente — crea
+> lo que falte, no reinicia lo que ya corre.
 >
 > Si vas a usar las **pruebas unitarias desde el host**, añade el override
 > dev (publica 55432/57379): `-f docker-compose.dev.yml`. El **monitor** ya
@@ -102,15 +102,15 @@ docker compose -f docker-compose.yml -f docker-compose.intranet.yml \
 ### Paso 3 — Verificación
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.intranet.yml ps   # 7 contenedores Up
+docker compose -f docker-compose.yml ps   # nginx + app1/2/3 + postgres + redis
 curl -k https://localhost:9443/api/v1/health        # local, sin VPN
 curl -k https://10.77.2.10:9443/api/v1/health      # por la IP VPN
 ```
 
-- [ ] Todos los contenedores `Up`/`healthy` (nginx, app×3, postgres, redis, keycloak)
+- [ ] Todos los contenedores `Up`/`healthy` (nginx, app×3, postgres, redis)
 - [ ] Health responde `ok` por ambas vías
 - [ ] Login E2E en `https://registro.campus.dpdns.org:8443` (oficial) o `https://10.77.2.10:9443` (fallback)
-- [ ] Keycloak responde: `http://localhost:8081/realms/tpi115/.well-known/openid-configuration`
+- [ ] La CA Campus está instalada en el navegador de prueba y **Probar con otra cuenta** envía `prompt=login`
 
 ### Paso 4 — Avisar al grupo
 
@@ -122,7 +122,7 @@ Mensaje corto: *"Sistema arriba — https://registro.campus.dpdns.org:8443"*
 | Componente | `restart` policy | ¿Solo? |
 |---|---|---|
 | app1 / app2 / app3 | `unless-stopped` | ✅ si Docker Desktop arrancó |
-| keycloak | `unless-stopped` (profile `idp`) | ✅ si Docker Desktop arrancó |
+| keycloak | `unless-stopped` (perfil `idp`, respaldo) | Solo si se activa INTRANET |
 | nginx / postgres / redis | `unless-stopped` | ✅ si Docker Desktop arrancó |
 | SoftEther VPN client | — | ❌ conexión manual (o autoconnect §6) |
 | vpnserver_x64 (:443) | servicio Windows | según `services.msc` — no afecta a la app |
@@ -175,7 +175,7 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 | 3 | Olvidé conectar la VPN | `ipconfig` sin `10.77.x`; el stack puede estar up pero nadie entra por IP | Conectar SoftEther → verificar IP → si cambió, §5 |
 | 4 | Docker Desktop no arrancó solo | `docker info` falla / ícono pausado | Abrir Docker Desktop, esperar engine; habilitar inicio auto (§6) |
 | 5 | El servidor ya no tiene `10.77.2.10` | Puede fallar el acceso directo, certificado o proxy | Reaplicar la IP fija con el plan del grupo; seguir §5 completo solo si el docente autorizó renumerar |
-| 6 | Keycloak no levantó | Login da error de IdP (los STUB locales sí entrarían) | `compose --profile idp up -d keycloak` + `logs keycloak`; revisar `:8081` |
+| 6 | IdP Campus no responde o la CA no es confiable | Login da error de IdP; la app puede seguir saludable | Verificar VPN, `deploy/certs/campus-ca.crt` en el navegador y el endpoint Campus; para contingencia activar el perfil `idp` INTRANET |
 | 7 | Quiero apagar "bien" la próxima vez | — | §3 (avisar + backup si aplica + `stop`) |
 
 ## 5. Si cambia la IP VPN — mapa de impacto y procedimiento
@@ -188,6 +188,12 @@ No hay nada que preparar — los volúmenes persisten. Al volver, seguir §2.
 > Este § queda como **contingencia** si se pierde la asignación fija o el
 > docente aprueba renumerar. En el caso normal, restaura `.10` con
 > `scripts/vpn/Fijar-IP-VPN.bat`; el rango DHCP `.100–.253` es para clientes.
+
+> **Nota sobre el IdP:** las referencias a `KC_HOSTNAME`, Admin API y
+> Keycloak local que siguen aplican únicamente al cambio al respaldo
+> **INTRANET**. En el estado activo **INTERNET**, el IdP es Campus
+> (`10.77.1.10:8444/oidc`); para problemas de acceso se revisan primero la
+> CA Campus, la conectividad y la sesión, no un realm local.
 
 ### Por qué pasa
 
@@ -299,11 +305,12 @@ Configuración manual equivalente (si no usas el launcher):
 ```text
 [ ] Docker Desktop "Engine running" (docker info responde)
 [ ] VPN conectada — servidor en 10.77.2.10; clientes DHCP en .100–.253
-[ ] compose up -d con --profile idp ejecutado
-[ ] docker compose ps → nginx + app×3 + postgres + redis + keycloak Up
+[ ] compose up -d ejecutado (INTERNET; sin perfil idp)
+[ ] docker compose ps → nginx + app×3 + postgres + redis Up
+[ ] CA Campus instalada en el navegador de prueba
 [ ] curl -k https://localhost:9443/api/v1/health → ok
 [ ] curl -s https://registro.campus.dpdns.org:8443/api/v1/health → ok (oficial)
 [ ] Login E2E en la app (oficial; fallback https://10.77.2.10:9443)
 [ ] Avisado al grupo con la URL correcta
-[ ] Si la IP cambió → §5 completo (cert, envs, Keycloak, rebuild, docs)
+[ ] Si la IP cambió → §5 completo (cert, envs, proxy/IdP, rebuild, docs)
 ```

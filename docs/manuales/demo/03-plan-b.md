@@ -19,7 +19,7 @@
 flowchart TD
     F{"¿Qué falló?"}
     F -->|"VPN / red / app no carga"| V["§1 VPN o PC cae<br/>→ localhost:9443 tu PC<br/>+ capturas de respaldo"]
-    F -->|"Login OIDC / Keycloak"| O["§2 OIDC falla<br/>→ modo STUB (.env + restart)<br/>o cuentas stub"]
+    F -->|"Login OIDC / Campus"| O["§2 IdP falla<br/>→ respaldo INTRANET o STUB<br/>o cuentas stub"]
     F -->|"Datos/escenario inesperado"| D["§3 Seed distinto<br/>→ revisar seed_data_v2<br/>o elegir otro titular"]
     F -->|"Una cuenta no entra"| R["§4 Rol/cuenta<br/>→ verificar rol del sub<br/>y titular_id"]
     F -->|"Navegador / PWA"| N["§5 Navegador<br/>→ incógnito / otro navegador<br/>+ capturas"]
@@ -43,7 +43,23 @@ ni a `https://10.77.2.10:9443` (ni tú).
 - Plan B visual: capturas guardadas del flujo + `curl` de `/health` y
   `/info` hechos antes de empezar.
 
-## 2. El login OIDC falla (Keycloak caído o realm perdido)
+## 2. El login OIDC falla (Campus no alcanza o el callback falla)
+
+Antes de cambiar configuración, comprobar lo siguiente:
+
+- Confirmar que la VPN sigue conectada y que el navegador confía en
+  `deploy/certs/campus-ca.crt`. Esta CA es la del IdP Campus; la CA mkcert de
+  la app directa no sustituye a la CA Campus.
+- Abrir de nuevo la URL oficial y pulsar **Probar con otra cuenta**. El flujo
+  envía `prompt=login`; si el callback falla, la app limpia la sesión local y
+  permite reintentar.
+- Si el backend registra `token_verified` seguido de `403`, revisar que la
+  cuenta activa coincida por `issuer + sub` y que el rol del token sea el rol
+  local. Los `sub` se consultan solo en la configuración privada.
+
+Si Campus sigue sin responder, usar el respaldo INTRANET o el modo STUB de
+PRUEBAS. No modificar la configuración INTERNET del servidor como parte de
+una demo sin dejar copia de seguridad.
 
 **Mitigación rápida — modo STUB** (solo funciona con
 `INTEGRACION_MODO=STUB` y `APP_ENTORNO` ≠ `PRODUCCION`, que es nuestro caso):
@@ -75,7 +91,7 @@ sistema es idéntico (misma app, misma BD, mismo flujo de carné). Frase:
 *"El IdP es una pieza intercambiable — el sistema valida cualquier OIDC;
    sin él, el modo STUB cubre el acceso."*
 
-**Si Keycloak solo está caído (no quieres cambiar nada)**:
+**Si se usa el respaldo INTRANET** (no quieres cambiar el flujo Campus):
 ```sh
 docker compose ps | findstr keycloak
 docker compose restart keycloak    # o: docker compose up -d --profile idp
@@ -87,7 +103,7 @@ docker compose restart keycloak    # o: docker compose up -d --profile idp
 
 | Problema | Solución rápida |
 |---|---|
-| `OIDCEST01` sin foto/carné | Usar `ST24001`/`ST24080` en modo STUB (§2) — mismo recorrido |
+| La cuenta Campus vinculada no tiene foto/carné | Usar `ST24001`/`ST24080` en modo STUB (§2) — mismo recorrido |
 | La franja de citas del día +2 está ocupada por otra demo | Reservar otra franja con cupo; o cancelar la cita previa del seed (encargado → Citas) |
 | El carné `ST24080` ya se emitió | `EM24001`/`DO24001` para renovación/emisión, o re-ejecutar el seed (⚠️ borra cuentas OIDC — `riesgos.md` §9.2) |
 | Se agotaron los datos "buenos" | Cualquier `ST24xxx`/`EG24xxx`/`EM24xxx`; `LOAD0001`–`LOAD0040` para volumen; o re-sembrar |
@@ -96,9 +112,9 @@ docker compose restart keycloak    # o: docker compose up -d --profile idp
 
 ## 4. La demo es por rol y una cuenta no entra
 
-- `oidc.encargado`/`oidc.admin` no tienen titular propio — **es lo
-  correcto**: entran y usan "Titulares → Buscar" para elegir a quién
-  gestionar. Si la app les pide expediente, es un bug — reportarlo.
+- La cuenta Campus ENCARGADO/ADMINISTRADOR puede no tener titular propio —
+  **es lo correcto**: entra y usa "Titulares → Buscar" para elegir a quién
+  gestionar. Si la app le pide expediente, es un bug — reportarlo.
 - Si el rol no es el esperado: verificar en Keycloak que el usuario tiene
   el atributo/rol correcto, o mirar `cuentas` en la BD
   (`SELECT * FROM cuentas WHERE sub='<sub>'`).
@@ -109,7 +125,9 @@ docker compose restart keycloak    # o: docker compose up -d --profile idp
 
 - Probar en **otro navegador** o en incógnito (las cookies `Secure`/`HttpOnly`
   a veces chocan con extensiones).
-- Si el cert molesta: "Avanzado → Continuar" o instalar
+- Si la URL oficial abre pero el IdP muestra error de certificado, instalar
+  `deploy/certs/campus-ca.crt` en el navegador y reabrir la página. Para la
+  URL directa de la app, la CA independiente es
   `deploy/certs/mkcert-rootCA.pem`.
 - Modo avión para el PWA: recargar → debe abrir con caché; si no, el SW
   no estaba listo — recargar una vez con conexión antes de cortar.

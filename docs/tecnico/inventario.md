@@ -15,7 +15,7 @@
 | `app3` | idem | `8000` | API REST nodo 3 | ✅ |
 | `postgres` | `postgres:16-alpine` | `5432` (sin publicar; `55432` en dev) | 12 tablas + migraciones Alembic | ✅ |
 | `redis` | `redis:7-alpine` (`--appendonly yes`) | `6379` (sin publicar; `57379` en dev) | Sesiones, rate-limit, `jti` revocados | ✅ |
-| `keycloak` | `quay.io/keycloak/keycloak:26.0.7` (perfil `idp`) | `8080→8081` | IdP OIDC del realm `tpi115` (login actual; el del campus `idp.campus.dpdns.org:8443` está pendiente) | ✅ |
+| `keycloak` | `quay.io/keycloak/keycloak:26.0.7` (perfil `idp`) | `8080→8081` | IdP OIDC de respaldo INTRANET, realm `tpi115` (no participa en el login INTERNET) | ✅ respaldo |
 | `monitor` | FastAPI (contenedor efímero `tpi115-monitor` vía `ops monitor`, o host) | `8090` (127.0.0.1) | Panel CRUD de cuentas/objetos + sync OIDC + tokens k6 + vista Consumo (`consumo_api`) | ✅ herramienta |
 | `launcher` | tkinter local (host) | — | GUI de arranque del servidor (proc. 17) | ✅ herramienta |
 | `vpnserver_x64` | SoftEther VPN Server (host) | `443` + puertos VPN | VPN local del equipo (ocupa el 443 → nginx usa 9443) | ✅ host |
@@ -49,7 +49,7 @@ nodos app son los únicos miembros de ambas redes.
 | API docs | `https://<host>/api/docs` | OpenAPI Swagger UI |
 | Health | `/api/v1/health` · `/api/v1/info` · `/nginx-health` | Verificación |
 | Keycloak local | `http://10.77.2.10:8081` (admin `/admin`) | Solo perfil `idp`, realm `tpi115` |
-| IdP campus (pendiente) | `https://idp.campus.dpdns.org:8443/realms/campus` | Realm institucional — falta client propio |
+| IdP OIDC Campus | `https://10.77.1.10:8444/oidc` | Proveedor activo del login INTERNET; requiere `deploy/certs/campus-ca.crt` en el navegador |
 | Monitor CRUD | `http://localhost:8090` | Solo host |
 | Dominios alternos | `10.77.2.10.nip.io`, `registro-g2.duckdns.org` | Provisionales — ya no oficiales |
 

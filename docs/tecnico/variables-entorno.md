@@ -55,6 +55,11 @@ Leído por los contenedores `app1/2/3` (vía `env_file`) y parcialmente por
 
 ### 1.4 Identidad OIDC
 
+En el despliegue vigente (`INTERNET` + `PRUEBAS`), el issuer activo es
+Campus (`https://10.77.1.10:8444`) y la base OIDC es
+`https://10.77.1.10:8444/oidc`. Los valores reales de cliente y secretos no
+se escriben aquí.
+
 | Variable | Default | Efecto |
 |---|---|---|
 | `AUTH_ISSUER` | `""` | Issuer OIDC esperado en los tokens (vacío = STUB de login) |
@@ -62,13 +67,18 @@ Leído por los contenedores `app1/2/3` (vía `env_file`) y parcialmente por
 | `AUTH_AUDIENCE` | `carne-api` | `aud` esperado |
 | `AUTH_CLIENT_ID` | `carne-pwa` | Client OIDC del BFF |
 | `AUTH_CLIENT_SECRET` | `""` | **Secreto** — canje `code`→`token` (solo backend) |
+| `AUTH_CLIENT_AUTH_METHOD` | `post` | Método del client authentication; Campus usa `basic` (`client_secret_basic`) |
 | `AUTH_REDIRECT_URI` | `""` | `redirect_uri` registrado en el IdP |
 | `AUTH_ACCESS_TTL_MIN` | `15` | TTL del access token IdP |
 | `AUTH_REFRESH_TTL_HOURS` | `8` | TTL del refresh token |
+| `AUTH_REFRESH_ENABLED` | `false` | Campus no entrega refresh token; permanece apagado |
+| `AUTH_LOGOUT_ENDPOINT` | `""` | Vacío para Campus, que no ofrece logout global |
+| `CAMPUS_CA_FILE` | `""` | CA usada para las llamadas TLS al IdP Campus; en Docker `/run/certs/campus-ca.crt` |
+| `OIDC_TRANSACTION_TTL_SECONDS` | `300` | TTL de state/nonce/PKCE guardados en Redis |
 | `IDENTIDAD_API_URL` | `""` | Base OIDC del IdP (`…/protocol/openid-connect`) para el canje `code`→`token`; vacío → login STUB |
 | `IDENTIDAD_CUENTAS_API_URL` | `""` | INT-06: base REST de la API de cuentas del sistema de identidad (POST `/cuentas`, `/cuentas/{sub}/inactivacion`); vacío → sin alta/baja remota |
 | `IDENTIDAD_API_TOKEN` | `""` | **Secreto** — Bearer de servicio saliente hacia la API de cuentas (INT-06) |
-| `CATALOGOS_API_URL` | `""` | Base del servicio de Catálogos (INT-07): `/facultades`, `/escuelas?facultad=`, `/carreras?escuela=` |
+| `CATALOGOS_API_URL` | `""` | Base del servicio de Catálogos (INT-07): `/facultades`, `/carreras?facultad=`; escuelas solo por compatibilidad |
 | `CATALOGOS_API_TOKEN` | `""` | **Secreto** — Bearer de servicio saliente hacia Catálogos (INT-07) |
 
 ### 1.5 Sistemas externos

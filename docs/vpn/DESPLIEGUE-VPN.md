@@ -57,7 +57,7 @@ interna y **también dominios externos**:
 | Servicio | Dirección | Qué es |
 |---|---|---|
 | DNS admin | `dns.campus.dpdns.org:5380` | Technitium DNS Server (panel web) |
-| IdP | `idp.campus.dpdns.org:8443` | **Keycloak**, realm `campus` (OIDC discovery OK) |
+| IdP | `10.77.1.10:8444/oidc` | **Campus OIDC** activo; la CA Campus debe estar confiada en el navegador |
 | **Nuestra app (ruta asignada)** | `registro.campus.dpdns.org:8443` | Proxy reverso → `10.77.2.10:9443` — el TLS `*.campus.dpdns.org` lo termina el proxy (Caddy en `10.77.0.3`), no nuestro nginx |
 | Certificados | `*.campus.dpdns.org` | Wildcard Let's Encrypt válido (la llave privada no es compartible) |
 
@@ -77,7 +77,7 @@ flowchart LR
         OTROS["Clientes del grupo<br/>.100–.253 DHCP"]
     end
     DNS["dns.campus.dpdns.org:5380<br/>Technitium — DNS interno + externos"]
-    IDP["idp.campus.dpdns.org:8443<br/>Keycloak realm 'campus'"]
+    IDP["IdP OIDC Campus<br/>10.77.1.10:8444/oidc<br/>CA Campus"]
     REG["registro.campus.dpdns.org:8443<br/>NUESTRA app (grupo 2)<br/>proxy 10.77.0.3 → 10.77.2.10:9443"]
     GRUPO --> DNS
     GRUPO --> IDP
@@ -100,11 +100,11 @@ flowchart LR
 |---|---|---|
 | 1 | Dominio + DNS | ✅ **Resuelto distinto**: en vez de subdominio propio `registro-g2.*`, el docente asignó la ruta compartida `registro.campus.dpdns.org:8443` — el proxy reverso del ecosistema ya enruta a `10.77.2.10` |
 | 2 | Certificado TLS | ✅ **Resuelto**: el wildcard Let's Encrypt `*.campus.dpdns.org` lo termina el proxy (Caddy `10.77.0.3`) — nuestro nginx sigue con cert interno para el acceso directo |
-| 3 | Cliente OIDC en realm `campus` | ✅ Recibido de Grupo 1/3; configuración local integrada, falta sincronizar cuentas y desplegar/probar |
-| 4 | Usuarios de prueba con sus `sub` | ✅ Recibidos en archivos privados; falta sincronizar los `sub` y activar las cuentas pendientes en Campus |
+| 3 | Cliente OIDC Campus | ✅ Recibido de Grupo 1/3, configurado y desplegado; el login usa `https://10.77.1.10:8444/oidc` |
+| 4 | Usuarios de prueba con sus `sub` | ✅ Cuatro cuentas activas vinculadas por `issuer + sub`; `sub` y correos permanecen en archivos privados |
 | 5 | ~~Estabilidad de la IP VPN~~ | ✅ Resuelto por el esquema del docente (dic-2026): IP fija `10.77.2.10` — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) |
 
-Mientras tanto, el sistema funciona con **modo INTERNET+PRUEBAS** (STUB
+El sistema funciona con **modo INTERNET+PRUEBAS** (STUB
 para las integraciones pendientes; cliente BIBLIOTECA en REAL vía
 `https://biblioteca.campus.dpdns.org:8443/api/v1`). La prueba e2e de INT-02
 con `EST-001`/`EST-002` es histórica; los identificadores actuales deben ser
@@ -140,26 +140,27 @@ Cualquier integrante con VPN conectada (cualquier hub de la malla
   sin advertencias. Pasa por el proxy del ecosistema.
 - **App (directa)**: `https://10.77.2.10:9443` → cert interno mkcert; instalar
   la CA del grupo para evitar advertencias o aceptar la advertencia.
-- **Login**: OIDC contra el Keycloak local (`http://10.77.2.10:8081`,
-  realm `tpi115`) — usuarios `oidc.estudiante`/`oidc.encargado`/`oidc.admin`
-  (claves en `secrets/credenciales.md` §4).
+- **Login**: OIDC Campus (`https://10.77.1.10:8444/oidc`). La cuenta local
+  se resuelve por `issuer + sub`; tras cerrar sesión, **Probar con otra
+  cuenta** fuerza `prompt=login` porque Campus no ofrece logout global.
 
 ## 7. Estado del código en el servidor
 
-Todo el trabajo está commiteado y pusheado a `origin/main`:
+El código de autenticación desplegado corresponde al commit
+`5c45335f81f2c0b95eb2a005296f275b98abcd87`; la documentación debe mantenerse
+alineada con el árbol de trabajo antes de publicar un nuevo commit:
 
-- `99368aa..8d3b9be` — fix deploy (redirect, `.env`, plantilla nginx), docs
-  VPN, rework UI/UX, limpieza de docs viejas.
-- El servidor corre la imagen construida desde ese árbol.
+- El servidor corre las imágenes reconstruidas de `app1`, `app2`, `app3` y
+  `nginx` desde ese árbol.
 
 ## 8. Si el docente no responde a tiempo — superado parcialmente
 
-> **Actualización dic-2026**: el escenario "sin dominio/cert del docente"
+> **Actualización 11-dic-2026**: el escenario "sin dominio/cert del docente"
 > quedó resuelto por la **ruta asignada del ecosistema**
-> (`registro.campus.dpdns.org:8443` vía proxy compartido) — no hizo falta
-> dominio propio ni Let's Encrypt gestionado por nosotros. Lo único que
-> falta desplegar y verificar el **cliente OIDC en realm `campus`**, recibido
-> de Grupo 1/3 el 11-dic-2026.
+> (`registro.campus.dpdns.org:8443` vía proxy compartido). El cliente OIDC
+> Campus y las cuatro vinculaciones locales ya están desplegados. El
+> mantenimiento pendiente es renovar la CA Campus antes del 22-dic-2026 y
+> completar la prueba interactiva desde un navegador que confíe en ella.
 
 Evaluado originalmente: se puede usar un **dominio externo provisional**
 (nip.io/sslip.io o DuckDNS) que resuelva a `10.77.2.10` — el DNS de la VPN

@@ -77,6 +77,16 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 
 ### Changed
 
+- **Estado de identidad OIDC Campus documentado y activado**: el despliegue
+  INTERNET+PRUEBAS usa el IdP Campus (`10.77.1.10:8444/oidc`), con cuatro
+  cuentas locales activas vinculadas por `issuer + sub` y roles
+  ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE. El Keycloak local queda como
+  respaldo INTRANET y no se documentan `sub`, correos ni secretos.
+- **Flujo de cierre y cambio de cuenta documentado**: `POST /sesion/cierre`
+  revoca la sesión Redis, limpia cookies locales y responde sin caché; como
+  Campus no ofrece logout global, el siguiente inicio usa `prompt=login`.
+  Los procedimientos ahora describen la recuperación ante callback fallido y
+  la diferencia entre la CA Campus y la CA mkcert de la app directa.
 - **INT-02 Biblioteca en INTERNET**: la configuración activa usa ahora
   `https://biblioteca.campus.dpdns.org:8443/api/v1` con
   `INTEGRACION_MODO_REAL=BIBLIOTECA`. La verificación e2e con los titulares

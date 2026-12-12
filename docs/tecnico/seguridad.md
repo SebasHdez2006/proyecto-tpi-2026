@@ -10,7 +10,8 @@
 flowchart TB
     subgraph Cliente["Navegador"]
         C1[Cookie carne_sesion<br/>HttpOnly · SameSite=Strict]
-        C2[Cookie carne_rt<br/>refresh token]
+        C2[Cookie carne_rt<br/>opcional]
+        C3[Cookie carne_oidc_tx<br/>state/nonce/PKCE binding · temporal]
     end
     subgraph Backend["FastAPI (deps.py)"]
         JWT[Valida JWT<br/>JWKS RS256 / HS256 dev]
@@ -48,7 +49,8 @@ final es por **rol** en cada endpoint.
 | Cookie | Contenido | Flags |
 |---|---|---|
 | `carne_sesion` | `sid.f` (el `sid` es la llave en Redis) | `HttpOnly`, `Secure` (solo en `APP_ENV_MODE=INTERNET`), `SameSite=Strict`, `Path=/`, `Max-Age=8h` |
-| `carne_rt` | refresh token del IdP | mismos flags |
+| `carne_rt` | refresh token del IdP, solo si el proveedor lo entrega | mismos flags |
+| `carne_oidc_tx` | binding opaco de la transacción OIDC | `HttpOnly`, `Secure` en INTERNET, `SameSite=Strict`, `Path=/api/v1/sesion`, TTL corto |
 
 - **`HttpOnly`**: el JS del frontend no puede leerla → mitiga robo por XSS.
 - **`SameSite=Strict`**: no viaja en requests cross-site → mitiga CSRF.
@@ -56,6 +58,10 @@ final es por **rol** en cada endpoint.
   autofirmado el navegador podría rechazarla; por eso va por `APP_ENV_MODE`).
 - **TLS obligatorio**: nginx termina HTTPS; el redirect 80→443 evita tráfico
   claro.
+- En el despliegue Campus no se emite `carne_rt`: `AUTH_REFRESH_ENABLED=false`
+  porque el IdP no anuncia refresh token. El indicador de reautenticación que
+  usa el frontend tras un error o cierre solo vive en `localStorage` y no
+  contiene tokens, `sub` ni `code_verifier`.
 
 ### Caché de la PWA: riesgo pendiente
 
@@ -86,15 +92,15 @@ Roles: `ESTUDIANTE`, `DOCENTE`, `EMPLEADO` (solo lo suyo) · `ENCARGADO`
 - La sesión vive en **Redis** (`sesion:<sid>` → `{sub, rol, jti}`, TTL 8 h).
 - `jti` revocados se guardan aparte → un access token concreto muere aunque
   la sesión siga viva.
-- `POST /sesion/cierre` borra la sesión y revoca el jti → **efecto inmediato
-  en cualquier nodo** (no hay réplica que esperar). Devuelve
-  `idp_logout_url` (RP-Initiated Logout del IdP con `id_token_hint`, guardado
-  en la sesión Redis — nunca llega al navegador); el frontend navega ahí y el
-  IdP destruye su sesión SSO → el próximo login muestra el formulario.
-- `POST /sesion/renovar` canjea el refresh token (`grant_type=refresh_token`)
-  en el IdP, guarda el nuevo `carne_rt` y rota el jti en Redis → el access
-  token anterior queda inválido y la sesión se mantiene viva (TTL renovado).
-  En modo STUB firma un JWT de desarrollo (sin IdP).
+- `POST /sesion/cierre` borra la sesión, revoca el jti, elimina
+  `carne_sesion`, `carne_rt` y `carne_oidc_tx`, y responde `Cache-Control:
+  no-store` → **efecto inmediato en cualquier nodo**. Solo devuelve
+  `idp_logout_url` si el proveedor lo configura; Campus no ofrece logout
+  global. El frontend marca la próxima autenticación y solicita
+  `prompt=login` para cambiar de cuenta.
+- `POST /sesion/renovar` solo se usa con un proveedor que entregue refresh
+  token. En Campus queda deshabilitado; en STUB y en el respaldo Keycloak
+  conserva el camino de desarrollo documentado.
 
 ## 5. Rate limiting (RNF-07)
 

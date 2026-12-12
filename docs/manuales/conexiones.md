@@ -14,7 +14,8 @@
 > [`../procedimientos/12-acceso-app.md`](../procedimientos/12-acceso-app.md)
 > (todas las URLs y troubleshooting), [`../procedimientos/05-entornos-intranet-internet.md`](../procedimientos/05-entornos-intranet-internet.md)
 > (qué cambia entre modos), [`../procedimientos/01-integracion-docente.md`](../procedimientos/01-integracion-docente.md)
-> (recursos pendientes del docente).
+> (la configuración Campus ya está activa; los pendientes restantes son de
+> preparación para PRODUCCION y exposición pública).
 
 ## Mapa de conexiones
 
@@ -163,16 +164,20 @@ https://10.77.2.10:9443
 ### Paso 5 — Iniciar sesión (OIDC)
 
 1. Botón **"Iniciar sesión con tu cuenta institucional"**.
-2. El navegador salta al **Keycloak local** (`http://10.77.2.10:8081`,
-   realm `tpi115`) — pides usuario y clave del realm.
-3. Keycloak devuelve a la app ya autenticado.
-4. Tu rol decide qué ves: ESTUDIANTE ve solo su expediente; ENCARGADO y
+2. El navegador salta al **IdP OIDC Campus**
+   (`https://10.77.1.10:8444/oidc`) — ingresa el correo institucional. La
+   CA `deploy/certs/campus-ca.crt` debe estar instalada en el navegador.
+3. Campus devuelve a la app ya autenticado.
+4. Tu rol decide qué ves: ESTUDIANTE y DOCENTE ven su expediente; ENCARGADO y
    ADMINISTRADOR operan sobre cualquier titular (buscándolo en
    "Titulares").
+5. Para cerrar y probar otra cuenta, usa **Salir** y luego **Probar con otra
+   cuenta**. El siguiente inicio envía `prompt=login`; Campus no ofrece
+   logout global.
 
-> Cuentas OIDC de prueba: `oidc.estudiante` / `oidc.encargado` /
-> `oidc.admin` — claves en `secrets/credenciales.md` §4.
-> Si Keycloak no responde, el login STUB (identificador del titular)
+> Las cuentas Campus, correos y `sub` están en
+> `secrets/identidad-campus-grupo1-3/`; no se versionan.
+> Si Campus no responde, el login STUB (identificador del titular)
 > funciona como respaldo — `../manuales/demo/03-plan-b.md` §2.
 
 ### Verificación rápida de que todo el camino funciona
@@ -210,7 +215,9 @@ VPN para entrar a sí mismo:
 > La IP `10.77.2.10` es **fija** (esquema docente dic-2026 — DHCP solo
 > en rango .100+), así que la URL directa no cambia al reconectar.
 
-En este equipo también corre el **Keycloak** del login OIDC:
+En este equipo puede correr un **Keycloak de respaldo INTRANET**; no es el
+proveedor del login oficial INTERNET, que usa Campus. Solo se necesitan estas
+URLs al activar el perfil `idp`:
 
 | URL | Qué es |
 |---|---|
@@ -268,7 +275,7 @@ curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
 |---|---|---|
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | ✅ proxy → `10.77.2.10:9443` |
 | DNS Technitium (admin) | `https://dns.campus.dpdns.org:5380` | ✅ dentro de la VPN |
-| Keycloak institucional | `https://idp.campus.dpdns.org:8443` | ✅ realm accesible; falta el cliente OIDC de esta app (hoy login = Keycloak local) |
+| IdP OIDC Campus | `https://10.77.1.10:8444/oidc` | ✅ proveedor activo; el navegador necesita `campus-ca.crt` |
 | Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ⚠️ URL/TLS y cliente REAL activos; la evidencia e2e con `EST-001`/`EST-002` es histórica y los IDs vigentes están pendientes de reconfirmación |
 
 Estos se alcanzan **solo con la VPN conectada** — el DNS `10.77.0.2`
@@ -291,7 +298,7 @@ nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 | Recurso | Estado |
 |---|---|
 | URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido, solo VPN) |
-| Cliente OIDC en el IdP institucional (`campus`) | ⏳ pendiente del docente — hoy Keycloak local `tpi115` |
+| Cliente OIDC en el IdP Campus | ✅ configurado; cuatro cuentas locales vinculadas por `issuer + sub` |
 | Colecturía e Identidad | ⏳ faltan contratos, URLs y credenciales confirmados; mantenerlos en STUB |
 | Catálogos (INT-07) | ⚠️ URL/credencial y lectura REAL activas; falta migrar los códigos de adscripción de la BD al catálogo oficial |
 | Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta confirmación del grupo consumidor |
@@ -311,10 +318,10 @@ Solicitud consolidada (para la defensa / correo al docente):
    lo emite por HTTP-01/TLS-ALPN necesita que el 80/443 público llegue al
    solver; si se prefiere, emitimos cert propio (mkcert no sirve fuera de
    la VPN — haría falta Let's Encrypt con DNS-01 o cert del ecosistema).
-4. **Cliente OIDC en el realm `campus`** del IdP
-   (`idp.campus.dpdns.org:8443`) con `client_id` propio y
-   `redirect_uris` = la URL pública exacta — sin esto el login no funciona
-   fuera de la VPN (el Keycloak local `tpi115` es privado).
+4. **Exposición del IdP y de la app fuera de la VPN**: el cliente OIDC
+   actual usa el endpoint Campus por IP privada y la ruta oficial sigue
+   limitada a la VPN. Para internet público real habría que publicar el IdP,
+   renovar el redirect URI y entregar una CA/certificado confiable.
 5. **Decisión de entorno**: `APP_ENTORNO=PRUEBAS` puede salir a internet
    con `INTEGRACION_MODO=STUB`; `PRODUCCION` exige `INTEGRACION_MODO=REAL`
    con las APIs reales de Colecturía/Catálogos/Progrado.
@@ -345,7 +352,7 @@ Solicitud consolidada (para la defensa / correo al docente):
 | Alcance | Solo VPN `HUB_GRUPO2` / localhost | Toda la malla VPN `10.77.0.0/16` vía proxy | Cualquier internet |
 | URL | `https://10.77.2.10:9443` (IP) | `https://registro.campus.dpdns.org:8443` (oficial) + directa `:9443` | URL pública del dominio |
 | Certificado | Autofirmado/mkcert (advertencia) | Let's Encrypt `*.campus.dpdns.org` (proxy) | Ídem o propio |
-| Login | Keycloak local `tpi115` (STUB de respaldo) | Keycloak local `tpi115` | IdP institucional `campus` |
+| Login | Keycloak local `tpi115` (respaldo) | IdP OIDC Campus | IdP Campus publicado |
 | Integraciones | `STUB` + BIBLIOTECA REAL por IP | `STUB` + BIBLIOTECA REAL por dominio campus | `REAL` (APIs del campus) |
 | Cookies | `Secure` off | `Secure` **on** | `Secure` on |
 | `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRUEBAS | PRODUCCION |
@@ -361,7 +368,7 @@ Solicitud consolidada (para la defensa / correo al docente):
 | `10.77.2.10` no responde para todos | PC apagado / Docker caído (la IP ya es fija) | `riesgos.md` §1 |
 | "No seguro" en el navegador | Solo por las URLs **directas** `10.77.2.10:9443`, `registro-g2.duckdns.org:9443`, `10.77.2.10.nip.io:9443` (cert mkcert) | Usar la oficial `registro.campus.dpdns.org:8443` — cert válido — o correr `scripts/windows/Instalar-Certificado-App.bat` una vez |
 | En `localhost:9443` no hay advertencia | El cert sí cubre localhost | §2 |
-| Login OIDC no vuelve a la app | Redirect URI no registrada / Keycloak caído | `riesgos.md` §4; `proc. 12` §6 |
+| Login OIDC no vuelve a la app | CA Campus no confiada, IdP no alcanzable, callback/redirect rechazado | `riesgos.md` §4; `proc. 12` §6 |
 | Quiero entrar sin VPN desde otro equipo | No hay ruta a `10.77.2.x` | Solo VPN `HUB_GRUPO2` o IP fija (proc. 04 §2) |
 | Teléfono no abre la PWA | VPN del teléfono apagada / cert no aceptado | §3 |
 | API da 401 con Bearer | Credencial `svc_*` mala o revocada | §4 — `service_credentials.local.txt` |

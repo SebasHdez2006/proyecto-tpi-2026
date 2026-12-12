@@ -14,7 +14,8 @@ cert wildcard Let's Encrypt `*.campus.dpdns.org` válido).
 > `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`. Biblioteca tiene el transporte
 > REAL activo y Catálogos permite consultar la jerarquía, pero los IDs actuales
 > de prueba de INT-02 y la migración de códigos de adscripción siguen pendientes.
-> Colecturía e Identidad continúan pendientes de contrato, URL y credencial.
+> La identidad OIDC Campus ya está activa; Colecturía e INT-06 continúan
+> pendientes de contrato, URL y credencial para habilitarse en REAL.
 
 ## 1. Config aplicada
 
@@ -28,12 +29,9 @@ BIBLIOTECA_API_URL=https://biblioteca.campus.dpdns.org:8443/api/v1
 CORS_ALLOWED_ORIGINS=…,https://registro.campus.dpdns.org:8443
 ```
 
-Keycloak local (realm `tpi115`, client `carne-pwa`): redirect URIs
-`https://registro.campus.dpdns.org:8443/*` y `https://registro.campus.dpdns.org/*`
-registradas vía Admin API.
-
-Fix de datos: `cuentas.sub` de las 3 cuentas OIDC actualizado al `sub`
-real del realm `tpi115` recreado (según `secrets/credenciales.md` §4).
+El cliente activo es Campus (`AUTH_ISSUER=https://10.77.1.10:8444` y
+`IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc`). El Keycloak local se
+conserva solo en el override INTRANET.
 
 ## 2. Pruebas ejecutadas (09-dic-2026)
 
@@ -44,16 +42,29 @@ real del realm `tpi115` recreado (según `secrets/credenciales.md` §4).
 | `GET /api/v1/health` | `{"status":"ok"}` a través del proxy |
 | `GET /api/v1/info` | `node_id` rota `app1`/`app2`/`app3` vía proxy |
 | Cert TLS | Válido: `CN=*.campus.dpdns.org`, Let's Encrypt (YE2), nov-2026→feb-2027, `ssl_verify_result=0` |
-| Flujo OIDC completo | authorize → `?code=` → `POST /api/v1/sesion` → **201**, rol `ESTUDIANTE` (usuario `oidc.estudiante`) |
+| Flujo OIDC completo (histórico) | authorize → `?code=` → `POST /api/v1/sesion` → **201**, rol `ESTUDIANTE` (usuario local de pruebas; no representa el Campus actual) |
 | Cookies de sesión | `Secure; HttpOnly; SameSite=Strict` (efecto `APP_ENV_MODE=INTERNET`) |
 | Sesión distribuida | 6 requests rotando app1/2/3 con la misma sesión (Redis compartido) |
 | `*.campus.ues` (nameserver sin respaldo) | `registro.campus.ues` → `10.77.0.2` pero TCP `:9443` timeout — no usable |
 | BIBLIOTECA (grupo 4) | `biblioteca.campus.dpdns.org:8443` → 502 en esa prueba histórica; ver actualización vigente arriba |
 
-## 3. Lo que falta para "INTERNET completo"
+## 3. Verificación adicional del estado actual (11-dic-2026)
 
-- Client OIDC propio en el realm `campus` (`idp.campus.dpdns.org:8443`)
-  con sus usuarios/`sub` — hoy el login usa el Keycloak local `tpi115`.
+| Comprobación | Resultado |
+|---|---|
+| `POST /api/v1/sesion/oidc/inicio` con `forzar_login=true` | URL Campus incluye `prompt=login` |
+| `POST /api/v1/sesion/cierre` | `Cache-Control: no-store` y eliminación de `carne_oidc_tx`, además de las cookies de sesión |
+| Cuentas locales Campus | Cuatro cuentas activas vinculadas por `issuer + sub`, una por rol ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE |
+| Despliegue | `app1`, `app2`, `app3` y `nginx` reconstruidos/recreados; Postgres y Redis compartidos permanecen activos |
+| CA del IdP | `deploy/certs/campus-ca.crt` debe estar confiada en el navegador de prueba; no la instala `Instalar-Certificado-App.bat` |
+
+Esta evidencia no registra correos, `sub`, secretos ni contraseñas. La prueba
+interactiva con contraseña Campus debe ejecutarse desde un navegador que confíe
+en la CA Campus; el backend no considera válido un login hasta completar el
+callback y encontrar la cuenta activa correspondiente.
+
+## 4. Lo que falta para "INTERNET completo"
+
 - Contratos, URLs, credenciales de servicio y prueba e2e de Colecturía e
   Identidad antes de habilitarlas en REAL. Catálogos ya está habilitado para
   lectura, pero requiere migrar los códigos de adscripción de la BD. Proceso de
@@ -63,6 +74,7 @@ real del realm `tpi115` recreado (según `secrets/credenciales.md` §4).
   las integraciones salientes requeridas.
 - IP pública/NAT si se quisiera alcance fuera de la VPN (infraestructura
   del docente — hoy todo sigue en red privada `10.77.0.0/16`).
+- Renovación de `deploy/certs/campus-ca.crt` antes del 22-dic-2026.
 
 Referencia: proc. `05` (modos), proc. `01`/`13` (integración docente),
 `manuales/riesgos.md` §3 (qué hacer si el proxy cae).

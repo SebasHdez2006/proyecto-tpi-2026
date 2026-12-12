@@ -75,8 +75,8 @@ que no puede alcanzar directamente los puertos internos de datos.
 | Reglas "Docker Desktop Backend" | ⚠️ `RemoteAddress=Any` | Son reglas especiales "defer to user" que no admiten restricción; son el mecanismo que publica los puertos de la app (9443/8081/8080) — deben aceptar `10.77.0.0/16` |
 | Sin exposición a internet público | ✅ | Todo es red privada `10.77.0.0/16` — el "modo INTERNET" de la app va tras el proxy del ecosistema, que también es IP privada |
 | Ruta oficial `registro.campus.dpdns.org:8443` | ✅ activa (dic-2026) | Proxy reverso `10.77.0.3` (Caddy) → `10.77.2.10:9443`; TLS `*.campus.dpdns.org` en el proxy; requiere VPN |
-| Modo activo | ✅ | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`; Keycloak local `tpi115`; Biblioteca en REAL |
-| Paso a `APP_ENTORNO=PRODUCCION` | ⏳ | Cliente OIDC institucional pendiente; faltan confirmar contratos/credenciales de otras integraciones. La URL actual sigue limitada a la VPN |
+| Modo activo | ✅ | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`; IdP Campus activo; Biblioteca y Catálogos en REAL |
+| Paso a `APP_ENTORNO=PRODUCCION` | ⏳ | Falta cerrar contratos/credenciales/disponibilidad de las integraciones restantes y completar la preparación operativa. La URL actual sigue limitada a la VPN |
 
 ## 5. DNS y nombres
 
@@ -86,7 +86,7 @@ que no puede alcanzar directamente los puertos internos de datos.
 | `10.77.2.10` | IP VPN fija del servidor | URL directa fallback (`:9443`) |
 | `10.77.2.10.nip.io` | misma IP (wildcard DNS público) | Dominio provisional sin registro |
 | `*.duckdns.org` | IP dinámica | Alternativa si nip.io falla |
-| `idp.campus.dpdns.org:8443` | proxy → Keycloak realm `campus` | IdP institucional (client propio pendiente) |
+| IdP Campus (`10.77.1.10:8444`) | Endpoint OIDC Campus | Login oficial; navegador debe confiar en `campus-ca.crt` |
 | `biblioteca.campus.dpdns.org:8443` | proxy → grupo 4 | URL activa de `BIBLIOTECA_API_URL`; transporte/TLS operativo; fixtures e2e de INT-02 pendientes de reconfirmación |
 | `app.intranet.local` / `app.ejemplo.com` | — | Defaults de los overrides compose |
 | `KC_HOSTNAME` | `http://10.77.2.10:8081` | Issuer OIDC del Keycloak local |

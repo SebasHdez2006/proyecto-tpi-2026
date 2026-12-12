@@ -30,7 +30,7 @@ flowchart TB
         subgraph Docker["Docker Desktop"]
             subgraph Pub["Puertos publicados"]
                 NGINX_P["nginx<br/>:8080 → 80 (redirect)<br/>:9443 → 443 (TLS)"]
-                KC_P["keycloak<br/>:8081 → 8080 (perfil idp)"]
+                KC_P["keycloak<br/>:8081 → 8080 (respaldo INTRANET)"]
             end
             subgraph Int["Redes internas (sin publicar)"]
                 APP_P["app1 · app2 · app3<br/>FastAPI :8000 c/u"]
@@ -51,7 +51,9 @@ flowchart TB
     MB1 -.->|"fallback :9443 directo"| NGINX_P
     NGINX_P --> APP_P
     APP_P --> DATA_P
-    APP_P -.->|"OIDC"| KC_P
+    CAMPUS["IdP OIDC Campus<br/>10.77.1.10:8444/oidc<br/>(CA Campus)"]
+    APP_P -.->|"OIDC oficial INTERNET"| CAMPUS
+    APP_P -.->|"OIDC respaldo INTRANET"| KC_P
     DATA_P --- VOL
     MON -.->|"localhost"| DATA_P
 ```

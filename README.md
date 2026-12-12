@@ -91,11 +91,17 @@ python launcher/app.py        # o doble clic en launcher/Arrancar-Servidor.bat
 - **Modo INTERNET** (activo desde dic-2026 en `PRUEBAS`): el stack corre
   tras el proxy del ecosistema — URL oficial
   `https://registro.campus.dpdns.org:8443` (cert wildcard Let's Encrypt
-  válido). El login e2e vigente usa el Keycloak local (`:8081`, realm
-  `tpi115`); el cliente OIDC del realm institucional `campus` sigue
-  pendiente del docente. La ruta oficial solo es accesible desde la VPN;
-  no es exposición pública a internet. Biblioteca ya está en REAL por su
-  URL oficial del ecosistema.
+  válido). El login vigente usa el IdP OIDC Campus; las cuatro cuentas
+  activas del grupo 1/3 están vinculadas en la BD por `issuer + sub`, una por
+  rol ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE. El Keycloak local
+  (`:8081`, realm `tpi115`) queda como respaldo INTRANET. La ruta oficial
+  solo es accesible desde la VPN; no es exposición pública a internet.
+  Biblioteca ya está en REAL por su URL oficial del ecosistema.
+- Campus no ofrece logout global: al cerrar sesión se revoca la sesión local,
+  se limpian las cookies y el siguiente intento con otra cuenta fuerza el
+  formulario del IdP mediante `prompt=login`. El navegador del equipo de
+  prueba debe confiar en `deploy/certs/campus-ca.crt`; la CA mkcert del
+  acceso directo a la app es independiente.
 - **Modo INTRANET**: respaldo — verifica Docker → conecta la VPN (vpncmd)
   → detecta la IP `10.77.2.x` real → reescribe los `.env` afectados con
   backup `.bak` → `compose up -d --profile idp` (`--build` solo si cambian

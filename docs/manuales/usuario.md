@@ -5,7 +5,8 @@
 > **`https://registro.campus.dpdns.org:8443`** — cert válido del ecosistema,
 > sin advertencias. Fallback directo: `https://10.77.2.10:9443` (cert
 > autofirmado → aceptar una vez por dispositivo, o instalar la CA
-> `deploy/certs/mkcert-rootCA.pem`).
+> `deploy/certs/mkcert-rootCA.pem`). Para el login Campus, el navegador
+> también debe confiar en `deploy/certs/campus-ca.crt`; son CAs distintas.
 
 ## 1. Acceso y login
 
@@ -13,30 +14,32 @@
 > paso a paso en [`conexiones.md`](conexiones.md).
 
 1. Abrir la URL con la **VPN conectada** (hub `HUB_GRUPO2`).
-2. Tocar **"Iniciar sesión con tu cuenta institucional"** → te lleva al
-   **Keycloak local** (`10.77.2.10:8081`), donde ingresas usuario y
-   contraseña del realm `tpi115`.
-3. Al validar, Keycloak te regresa a la app ya autenticado.
+2. Tocar **"Iniciar sesión con tu cuenta institucional"** → te lleva al IdP
+   OIDC Campus (`10.77.1.10:8444/oidc`), donde ingresas tu correo
+   institucional.
+3. Al validar, Campus te regresa a la app ya autenticado.
 4. Arriba a la derecha hay un botón **"Claro/Oscuro"** para cambiar el tema
    visual; la preferencia queda guardada en el dispositivo.
-5. La sesión dura **8 horas**; se renueva sola mientras la app esté abierta.
-   Para salir: botón **"Salir"** en la barra superior — cierra también la
-   sesión del IdP, así el siguiente login pide credenciales de nuevo
-   (puedes entrar con otra cuenta de prueba).
+5. La sesión local dura **8 horas**. Campus no entrega refresh token ni ofrece
+   logout global. Para salir: botón **"Salir"** en la barra superior; se
+   revoca la sesión local. Para entrar con otra cuenta, pulsa
+   **"Probar con otra cuenta"**: el siguiente inicio solicita de nuevo el
+   formulario Campus.
 
 ![Pantalla de login](../img/01-login.png)
 
-### Cuentas de prueba del IdP local
+### Cuentas Campus disponibles
 
-| Usuario Keycloak | Clave | Rol en la app |
+| Cuenta | Rol en la app |
 |---|---|---|
-| `oidc.estudiante` | en `secrets/credenciales.md` §4 | ESTUDIANTE (titular `OIDCEST01`) |
-| `oidc.encargado` | en `secrets/credenciales.md` §4 | ENCARGADO (gestión de trámites) |
-| `oidc.admin` | en `secrets/credenciales.md` §4 | ADMINISTRADOR (+ Entorno y Bitácora) |
+| Correo institucional asignado por el grupo 1/3 | ESTUDIANTE |
+| Correo institucional asignado por el grupo 1/3 | DOCENTE |
+| Correo institucional asignado por el grupo 1/3 | ENCARGADO |
+| Correo institucional asignado por el grupo 1/3 | ADMINISTRADOR (+ Entorno y Bitácora) |
 
-> Cuando el IdP institucional del campus esté activo, estas cuentas se
-> reemplazan por las del realm `campus` sin cambiar la app (misma
-> configuración OIDC).
+> Los correos, `sub` y secretos se consultan en
+> `secrets/identidad-campus-grupo1-3/`; no se versionan en este manual.
+> El acceso se autoriza por `issuer + sub` y la cuenta local debe estar activa.
 
 ## 2. Navegación
 

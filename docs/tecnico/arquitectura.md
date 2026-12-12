@@ -19,7 +19,7 @@ flowchart TB
         RD[(Redis 7<br/>sesiones + rate limit + AOF)]
         PG[(PostgreSQL 16<br/>12 tablas + volumen)]
     end
-    IDP[IdP OIDC<br/>Keycloak local :8081 ✓<br/>campus — pendiente docente]
+    IDP[IdP OIDC Campus<br/>10.77.1.10:8444 · CA Campus]
     EXT[APIs otros equipos<br/>Colecturía · Biblioteca · Catálogos]
 
     U -->|HTTPS| NG
@@ -94,7 +94,7 @@ sequenceDiagram
     participant N as Navegador
     participant G as Nginx
     participant A as Backend
-    participant I as IdP OIDC (Keycloak)
+    participant I as IdP OIDC Campus
     participant R as Redis
     participant P as PostgreSQL
 
@@ -102,27 +102,28 @@ sequenceDiagram
     I-->>N: redirect ?code=...&state=...
     N->>A: POST /api/v1/sesion {code, code_verifier, redirect_uri?}
     A->>I: POST /token (grant authorization_code + client_secret)
-    I-->>A: {access_token, refresh_token}
+    I-->>A: {access_token} (sin refresh en Campus)
     A->>P: SELECT cuentas WHERE sub=...
     A->>R: SET sesion:<sid> {sub,rol,jti} EX 28800
     A->>P: UPDATE cuentas.ultimo_acceso_en
-    A-->>N: Set-Cookie: carne_sesion=sid.f, carne_rt=refresh
+    A-->>N: Set-Cookie: carne_sesion=sid.f
     N->>A: requests siguientes con cookie
 ```
 
-- **Hoy (OIDC real local)**: `IDENTIDAD_API_URL` apunta al Keycloak del
-  perfil `idp` (`http://keycloak:8080/realms/tpi115/...`); el frontend hace
-  authorize+PKCE y el backend canjea el `code` en `/token` con
-  `client_secret` + `redirect_uri`.
+- **Hoy (OIDC real Campus)**: `IDENTIDAD_API_URL` apunta al endpoint Campus
+  (`https://10.77.1.10:8444/oidc`); el frontend hace authorize+PKCE y el
+  backend canjea el `code` en `/token` con `client_secret_basic` +
+  `redirect_uri`. La CA Campus se monta en los tres nodos.
 - **Fallback STUB** (solo si `IDENTIDAD_API_URL` está vacío y
   `APP_ENTORNO≠PRODUCCION`): el "código" ES el identificador
   (`estudiante_test`, `ST24001`…) y el backend firma un JWT HS256 de
   desarrollo — con IdP configurado ese camino queda inalcanzable.
-- **Renovación**: `POST /sesion/renovar` canjea el `carne_rt` con
-  `grant_type=refresh_token` en el IdP (modo REAL; en STUB firma un JWT de
-  desarrollo), rota la cookie y el jti en Redis → el access token viejo
-  queda revocado; `POST /sesion/cierre` borra la sesión y revoca el jti →
-  efecto inmediato en cualquier nodo.
+- **Renovación**: Campus no entrega refresh token, por lo que
+  `AUTH_REFRESH_ENABLED=false` y no se llama al grant de refresh. En el
+  respaldo Keycloak/STUB se conserva el camino de renovación documentado.
+  `POST /sesion/cierre` borra la sesión, revoca el jti y elimina las cookies
+  locales → efecto inmediato en cualquier nodo. Como Campus no ofrece logout
+  global, el siguiente login con otra cuenta añade `prompt=login`.
 
 ## 4. Balanceo y resiliencia
 

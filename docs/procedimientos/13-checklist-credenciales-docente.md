@@ -1,20 +1,20 @@
 # Procedimiento 13 — Checklist post-credenciales del docente
 
-> **⏩ ESTADO (dic-2026) — checklist parcialmente ejecutado**:
+> **⏩ ESTADO (11-dic-2026) — checklist ejecutado para Campus**:
 > - ✅ **DNS + cert**: resueltos por el proxy del ecosistema — la ruta
 >   asignada es `https://registro.campus.dpdns.org:8443` (NO
 >   `registro-g2.*`). Las secciones **§1 y §2 ya no aplican**.
-> - ✅ **Modo**: `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` ya
->   activos y verificados e2e (login OIDC local + cookies Secure +
->   balanceo por el proxy). §4a quedó **parcialmente hecha** — ver nota.
-> - ✅ **Recibido de Grupo 1/3**: cliente OIDC `grupo-02-app`, configuración
->   de INT-07, CA y vínculos privados de cuentas. Configuración local
->   integrada; falta sincronizar `sub`, desplegar y verificar el cambio.
-> - ⏳ **Pendiente**: activar las cuentas Campus marcadas pendientes y hacer
->   la verificación e2e desde la VPN. La CA vence el 22-dic-2026.
-> - ℹ️ Redirect URIs del Keycloak **local** ya incluyen
->   `https://registro.campus.dpdns.org:8443/*` y `:443` (los del realm
->   `campus` se configurarán cuando llegue el client).
+> - ✅ **Modo**: `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS` activos;
+>   cookies Secure y balanceo por el proxy.
+> - ✅ **Recibido de Grupo 1/3**: cliente OIDC Campus, configuración de INT-07,
+>   CA y vínculos privados de cuentas. La configuración está integrada y las
+>   cuatro cuentas activas están vinculadas por `issuer + sub`.
+> - ✅ **Despliegue**: app1/app2/app3/nginx reconstruidos y recreados; la
+>   sesión distribuida usa Redis central.
+> - ⏳ **Mantenimiento**: renovar la CA antes del 22-dic-2026 y ejecutar la
+>   prueba interactiva desde un navegador que confíe en ella.
+> - ℹ️ El Keycloak local queda como respaldo INTRANET; no es el proveedor del
+>   login oficial.
 >
 > **Qué es**: la lista de tareas marca-una-a-una para activar los recursos
 > que entregue el docente (dominio DNS, certificado TLS, cliente OIDC,
@@ -35,8 +35,8 @@
 | 1 | Dominio | ✅ Ya no `registro-g2.*` — ruta asignada `registro.campus.dpdns.org:8443` (proxy del ecosistema) |
 | 2 | DNS | ✅ Resuelto por el proxy (`10.77.0.3`) — no requiere registro propio |
 | 3 | TLS | ✅ Wildcard `*.campus.dpdns.org` lo termina el proxy — `deploy/certs/` sigue interno |
-| 4 | OIDC | ⏳ `client_id`/`client_secret` en realm `campus` de `idp.campus.dpdns.org:8443` (nombre por confirmar — `registro-web` es del docente) |
-| 5 | Usuarios | ⏳ ≥2 cuentas de prueba del realm `campus` + su `sub` |
+| 4 | OIDC | ✅ Cliente Campus configurado en `https://10.77.1.10:8444/oidc`; secretos en configuración privada |
+| 5 | Usuarios | ✅ Cuatro cuentas activas vinculadas por `issuer + sub`; valores privados |
 | 6 | IP VPN | ✅ `10.77.2.10` fija (esquema docente dic-2026) |
 
 Si falta una pieza → ver §11 (integración parcial). Si falta todo →
@@ -121,11 +121,10 @@ Objetivo: nginx sirve el cert real de la CA del ecosistema en `:9443`.
 > Si el cert viene como `.pem` único con cert+cadena+llave, hay que separarlo
 > (`openssl x509`, `openssl rsa`) o pedir los dos archivos por separado.
 
-## 3. Cliente OIDC en el IdP del campus
+## 3. Cliente OIDC en el IdP del campus (auditoría)
 
-El realm es `campus` en `https://idp.campus.dpdns.org:8443`
-(admin console: `…/admin/master/console/` si te dieron acceso; si el docente
-ya lo creó, solo verificar).
+El endpoint activo es `https://10.77.1.10:8444/oidc`. El cliente ya está
+configurado; esta sección sirve para auditar una futura rotación.
 
 - [ ] **Clients → Create client** (o abrir el existente `registro-g2`):
   - Client ID: `registro-g2` (o el entregado)
@@ -149,7 +148,7 @@ ya lo creó, solo verificar).
   docente el audience mapper. El default de Keycloak suele ser `account`.
 - [ ] **Descubrir los endpoints reales** (no asumir — pueden diferir):
   ```sh
-  curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-configuration
+  curl -k https://10.77.1.10:8444/oidc/.well-known/openid-configuration
   # Anotar: issuer, authorization_endpoint, token_endpoint, jwks_uri, end_session_endpoint
   ```
 
@@ -163,14 +162,14 @@ Actualizar las líneas de identidad — valores concretos para el ecosistema cam
 APP_FQDN=registro.campus.dpdns.org
 CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,https://10.77.2.10:9443
 
-# Identidad OIDC real (realm campus) — pendiente client propio del docente
-AUTH_ISSUER=https://idp.campus.dpdns.org:8443/realms/campus
-AUTH_JWKS_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs
+# Identidad OIDC Campus — activo
+AUTH_ISSUER=https://10.77.1.10:8444
+AUTH_JWKS_URL=<JWKS Campus configurado en privado>
 AUTH_AUDIENCE=account                 # ← confirmar el aud real del paso 3
-AUTH_CLIENT_ID=<client_id entregado>  # pendiente
+AUTH_CLIENT_ID=<client_id configurado en privado>
 AUTH_CLIENT_SECRET=<secreto entregado>
 AUTH_REDIRECT_URI=https://registro.campus.dpdns.org:8443/   # debe coincidir con redirect registrada
-IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect
+IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
 ```
 
 - [x] `APP_ENV_MODE=INTERNET` — **ya activo** (dic-2026): cookies `Secure` +
@@ -182,9 +181,8 @@ IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openi
       desactiva STUB y las APIs de Colecturía/Biblioteca/Proceso de grado
       darían 503 porque el docente no entrega esas integraciones.
 - [x] `INTEGRACION_MODO=STUB` (+ `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`)
-- [ ] `KC_*` no aplica (el Keycloak local queda como perfil `idp`; el
-      `AUTH_*`/`IDENTIDAD_API_URL` se moverán al realm `campus` cuando
-      llegue el client — §4a líneas `AUTH_*` de arriba)
+- [x] `KC_*` no aplica al despliegue INTERNET (el Keycloak local queda como
+      perfil `idp` de respaldo); `AUTH_*`/`IDENTIDAD_API_URL` apuntan a Campus
 
 ### 4b. `deploy/.env` (interpolación de compose + build args del frontend)
 
@@ -193,7 +191,7 @@ HTTP_PORT=8080
 HTTPS_PORT=9443                       # mantener 9443 mientras vpnserver_x64 ocupe 443
 DOMAIN=localhost                     # solo cert interno del fallback directo (el TLS oficial lo hace el proxy :8443)
 
-VITE_IDP_AUTHORIZE_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/auth
+VITE_IDP_AUTHORIZE_URL=https://10.77.1.10:8444/oidc/authorize
 VITE_IDP_CLIENT_ID=<client_id campus>
 VITE_IDP_REDIRECT_URI=                # VACÍO = location.origin dinámico (recomendado)
 ```
@@ -229,16 +227,16 @@ docker compose logs app1 --tail 20   # sin errores de arranque
 curl -v https://registro.campus.dpdns.org:8443/api/v1/health
 #    → SSL certificate verify ok · {"status":"ok"}
 
-# 2. Discovery del IdP del campus (desde el host, VPN conectada)
-curl -s https://idp.campus.dpdns.org:8443/realms/campus/.well-known/openid-configuration | head -20
+# 2. Discovery del IdP Campus (desde el host, VPN conectada)
+curl -k https://10.77.1.10:8444/oidc/.well-known/openid-configuration | head -20
 #    → JSON con issuer/authorization_endpoint/token_endpoint/jwks_uri
 #    → el "issuer" debe ser EXACTAMENTE lo que pusiste en AUTH_ISSUER
 
 # 3. El backend (dentro de Docker) alcanza el IdP y su JWKS
-#    (los contenedores resuelven DNS por el host; INTERNET verifica la CA —
-#    el wildcard Let's Encrypt del proxy es público, así que OK)
-docker exec deploy-app1-1 python -c "import urllib.request;print(urllib.request.urlopen('https://idp.campus.dpdns.org:8443/realms/campus/protocol/openid-connect/certs',timeout=10).status)"
-#    → 200. Si falla: revisar DNS/VPN o poner la IP interna en IDENTIDAD_API_URL/AUTH_JWKS_URL
+#    Consultar la URL configurada (no imprimir secretos ni tokens):
+docker compose exec app1 python -c "from app.core.config import settings; print(settings.auth_jwks_url)"
+#    Luego comprobar esa URL desde el contenedor con la CA Campus instalada.
+#    Si falla: revisar VPN, deploy/certs/campus-ca.crt y AUTH_JWKS_URL.
 
 # 4. Balanceo sigue rotando
 for i in 1 2 3 4; do curl -sk https://10.77.2.10:9443/api/v1/info | grep -o 'app.'; done
@@ -247,11 +245,12 @@ for i in 1 2 3 4; do curl -sk https://10.77.2.10:9443/api/v1/info | grep -o 'app
 
 - [ ] DNS resuelve · cert válido · discovery OK · JWKS accesible desde el contenedor · balanceo OK
 
-## 7. Cuentas de prueba en `cuentas` (subs del IdP campus)
+## 7. Cuentas Campus en `cuentas` (subs del IdP)
 
 El login OIDC falla con `ERR_ACCESO_DENEGADO` si el `sub` del token no
-existe en `cuentas`. Los usuarios del docente son **del IdP del campus**,
-no del Keycloak local — hay que darles de alta.
+existe en `cuentas`. Las cuatro cuentas Campus del grupo 1/3 ya están dadas
+de alta y activas; este apartado sirve para reconciliación futura, siempre
+desde los archivos privados y sin pegar `sub` en documentación.
 
 ### Opción A — Monitor CRUD (recomendado)
 
@@ -314,28 +313,29 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 
 ## 8. Prueba de login de punta a punta
 
-- [ ] Abrir `https://registro.campus.dpdns.org:8443` en el navegador
+- [x] Abrir `https://registro.campus.dpdns.org:8443` en el navegador
       (VPN conectada) → **sin advertencia de certificado**
-- [ ] Click en **"Iniciar sesión con tu cuenta institucional"** → redirige al
-      Keycloak del campus (login del docente)
-- [ ] Ingresar con el usuario de prueba → vuelve a la app con `?code=` →
+- [x] Click en **"Iniciar sesión con tu cuenta institucional"** → redirige al
+      IdP Campus (el navegador debe confiar en `campus-ca.crt`)
+- [ ] Ingresar con una cuenta disponible → vuelve a la app con `?code=` →
       el backend canjea en `IDENTIDAD_API_URL` → sesión creada
 - [ ] La app muestra el expediente del titular asociado (según el rol:
       estudiante ve su carné/citas; encargado ve panel staff)
-- [ ] **Logout**: menú → cerrar sesión → debe ir al logout del IdP y volver;
-      al reintentar login debe pedir credenciales de nuevo (no re-login
-      silencioso del SSO — eso es lo correcto con `id_token_hint`)
+- [ ] **Logout**: menú → cerrar sesión → se revoca la sesión local; pulsar
+      **Probar con otra cuenta** y comprobar que el siguiente inicio envía
+      `prompt=login` (Campus no ofrece logout global)
 - [ ] Login STUB sigue funcionando por `https://10.77.2.10:9443` si se usa
       `estudiante_test` (fallback de desarrollo — el botón OIDC aparece
       siempre que `VITE_IDP_AUTHORIZE_URL` esté definido; el login manual
       solo sale sin IdP. Si ambos deben coexistir, evaluar con el docente)
 
 > Si el login rebota con `ERR_NO_AUTENTICADO`/`ERR_ACCESO_DENEGADO`:
-> - canje rechazado → `AUTH_CLIENT_SECRET` mal, `client_id` incorrecto, o
->   `redirect_uri` no registrado exactamente igual
+> - canje rechazado → `AUTH_CLIENT_SECRET`/`client_id` incorrectos, CA Campus
+>   no confiada o `redirect_uri` no registrada exactamente igual
 > - `ERR_TOKEN_INVALIDO` → `AUTH_ISSUER` no coincide con el `iss` real, o
 >   `AUTH_JWKS_URL`/`AUTH_AUDIENCE` mal
-> - `La cuenta no existe o está inactiva` → falta el INSERT de §7
+> - `La cuenta no existe o está inactiva` → revisar la vinculación privada por
+>   `issuer + sub` y el rol; no copiar el `sub` desde los logs
 
 ## 9. Verificación con el resto del grupo + PWA
 
@@ -355,7 +355,8 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 
 - [ ] `docs/vpn/DESPLIEGUE-VPN.md`:
   - §1 tabla: URL → `https://registro.campus.dpdns.org:8443` (ya hecho), cert → wildcard del proxy (ya hecho)
-  - §4 "Pendiente del docente" → marcar como entregado/ejecutado
+  - §4 "Pendiente del docente" → conservar como historial; la entrega Campus
+    ya fue ejecutada y las cuentas están vinculadas en los archivos privados
   - §6 acceso del grupo → nueva URL
 - [ ] `docs/procedimientos/01-integracion-docente.md` → nota de estado
 - [ ] `docs/manuales/riesgos.md` → actualizar riesgos cubiertos (§ IdP/cert)
@@ -369,10 +370,11 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 | ~~Solo DNS~~ ya no aplica | — | La ruta `registro.campus.dpdns.org:8443` ya está asignada (proxy compartido) |
 | ~~DNS + cert~~ ya resueltos | — | Cert wildcard del proxy, sin gestión propia |
 | DNS + cert + OIDC | §3–9 | Sistema completo con identidad real del campus |
-| Solo OIDC (sin client campus) | §3–9 con Keycloak local | **Estado actual**: URL oficial + cert válido + login OIDC real local |
+| Cliente OIDC Campus + usuarios vinculados | §3–9 | **Estado actual**: URL oficial + cert válido + login OIDC Campus activo |
 | Solo usuarios de prueba | §7 | Solo sirve junto con el client OIDC |
 
-Prioridad: **OIDC campus** (única pieza que falta para el modo completo).
+Prioridad: **renovar la CA Campus y cerrar la prueba interactiva**; después
+completar las integraciones restantes antes de PRODUCCION.
 
 ## 12. Rollback (si algo falla tras el cambio)
 

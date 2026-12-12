@@ -18,7 +18,7 @@
 | R1 | El PC servidor se apaga / suspende / Docker Desktop cerrado | 🔴 Total | [1](#1-el-pc-servidor-se-apaga-o-se-suspende) |
 | R2 | La VPN SoftEther falla (cliente, servidor, hub, IP) | 🔴 Total | [2](#2-la-vpn-softether-falla) |
 | R3 | Problemas de dominio / DNS | 🟡 Parcial | [3](#3-problemas-de-dominio--dns) |
-| R4 | Keycloak / IdP caído | 🟠 Login caído | [4](#4-keycloak--idp-caído) |
+| R4 | IdP Campus caído | 🟠 Login caído | [4](#4-idp-campus-caído-o-callback-oidc-fallido) |
 | R5 | Postgres o Redis caídos | 🟠 Degradado | [5](#5-postgres-o-redis-caídos) |
 | R6 | Certificado TLS (advertencia, CA, expiración) | 🟡 Acceso con fricción | [6](#6-certificado-tls) |
 | R7 | Puertos ocupados o cambio de puerto | 🟡 Acceso | [7](#7-puertos-ocupados-o-cambio-de-puerto) |
@@ -49,7 +49,7 @@ flowchart TB
         R12["R12 stubs_map.json<br/>🟡 STUB"]
     end
     subgraph app["Aplicación"]
-        R4["R4 Keycloak / IdP<br/>🟠 Login caído"]
+        R4["R4 IdP Campus<br/>🟠 Login caído"]
         R10["R10 Rate limit / sesión<br/>🟢 Menor"]
     end
     infra -->|"todo depende de"| app
@@ -226,38 +226,47 @@ DuckDNS con el token de `database/secrets/duckdns_token.txt`.
 
 ---
 
-## 4. Keycloak / IdP caído
+## 4. IdP Campus caído o callback OIDC fallido
 
-**Contexto**: el login OIDC usa el Keycloak local del perfil `idp`
-(`http://10.77.2.10:8081`, contenedor `keycloak` en el mismo Docker).
+**Contexto**: el login oficial usa Campus (`https://10.77.1.10:8444/oidc`).
+El navegador necesita confiar en `deploy/certs/campus-ca.crt`; la CA mkcert
+de la app directa no sustituye a la CA Campus.
 
 **Síntoma**: el botón "Iniciar sesión con tu cuenta institucional" falla,
-o vuelve con error; las sesiones ya iniciadas **siguen funcionando**
-(la sesión vive en Redis, no en Keycloak — solo se necesita el IdP para
-iniciar sesión nueva).
+vuelve con error o el usuario queda en la pantalla anterior. Las sesiones ya
+iniciadas **siguen funcionando** (la sesión vive en Redis; el IdP solo se
+necesita para iniciar sesión nueva).
 
 ### Mitigación inmediata
 
 ```sh
 cd deploy
-docker compose ps                        # ¿keycloak está running?
-docker compose logs keycloak --tail=50  # ¿error de arranque?
-docker compose up -d keycloak           # recrear si está caído
-docker compose restart keycloak         # o reiniciar
+# Verificar app, Redis y Postgres; el IdP Campus está fuera de este compose.
+docker compose ps
+curl -k https://10.77.1.10:8444/oidc/.well-known/openid-configuration
 ```
 
-Si Keycloak no levanta (pérdida del volumen `keycloak-data`):
+En el navegador: instalar la CA Campus, abrir de nuevo la URL oficial y usar
+**Probar con otra cuenta**. El backend envía `prompt=login`, limpia la
+transacción OIDC fallida y no conserva tokens en el navegador.
+
+Si el backend registra `token_verified` seguido de `403`, el IdP respondió
+correctamente pero la BD no encontró una cuenta activa para `issuer + sub`, o
+el rol no coincide. Revisar la vinculación privada; no insertar valores desde
+un log ni cambiar el rol para eludir RBAC.
+
+### Respaldo INTRANET con Keycloak local
+
+El perfil `idp` se conserva solo como contingencia local. Si Campus no se
+recupera y hay que demostrar el flujo OIDC:
+
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.intranet.yml --profile idp up -d
-docker compose exec keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password <ADMIN>
-# re-correr aprovisionamiento:
-python scripts/oidc/keycloak_setup.py    # recrea realm/client/usuarios (idempotente)
-# re-insertar los sub en cuentas (ver nota abajo)
+python scripts/oidc/keycloak_setup.py    # solo respaldo INTRANET
 ```
 
-> ⚠️ **Si el volumen de Keycloak se pierde o se re-ejecuta el seed**,
-> hay que re-insertar las cuentas OIDC en la BD — el seed hace TRUNCATE de
-> `cuentas` y el titular `OIDCEST01` se creó a mano. Ver §9.3.
+No mezclar las cuentas del realm local con las cuatro cuentas Campus del
+despliegue INTERNET.
 
 ### Plan B — volver a modo STUB (login sin IdP)
 
@@ -347,9 +356,10 @@ quiere la URL limpia:
 # deploy/.env: HTTPS_PORT=443
 docker compose up -d nginx
 ```
-Las redirect URIs del client OIDC (`carne-pwa` en Keycloak) deben incluir
-`https://10.77.2.10/` o el dominio sin puerto — ajustar en Keycloak admin
-si se cambia (proc. 01 §3).
+La redirect URI del cliente OIDC Campus debe coincidir exactamente con la URL
+que se publique. Si se cambia el puerto o el dominio, actualizar la
+configuración privada del cliente y `AUTH_REDIRECT_URI`/build del frontend;
+no pegar secretos en este manual.
 
 ---
 
@@ -371,8 +381,8 @@ docker compose up -d nginx
 ```
 
 **Ojo**: cambiar el puerto rompe las **redirect URIs del OIDC** — hay que
-agregar la nueva URL en Keycloak (Clients → carne-pwa → Valid redirect
-URIs) y en `VITE_IDP_REDIRECT_URI` si aplica, luego rebuild del frontend.
+agregar la nueva URL en el cliente Campus y en `VITE_IDP_REDIRECT_URI` si
+aplica, luego rebuild del frontend.
 Por eso **no conviene cambiar el puerto en plena demo**.
 
 ---
@@ -416,46 +426,15 @@ APP_ENTORNO=PRUEBAS python database/seed/seed_data_v2.py
 **Prevención**: `docker volume ls` + dumps periódicos (proc.
 [`09-respaldo-y-restauracion.md`](../procedimientos/09-respaldo-y-restauracion.md)).
 
-### 9.2 Re-ejecutar el seed borra las cuentas OIDC
+### 9.2 Re-ejecutar el seed puede borrar las cuentas OIDC
 
-**Resuelto en el seed**: `seed_data_v2.py` ahora crea el titular
-`OIDCEST01` y las cuentas del IdP (`oidc.estudiante/encargado/admin` →
-subs del realm `tpi115`) en la misma pasada — ver `cuentas_oidc()`.
-Ya no hace falta el INSERT manual.
-
-**Si el realm se recreó** (los `sub` UUID cambian): re-correr el seed con
-sync en vivo contra Keycloak, o fijar los subs a mano:
-
-```sh
-# Opción A — sync automático (el seed consulta la Admin API de Keycloak)
-APP_ENTORNO=PRUEBAS SEED_DATABASE_URL=... \
-  KC_ADMIN_URL=http://localhost:8081 KC_ADMIN_USER=admin KC_ADMIN_PASSWORD=*** \
-  python database/seed/seed_data_v2.py
-
-# Opción B — JSON explícito (tiene prioridad sobre todo)
-OIDC_CUENTAS_JSON='[{"sub":"<uuid>","rol":"ESTUDIANTE","titular":"OIDCEST01"},
-                   {"sub":"<uuid>","rol":"ENCARGADO"},
-                   {"sub":"<uuid>","rol":"ADMINISTRADOR"}]' \
-  python database/seed/seed_data_v2.py
-```
-
-Sin variables extra, el seed usa los subs por defecto del realm vigente
-(ver `secrets/credenciales.md` §4). Si solo se perdió una cuenta sin
-re-sembrar, el INSERT manual de abajo sigue funcionando:
-
-```sql
--- como migrador tpi115
-INSERT INTO cuentas (sub, titular_id, rol) VALUES
-  ('<SUB_KEYCLOAK_USER1>', (SELECT id FROM titulares WHERE identificador='OIDCEST01'), 'ESTUDIANTE'),
-  ('<SUB_KEYCLOAK_USER2>', NULL, 'ENCARGADO'),
-  ('<SUB_KEYCLOAK_USER3>', NULL, 'ADMINISTRADOR')
-ON CONFLICT (sub) DO NOTHING;
-```
-(los `sub` son los del realm — ver `secrets/credenciales.md` §4 o
-Keycloak admin → Users → ID).
-
-**Prevención**: no re-sembrar con datos que quieras conservar; si hace
-falta, re-ejecutar el seed (ya incluye las cuentas OIDC).
+El seed hace `TRUNCATE` y puede eliminar la vinculación Campus. Antes de
+sembrar, tomar respaldo y confirmar que se trata de un entorno de prueba.
+Después de un seed hay que ejecutar la reconciliación privada de Campus y
+verificar las cuatro cuentas activas por `issuer + sub`; no se documentan ni
+se pegan los `sub` en SQL, tickets o logs. Si solo se perdió una cuenta,
+restaurar el dump o usar el procedimiento 14, no insertar un `sub` copiado a
+mano desde un log.
 
 ### 9.3 `stubs_map.json` o `service_credentials.local.txt` se pierden
 
@@ -478,7 +457,7 @@ falta, re-ejecutar el seed (ya incluye las cuentas OIDC).
 | "Sesión expirada" | TTL 8 h cumplido o Redis reiniciado | Volver a entrar (OIDC o STUB) |
 | La sesión no persiste entre nodos | Redis caído o `REDIS_URL` mal | §5.2 |
 | Cookies no se guardan | Entrar por `http://` (las cookies son `Secure` en modo INTERNET) o cert no aceptado del todo | Usar siempre `https://` — la oficial `registro.campus.dpdns.org:8443` ya es HTTPS válido |
-| Login OIDC devuelve a la app pero no entra | `state`/PKCE mismatch o redirect URI no registrada | Verificar URL exacta en Keycloak; si es por el proxy, la redirect debe ser `https://registro.campus.dpdns.org:8443/` (ya registrada en el client local); proc. 01 §3 |
+| Login OIDC devuelve a la app pero no entra | CA Campus no confiada, state/PKCE mismatch, redirect rechazada o cuenta/rol sin correspondencia | Instalar la CA Campus; revisar logs sin secretos; confirmar `issuer + sub` y rol con proc. 14 |
 
 ---
 
@@ -525,11 +504,12 @@ documentados (`solvente`, `deuda_matricula`, `deuda_mensualidad`,
 ## Checklist de riesgo antes de la defensa
 
 - [ ] PC servidor: suspensión desactivada, enchufado, Docker Desktop "start on login"
-- [ ] `docker compose ps` → 6 contenedores + keycloak (perfil idp) healthy
+- [ ] `docker compose ps` → nginx + app1/2/3 + postgres + redis healthy
 - [ ] `/api/v1/health` → `{"status":"ok"}` desde un equipo con VPN **y** desde localhost
 - [ ] VPN de un segundo equipo verificada 30 min antes
 - [ ] `ipconfig` del servidor → IP `10.77.2.x` anotada (por si cambia)
 - [ ] `registro.campus.dpdns.org:8443` verificado (oficial) + `10.77.2.10:9443` como fallback directo
-- [ ] Login OIDC probado con los 3 usuarios (`oidc.*`)
+- [ ] CA Campus instalada y login OIDC probado con las cuentas disponibles;
+      después de cerrar sesión, **Probar con otra cuenta** funciona
 - [ ] Dump de Postgres reciente (proc. 09) + capturas de respaldo
 - [ ] `manuales/demo/03-plan-b.md` revisado — qué hacer si cada pieza cae
