@@ -116,7 +116,7 @@ usa `RENOVACION`. → [base-de-datos.md](../tecnico/base-de-datos.md), [06-secue
 
 **¿Cómo verifico un carné?**
 Con el lector QR de la PWA o por API
-`GET /api/v1/carnes/{codigo}/verificacion` (público por QR; por API con
+`GET /api/v1/carnes/{codigo}/verificacion` (requiere sesión de usuario o
 service key para Biblioteca). El QR va firmado con HMAC — si fue
 adulterado, la verificación lo detecta. → [api.md](../tecnico/api.md) §7
 

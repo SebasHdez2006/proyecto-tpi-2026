@@ -83,8 +83,9 @@ flowchart LR
 - Si no hay carné: estado "por emitir" + qué falta (foto confirmada,
   solvencia, cita atendida según el flujo).
 - Si hay carné (o tras emitirlo en §2.3): mostrar frente/reverso, QR,
-  **verificación pública** `GET /api/v1/carnes/{codigo}/verificacion`
-  (sin auth — escanear con otro dispositivo o curl).
+  **verificación autenticada** `GET /api/v1/carnes/{codigo}/verificacion`
+  (sesión de usuario o Bearer de Biblioteca; para curl usar la credencial
+  de servicio entregada por canal privado).
 - Renovación: si el carné está vencido (`ST24081`), mostrar estado
   "sin vigencia" → cómo se renueva.
 

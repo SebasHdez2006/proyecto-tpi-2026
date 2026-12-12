@@ -136,7 +136,8 @@ Reglas implementadas:
 ## 5. Credenciales de servicio (ellos → nosotros)
 
 Los sistemas externos que consumen **nuestras** APIs (`/estudiantes/...`,
-`/carnes/.../vigencia`) se autentican con `Authorization: Bearer svc_...`.
+`/carnes/.../vigencia` y, para Biblioteca, `/carnes/.../verificacion`) se
+autentican con `Authorization: Bearer svc_...`.
 
 - Cada `clientes_servicio` guarda solo el **hash Argon2id** de la clave.
 - El seed genera claves con sufijo aleatorio: `svc_<nombre>_<sufijo>` y las

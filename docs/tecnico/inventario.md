@@ -77,7 +77,7 @@ nodos app son los únicos miembros de ambas redes.
 | Colecturía | `COLECTURIA_API_URL` | STUB/REAL | `COLECTURIA_API_TOKEN` |
 | Biblioteca | `BIBLIOTECA_API_URL` | STUB/REAL | `BIBLIOTECA_API_TOKEN` |
 | Proceso de Grado | `PROCESO_GRADO_API_URL` | STUB/REAL | `PROCESO_GRADO_API_TOKEN` |
-| APIs ofrecidas (nosotros) | `/api/v1/estudiantes/*`, `/api/v1/carnes/{codigo}/vigencia` | REAL | `svc_...` en `clientes_servicio` (Argon2id) |
+| APIs ofrecidas (nosotros) | `/api/v1/estudiantes/*`, `/api/v1/carnes/{codigo}/vigencia`, `/api/v1/carnes/{codigo}/verificacion` | REAL | `svc_...` en `clientes_servicio` (Argon2id) |
 
 ## 7. Mantenimiento del inventario
 

@@ -86,7 +86,7 @@ Detalle paso a paso en `manuales/demo/01-guion-defensa.md` y
 | Carné vencido / anulado | `ST24081` / `ST24082` |
 | Carta egresado | `EG24069` no (6.9) · `EG24070` sí (7.0) · `EG24071` sí (7.1) · `EG24072` sin CUM |
 | API key servicio | `svc_<nombre>_<sufijo>` — `database/secrets/service_credentials.local.txt` (gitignored) |
-| Verificación pública carné | `GET /api/v1/carnes/{codigo}/verificacion` (sin auth) |
+| Verificación de carné | `GET /api/v1/carnes/{codigo}/verificacion` con sesión o Bearer de Biblioteca |
 
 ## 5. Checklist final post-defensa
 

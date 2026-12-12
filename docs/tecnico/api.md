@@ -31,12 +31,12 @@ flowchart TB
     subgraph publico["Público — sin autenticación"]
         P1["GET /health · /info · /salud"]
         P2["POST /sesion · /sesion/renovar · /sesion/cierre"]
-        P3["GET /carnes/{codigo}/verificacion"]
     end
     subgraph usuario["Usuario — cookie carne_sesion / Bearer JWT"]
         U1["/sesion/actual · /mi-expediente"]
         U2["/titulares (propio) · /citas · /catalogos · /mi-solvencia"]
         U3["/fotografias · /carnes · /cartas-egresado (lectura)"]
+        U4["GET /carnes/{codigo}/verificacion — cookie o Bearer svc_BIBLIOTECA"]
     end
     subgraph staff["Staff — rol ENCARGADO / ADMINISTRADOR"]
         S1["/titulares gestión · /elegibilidad · /datos-academicos"]
@@ -71,7 +71,7 @@ flowchart TB
 | POST | `/sesion` | Crear sesión (canje del código OIDC → cookies) |
 | POST | `/sesion/renovar` | Renovar access token: con IdP real canjea `grant_type=refresh_token` en el IdP y rota jti; en STUB firma un token de desarrollo |
 | POST | `/sesion/cierre` | Cerrar sesión (revoca jti, borra cookies, devuelve `idp_logout_url` para el logout del IdP) |
-| GET | `/carnes/{codigo}/verificacion` | Verificar carné por código — **público** (lo usan terceros) |
+| GET | `/carnes/{codigo}/verificacion` | Verificar carné por código — **requiere sesión o Bearer de Biblioteca**; no es anónimo |
 
 ## 3. Sesión (`sesion.py`)
 
@@ -133,7 +133,7 @@ estudiante solo toca su expediente; staff puede tocar cualquiera.
 | POST | `/carnes` | **staff** | Emitir carné `{titular_id, fotografia_id, tipo_tramite, idempotency_key?}` → 201 · 409 `ERR_CARNE_YA_EMITIDO` · 422 solvencias/foto |
 | GET | `/carnes/{codigo}` | usuario | Datos del carné por código |
 | GET | `/carnes/{codigo}/imprimible` | **staff** | Vista imprimible del carné |
-| GET | `/carnes/{codigo}/verificacion` | **público** | `{codigo, estado, vigente, fecha_emision, fecha_vencimiento, datos_qr}` — `vigente` exige EMITIDO + no vencido (RN-16) |
+| GET | `/carnes/{codigo}/verificacion` | **usuario o servicio Biblioteca** | `{codigo, estado, vigente, fecha_emision, fecha_vencimiento, datos_qr}` — `vigente` exige EMITIDO + no vencido (RN-16) |
 | GET | `/titulares/{tid}/carne` | usuario | El carné vigente del titular |
 
 El `datos_qr` del carné lleva payload firmado con `CARNE_QR_HMAC_SECRET` → la

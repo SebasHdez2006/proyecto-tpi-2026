@@ -15,7 +15,8 @@
 Es un **token Bearer de servicio a servicio**: la llave que un sistema externo
 presenta en `Authorization: Bearer <svc_...>` para llamar a
 `/api/v1/estudiantes/{id}/cuota-mensual`, `/datos-academicos` y
-`/carnes/{codigo}/vigencia`.
+`/carnes/{codigo}/vigencia`. Biblioteca también usa la misma credencial para
+`/carnes/{codigo}/verificacion`.
 
 | Aspecto | Detalle |
 |---|---|
@@ -27,7 +28,8 @@ presenta en `Authorization: Bearer <svc_...>` para llamar a
 | Validación | `deps.servicio_actual` (`backend/app/core/deps.py` ~línea 120): compara el Bearer recibido contra el hash de cada fila `activo=true` con `PasswordHasher.verify` |
 | Vigencia | Mientras la fila exista con `activo=true`. No expira por tiempo |
 
-> Las `svc_*` **solo sirven para las APIs ofrecidas** (`servicio_actual`).
+> Las `svc_*` **solo sirven para las APIs ofrecidas** (`servicio_actual`) y,
+> para Biblioteca, `/carnes/{codigo}/verificacion` (`cualquiera_auth`).
 > No autentican usuarios: en endpoints de usuario (`usuario_actual`) dan
 > `401 ERR_NO_AUTENTICADO`.
 
@@ -204,7 +206,7 @@ curl -k -b cookies_admin.txt "https://localhost:9443/api/v1/bitacora?evento=CUOT
 | Síntoma | Causa | Solución |
 |---|---|---|
 | `401 ERR_CREDENCIAL_SERVICIO_INVALIDA` con clave "correcta" | Hash mal pegado (espacios/salto de línea), fila `activo=false`, o seed re-ejecutado (rotó todo) | Verificar `credencial_hash` en monitor/BD y `service_credentials.local.txt` por fecha |
-| `401 ERR_NO_AUTENTICADO` (no `CREDENCIAL_SERVICIO_INVALIDA`) | Llamaron a un endpoint de **usuario** con la `svc_` | Las `svc_*` solo van a `/estudiantes/...` y `/carnes/.../vigencia` |
+| `401 ERR_NO_AUTENTICADO` (no `CREDENCIAL_SERVICIO_INVALIDA`) | Llamaron a un endpoint de **usuario** con la `svc_` | Las `svc_*` van a las APIs ofrecidas y la de Biblioteca también a `/carnes/.../verificacion` |
 | La clave "desapareció" tras re-sembrar | `TRUNCATE` del seed | Esperado — re-sembrar recrea solo las 3 estándar; las manuales hay que recrearlas (§2.2) |
 | `nombre` raro en bitácora | Se creó con nombre inconsistente | Renombrar la fila en monitor (el nombre es editable) |
 | Monitor no conecta a la BD | `MONITOR_DATABASE_URL` sin usuario migrador o Postgres no publicado | Proc. 16 §1 |

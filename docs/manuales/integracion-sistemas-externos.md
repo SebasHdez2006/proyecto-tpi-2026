@@ -585,7 +585,7 @@ Mismos errores que INT-03.
 | `estado` | `EMITIDO`/`ANULADO`/etc. | Si su lógica de "vigente" difiere, revisar `vigente` |
 | `fecha_emision` | `carnes.fecha_emision` (date) | — |
 | `fecha_vencimiento` | `carnes.fecha_vencimiento` (date) | — |
-| `vigente` | `estado == "EMITIDO" && fecha_vencimiento >= hoy` (misma regla que `/verificacion` público, RN-16) | Si su lógica de "vigente" difiere (ej. solo EMITIDO), cambiar la expresión (~línea 68) |
+| `vigente` | `estado == "EMITIDO" && fecha_vencimiento >= hoy` (misma regla que `/verificacion` autenticado, RN-16) | Si su lógica de "vigente" difiere (ej. solo EMITIDO), cambiar la expresión (~línea 68) |
 
 ### 4.4 Credenciales de servicio (`svc_*`)
 
