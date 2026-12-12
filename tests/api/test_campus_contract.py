@@ -70,6 +70,18 @@ def test_oidc_inicio_envia_scope_y_no_expone_verifier(monkeypatch):
     assert "SameSite=lax" in response.headers["set-cookie"]
 
 
+def test_oidc_inicio_forzar_login_pide_cambiar_de_cuenta(monkeypatch):
+    _campus_settings(monkeypatch)
+    monkeypatch.setattr(session_store, "guardar_transaccion_oidc", lambda *_args: True)
+
+    response = Response()
+    result = asyncio.run(sesion_router.iniciar_oidc(
+        response, sesion_router.InicioOidcIn(forzar_login=True)))
+    params = parse_qs(urlparse(result["authorization_url"]).query)
+
+    assert params["prompt"] == ["login"]
+
+
 def test_transaccion_oidc_vinculada_y_de_un_solo_uso(monkeypatch):
     class FakeRedis:
         def __init__(self):

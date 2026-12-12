@@ -30,8 +30,9 @@ const IDP_ENABLED = Boolean(import.meta.env.VITE_IDP_CLIENT_ID)
  * @param {'light'|'dark'} tema - tema activo (para el toggle).
  * @param {(t: string) => void} onTema - cambia el tema.
  * @param {string} errorExterno - error devuelto por el inicio OIDC.
+ * @param {boolean} forzarLogin - pide al IdP mostrar el formulario otra vez.
  */
-export default function Login({ onLogin, tema, onTema, errorExterno }) {
+export default function Login({ onLogin, tema, onTema, errorExterno, forzarLogin = false }) {
   const [code, setCode] = useState('')          // identificador (modo STUB)
   const [verifier, setVerifier] = useState('')  // code_verifier manual
   const [err, setErr] = useState('')            // error local del intento
@@ -43,6 +44,7 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
     api.info().then(setEntorno).catch(() => {})
   }, [])
   const esPruebas = !!entorno?.app_entorno && entorno.app_entorno !== 'PRODUCCION'
+  const mostrarFormularioIdp = forzarLogin || Boolean(err || errorExterno)
 
   /**
    * Login manual (STUB): envía identificador + verifier a onLogin, que llama
@@ -64,9 +66,12 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
    */
   const entrarIdP = async (e) => {
     e.preventDefault()
+    // Si el intento anterior falló, pedir al IdP que muestre de nuevo el
+    // formulario permite cambiar de correo aunque conserve la sesión SSO.
+    const probarOtraCuenta = mostrarFormularioIdp
     setBusy(true); setErr('')
     try {
-      const { authorization_url } = await api.iniciarLoginOidc()
+      const { authorization_url } = await api.iniciarLoginOidc(probarOtraCuenta)
       window.location.assign(authorization_url)
     } catch {
       setErr('No se pudo iniciar el flujo de identidad')
@@ -98,7 +103,7 @@ export default function Login({ onLogin, tema, onTema, errorExterno }) {
           <>
             {/* Modo IdP real: el navegador sale al proveedor de identidad. */}
             <button type="button" className="btn btn-primary w-100" onClick={entrarIdP} disabled={busy}>
-              {busy ? 'Redirigiendo…' : 'Iniciar sesión con tu cuenta institucional'}
+              {busy ? 'Redirigiendo…' : mostrarFormularioIdp ? 'Probar con otra cuenta' : 'Iniciar sesión con tu cuenta institucional'}
             </button>
             <p className="login-note">Sesión de 8 h; el backend canjea el código en el IdP.</p>
           </>

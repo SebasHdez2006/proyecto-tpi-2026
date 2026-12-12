@@ -198,3 +198,5 @@ def test_sesion_cierre_sin_sesion(client, sesion_store_fake):
     r = client.post("/api/v1/sesion/cierre", json={})
     assert r.status_code == 200
     assert r.json()["idp_logout_url"] is None
+    cookies = r.headers.get_list("set-cookie")
+    assert any("carne_oidc_tx=" in c and "Max-Age=0" in c for c in cookies)

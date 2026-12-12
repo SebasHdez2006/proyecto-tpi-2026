@@ -66,6 +66,17 @@ const INFERIORES = {
 
 // Redirect URI público registrado en el IdP (o el origin actual en desarrollo).
 const REDIRECT_URI = () => import.meta.env.VITE_IDP_REDIRECT_URI || `${location.origin}/`
+const REAUTH_STORAGE_KEY = 'tpi115-oidc-reauth'
+
+const reautenticacionGuardada = () => {
+  try { return localStorage.getItem(REAUTH_STORAGE_KEY) === '1' } catch { return false }
+}
+const guardarReautenticacion = () => {
+  try { localStorage.setItem(REAUTH_STORAGE_KEY, '1') } catch {}
+}
+const limpiarReautenticacion = () => {
+  try { localStorage.removeItem(REAUTH_STORAGE_KEY) } catch {}
+}
 
 /**
  * Componente raíz: decide entre Login y la app según la sesión.
@@ -89,6 +100,9 @@ export default function App() {
   })
   const [pila, setPila] = useState([])        // historial para el botón volver
   const [err, setErr] = useState('')
+  const [forzarLoginIdp, setForzarLoginIdp] = useState(reautenticacionGuardada)
+  const [salidaBusy, setSalidaBusy] = useState(false)
+  const [salidaErr, setSalidaErr] = useState('')
   const [refresco, setRefresco] = useState(0) // incrementa al volver la conexión: remonta la vista
   const [masAbierto, setMasAbierto] = useState(false)
   const [info, setInfo] = useState(null)
@@ -119,9 +133,12 @@ export default function App() {
     const code = params.get('code')
     const state = params.get('state')
     const idpError = params.get('error')
+    let callbackFallido = Boolean(idpError)
     if (idpError) {
       history.replaceState({}, '', location.pathname)
       setErr('Campus no pudo completar el inicio de sesión. Intenta de nuevo.')
+      guardarReautenticacion()
+      setForzarLoginIdp(true)
     }
     if (code) {
       // Limpia la URL antes de canjear: si el usuario refresca o comparte el
@@ -129,12 +146,35 @@ export default function App() {
       history.replaceState({}, '', location.pathname)
       try {
         await api.crearSesion(code, state || '')
-      } catch (e) { setErr(mensajeError(e)) }
+      } catch (e) {
+        callbackFallido = true
+        setErr(mensajeError(e))
+        guardarReautenticacion()
+        setForzarLoginIdp(true)
+      }
+    }
+    if (callbackFallido) {
+      // No reutilizar una sesión local vieja después de un callback fallido:
+      // podría entrar como la cuenta anterior al reintentar con otra.
+      await api.cerrarSesion().catch(() => {})
+      setSesion(null)
+      return
     }
     try {
-      setSesion(await api.sesionActual())
+      const actual = await api.sesionActual()
+      setSesion(actual)
+      limpiarReautenticacion()
+      setForzarLoginIdp(false)
     } catch {
       // Sin sesión válida (cookie ausente/expirada): sesion=null → Login.
+      if (code) {
+        // El canje pudo crear la sesión pero la consulta posterior falló;
+        // evita dejar una cookie válida sin estado visible en la interfaz.
+        await api.cerrarSesion().catch(() => {})
+        guardarReautenticacion()
+        setForzarLoginIdp(true)
+        setErr((prev) => prev || 'No se pudo recuperar la sesión. Intenta de nuevo.')
+      }
       setSesion(null)
     }
   }, [])
@@ -171,6 +211,8 @@ export default function App() {
     const res = await api.crearSesion(code, '', verifier)
     const actual = await api.sesionActual()
     setSesion({ ...actual, rol: res.rol })
+    limpiarReautenticacion()
+    setForzarLoginIdp(false)
     setVista('inicio'); setPila([]); setErr('')
   }
 
@@ -179,13 +221,28 @@ export default function App() {
    * backend revoca la sesión Redis y elimina las cookies de la app.
    */
   const logout = async () => {
-    const res = await api.cerrarSesion(REDIRECT_URI()).catch(() => null)
-    if (res?.idp_logout_url) {
-      window.scrollTo({ top: 0 })
-      window.location.href = res.idp_logout_url
-      return
+    if (salidaBusy) return
+    setSalidaBusy(true)
+    setSalidaErr('')
+    try {
+      const res = await api.cerrarSesion(REDIRECT_URI())
+      // Campus no tiene logout global: el próximo inicio debe mostrar el
+      // formulario para poder usar el mismo u otro correo.
+      guardarReautenticacion()
+      setForzarLoginIdp(true)
+      if (res?.idp_logout_url) {
+        window.scrollTo({ top: 0 })
+        window.location.href = res.idp_logout_url
+        return
+      }
+      setSesion(null); setVista('inicio'); setPila([]); setErr('')
+    } catch (e) {
+      // No mostrar el login si el backend no confirmó el cierre: la cookie
+      // podría seguir vigente y dejar dos estados contradictorios.
+      setSalidaErr(mensajeError(e))
+    } finally {
+      setSalidaBusy(false)
     }
-    setSesion(null); setVista('inicio'); setPila([])
   }
 
   /**
@@ -209,7 +266,8 @@ export default function App() {
 
   // Sin sesión → pantalla de Login (con el tema y error del boot si hubo).
   if (!sesion) {
-    return <Login onLogin={login} tema={tema} onTema={setTema} errorExterno={err} />
+    return <Login onLogin={login} tema={tema} onTema={setTema}
+                  errorExterno={err} forzarLogin={forzarLoginIdp} />
   }
 
   // ===== Derivados de la sesión para filtrar vistas por rol =====
@@ -283,7 +341,9 @@ export default function App() {
             onClick={() => setTema(tema === 'dark' ? 'light' : 'dark')}
           >{tema === 'dark' ? 'Claro' : 'Oscuro'}</button>
           <span className={`rol-chip rol-${sesion.rol}`}>{ROL_LABEL[sesion.rol] || sesion.rol}</span>
-          <button type="button" className="btn btn-outline-danger btn-sm" onClick={logout}>Salir</button>
+          <button type="button" className="btn btn-outline-danger btn-sm" onClick={logout} disabled={salidaBusy}>
+            {salidaBusy ? 'Saliendo…' : 'Salir'}
+          </button>
         </div>
         {/* Pills de navegación (desktop): todas las vistas disponibles. */}
         <div className="container nav-scroll pb-2">
@@ -299,6 +359,7 @@ export default function App() {
 
       <OfflineBanner onReconnect={() => setRefresco((r) => r + 1)} />
       <main id="contenido" className="container flex-grow-1 py-4" style={{ maxWidth: 1120 }}>
+        {salidaErr && <div className="alert alert-danger mb-3" role="alert">{salidaErr}</div>}
         {/* key={vista-refresco}: al cambiar de vista o reconectar, la vista se
             remonta limpia (estado fresco, sin residuos de la anterior). */}
         <ErrorBoundary key={`${vista}-${refresco}`}>{renderVista()}</ErrorBoundary>

@@ -108,7 +108,10 @@ export const api = {
   info: () => request('/info'),
   // INT-09 sesión (BFF: cookies HttpOnly, nunca tokens en el cliente)
   /** Inicia OIDC: FastAPI guarda state, nonce y PKCE en Redis. */
-  iniciarLoginOidc: () => request('/sesion/oidc/inicio', { method: 'POST' }),
+  iniciarLoginOidc: (forzarLogin = false) => request('/sesion/oidc/inicio', {
+    method: 'POST',
+    body: forzarLogin ? { forzar_login: true } : undefined,
+  }),
   /** Canjea el callback OIDC o el identificador manual STUB por una sesión. */
   crearSesion: (code, state = '', codeVerifier = '') =>
     request('/sesion', { method: 'POST', body: { code, state, code_verifier: codeVerifier } }),

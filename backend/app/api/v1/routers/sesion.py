@@ -48,6 +48,11 @@ class CanjeIn(BaseModel):
     redirect_uri: str = ""         # solo compatibilidad con el login manual STUB
 
 
+class InicioOidcIn(BaseModel):
+    """Opciones para iniciar una autorización OIDC."""
+    forzar_login: bool = False
+
+
 class CierreIn(BaseModel):
     """Body opcional de POST /sesion/cierre."""
     post_logout_redirect_uri: str = ""   # a dónde vuelve el navegador tras el logout del IdP
@@ -215,7 +220,8 @@ def _dev_token(sub: str, rol: str, jti: str, exp: int) -> str:
 
 
 @router.post("/sesion/oidc/inicio")
-async def iniciar_oidc(response: Response):
+async def iniciar_oidc(response: Response,
+                       body: InicioOidcIn | None = None):
     """Crea state, nonce y PKCE en Redis y devuelve la URL de autorización."""
     if not all((settings.identidad_api_url, settings.auth_issuer,
                 settings.auth_jwks_url, settings.auth_audience,
@@ -246,6 +252,12 @@ async def iniciar_oidc(response: Response):
         "state": state,
         "nonce": nonce,
     }
+    # Tras un rechazo local (p. ej. correo sin cuenta activa), el IdP puede
+    # reutilizar su sesión SSO y devolver el mismo usuario sin mostrar el
+    # formulario. `prompt=login` permite probar con otra cuenta sin depender
+    # de un logout global, que Campus no ofrece.
+    if body and body.forzar_login:
+        params["prompt"] = "login"
     response.headers["Cache-Control"] = "no-store"
     return {"authorization_url": f"{settings.identidad_api_url.rstrip('/')}/authorize?{urlencode(params)}"}
 
@@ -478,6 +490,11 @@ async def cerrar_sesion(request: Request, response: Response,
                                          settings.auth_access_ttl_min * 60)
     response.delete_cookie(settings.session_cookie_name, path="/")
     response.delete_cookie("carne_rt", path="/")
+    # Un cierre también cancela cualquier intento OIDC abierto en otra
+    # pestaña. La transacción Redis caduca sola, pero la cookie no debe
+    # mezclar un callback viejo con el siguiente intento.
+    response.delete_cookie("carne_oidc_tx", path="/api/v1/sesion")
+    response.headers["Cache-Control"] = "no-store"
     # Si hay IdP configurado se construye la URL de logout RP-Initiated; sin
     # IdP (STUB puro) devuelve null y el frontend simplemente vuelve al login.
     idp_logout_url = None

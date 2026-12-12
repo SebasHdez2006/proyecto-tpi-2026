@@ -73,4 +73,12 @@ describe('api.request', () => {
     expect(opts.credentials).toBe('include')
     expect(JSON.parse(opts.body)).toEqual({ franja_id: 12 })
   })
+
+  it('reintento OIDC solicita al IdP mostrar otro usuario', async () => {
+    const fn = mockFetch(async () => jsonRes(200, { authorization_url: 'https://idp.test/authorize' }))
+    await api.iniciarLoginOidc(true)
+    const [url, opts] = fn.mock.calls[0]
+    expect(url).toContain('/sesion/oidc/inicio')
+    expect(JSON.parse(opts.body)).toEqual({ forzar_login: true })
+  })
 })
