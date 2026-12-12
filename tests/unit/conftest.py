@@ -101,16 +101,16 @@ def mk_titular(cur, tipo="ESTUDIANTE", **kw) -> int:
         tipo=tipo,
         estado=kw.pop("estado", "ACTIVO"),
         nombre_completo=kw.pop("nombre_completo", "Titular de Prueba"),
-        facultad_codigo=kw.pop("facultad_codigo", "FING"),
+        facultad_codigo=kw.pop("facultad_codigo", "FIA"),
         tipo_carta=kw.pop("tipo_carta", "NUEVO_INGRESO" if tipo == "ESTUDIANTE" else "CONTRATACION"),
         carta_referencia=kw.pop("carta_referencia", "CNI-TEST-0001"),
     )
-    # ck_titular_adscripcion: estudiante exige escuela O carrera; el resto exige escuela.
+    # ck_titular_adscripcion: catálogo oficial facultad → carrera.
     if tipo == "ESTUDIANTE":
         base.setdefault("escuela_codigo", None)
-        base.setdefault("carrera_codigo", "ISC")
+        base.setdefault("carrera_codigo", "I00515")
     else:
-        base.setdefault("escuela_codigo", "EISI")
+        base.setdefault("escuela_codigo", None)
         base.setdefault("carrera_codigo", None)
     base.update(kw)
     cols = ", ".join(base)

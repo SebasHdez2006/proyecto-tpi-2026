@@ -13,8 +13,8 @@ from conftest import (assert_err, auth, scalar, sql, stubs_set, tid)
 
 ENC = "encargado_test"
 BASE_ALTA = {"identificador": "PR26099", "tipo": "ESTUDIANTE",
-             "nombre_completo": "Persona Prueba", "facultad_codigo": "FING",
-             "escuela_codigo": None, "carrera_codigo": "ISC",
+             "nombre_completo": "Persona Prueba", "facultad_codigo": "FIA",
+             "escuela_codigo": None, "carrera_codigo": "I00515",
              "tipo_carta": "NUEVO_INGRESO", "carta_referencia": "CNI-TEST-99"}
 
 
@@ -48,7 +48,7 @@ def test_ds_02_1_alta_estudiante(api, sesiones):
 def test_ds_02_2_alta_docente(api, sesiones):
     """DS-02.2/RN-03-04: docente → 201 sin datos_academicos."""
     h = auth(api, ENC, "VAL", sesiones)
-    r = _alta(api, h, tipo="DOCENTE", escuela_codigo="EISI", carrera_codigo=None,
+    r = _alta(api, h, tipo="DOCENTE", escuela_codigo=None, carrera_codigo=None,
               tipo_carta="CONTRATACION", carta_referencia="CC-TEST-99")
     assert r.status_code == 201, r.text
     assert scalar("SELECT count(*) FROM datos_academicos da JOIN titulares t "
@@ -58,9 +58,25 @@ def test_ds_02_2_alta_docente(api, sesiones):
 def test_ds_02_3_alta_empleado(api, sesiones):
     """DS-02.3/RN-03-04: empleado → 201 sin datos_academicos."""
     h = auth(api, ENC, "VAL", sesiones)
-    r = _alta(api, h, tipo="EMPLEADO", escuela_codigo="EISI", carrera_codigo=None,
+    r = _alta(api, h, tipo="EMPLEADO", escuela_codigo=None, carrera_codigo=None,
               tipo_carta="CONTRATACION", carta_referencia="CC-TEST-99")
     assert r.status_code == 201, r.text
+
+
+def test_ds_02_catalogo_dos_niveles_rechaza_escuela(api, sesiones):
+    """El contrato vigente no acepta escuela_codigo en una alta."""
+    h = auth(api, ENC, "VAL", sesiones)
+    r = _alta(api, h, escuela_codigo="EISI")
+    assert_err(r, 400, "ERR_SOLICITUD_INVALIDA")
+
+
+def test_ds_02_catalogo_dos_niveles_rechaza_carrera_en_personal(api, sesiones):
+    """Docentes/empleados se adscriben solo a facultad."""
+    h = auth(api, ENC, "VAL", sesiones)
+    r = _alta(api, h, tipo="DOCENTE", escuela_codigo=None,
+              carrera_codigo="I00515", tipo_carta="CONTRATACION",
+              carta_referencia="CC-TEST-99")
+    assert_err(r, 400, "ERR_SOLICITUD_INVALIDA")
 
 
 # -------------------------------------------------------------- DS-02.4–9

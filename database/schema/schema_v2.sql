@@ -37,8 +37,8 @@ CREATE TABLE IF NOT EXISTS titulares (
     correo              VARCHAR(150),                       -- RN-19
     direccion           VARCHAR(200),                       -- RN-19
     facultad_codigo     VARCHAR(20)  NOT NULL,              -- catálogo externo INT-07 (RN-24: no se duplica)
-    escuela_codigo      VARCHAR(20),                        -- catálogo externo INT-07 (RN-24)
-    carrera_codigo      VARCHAR(20),                        -- catálogo externo INT-07 (RN-24)
+    escuela_codigo      VARCHAR(20),                        -- legado/compatibilidad; el catálogo oficial vigente es de 2 niveles
+    carrera_codigo      VARCHAR(20),                        -- catálogo externo INT-07 (RN-24), bajo la facultad
     tipo_carta          VARCHAR(20)  NOT NULL
                         CHECK (tipo_carta IN ('NUEVO_INGRESO','CONTRATACION')),         -- RN-03
     carta_referencia    VARCHAR(50)  NOT NULL,              -- número de la carta de respaldo (RN-03/RN-04)
@@ -47,12 +47,13 @@ CREATE TABLE IF NOT EXISTS titulares (
     modificado_en       TIMESTAMPTZ,
     modificado_por      BIGINT,                             -- FK->cuentas añadida al final (circular)
     ip_origen           INET,
-    -- RN-03/RN-04: la carta de nuevo ingreso respalda facultad + (escuela o carrera);
-    -- la de contratación respalda facultad + escuela.
+    -- INT-07 oficial UES: adscripción de 2 niveles (facultad → carrera).
+    -- escuela_codigo se conserva nullable para leer datos históricos, pero las
+    -- altas nuevas usan carrera para estudiantes y solo facultad para personal.
     CONSTRAINT ck_titular_adscripcion CHECK (
         facultad_codigo IS NOT NULL AND (
-            (tipo = 'ESTUDIANTE' AND (escuela_codigo IS NOT NULL OR carrera_codigo IS NOT NULL))
-            OR (tipo IN ('DOCENTE','EMPLEADO') AND escuela_codigo IS NOT NULL)
+            (tipo = 'ESTUDIANTE' AND escuela_codigo IS NULL AND carrera_codigo IS NOT NULL)
+            OR (tipo IN ('DOCENTE','EMPLEADO') AND escuela_codigo IS NULL AND carrera_codigo IS NULL)
         )
     ),
     -- RN-03: estudiante -> carta de nuevo ingreso; docente/empleado -> contratación.

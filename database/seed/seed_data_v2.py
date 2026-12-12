@@ -74,11 +74,18 @@ N_BITACORA = 15000
 SERVICIOS = ["colecturia_test", "biblioteca_test", "proceso_grado_test"]
 CLAVE_SERVICIO = os.environ.get("TPI_SERVICIO_SUFijo") or secrets.token_urlsafe(12)  # sufijo aleatorio por ejecucion (o fijo via TPI_SERVICIO_SUFijo); nunca se versiona
 
-# Catálogos institucionales externos (INT-07, RN-24): la API guarda CÓDIGOS,
-# nunca el catálogo. Estos pools solo aportan valores realistas a los códigos.
-FACULTADES = ["FING", "FCA", "FCAH", "FCE", "FCCEE", "FCPP", "FCCS", "FIA"]
-ESCUELAS = ["EISI", "EIM", "EISW", "EI", "EC", "EN", "ARQ", "IND"]
-CARRERAS = ["ISC", "IM", "ARQ", "IND", "AL", "PSI", "IMI", "IG"]
+# Catálogo institucional externo (INT-07, RN-24): la API guarda CÓDIGOS,
+# nunca duplica el catálogo. El catálogo oficial UES vigente es de dos niveles:
+# facultad → carrera; no existe nivel escuela.
+FACULTAD_PRUEBA = "FIA"
+CARRERA_PRUEBA = "I00515"  # Ingeniería de Sistemas Informáticos
+CARRERAS_POR_FACULTAD = {
+    "FCA": "I00305", "FCE": "L00804", "FCH": "L00406", "FCNM": "L00904",
+    "FIA": "I00515", "FJC": "L00201", "FMO": "A00507", "FMOCC": "A00507",
+    "FMPC": "I00305", "FOD": "D10701", "FQF": "L10601", "MED": "D00101",
+}
+FACULTADES = list(CARRERAS_POR_FACULTAD)
+CARRERAS = sorted(set(CARRERAS_POR_FACULTAD.values()))
 
 # Escenarios fijos de los stubs externos (INT-01 solvencias, INT-02 multas) por
 # identificador de titular. Todo titular no listado responde "solvente"/"sin_multa".
@@ -338,6 +345,12 @@ def titulares_deterministas() -> list[dict]:
 
     def add(ident, tipo, nombre, fac, esc, car, carta, tcarta,
             estado="ACTIVO", **kw):
+        # Mantener deterministas legados del script alineados al catálogo
+        # oficial aunque un escenario antiguo todavía pase códigos de tres
+        # niveles.
+        fac = fac if fac in FACULTADES else FACULTAD_PRUEBA
+        esc = None
+        car = CARRERAS_POR_FACULTAD[fac] if tipo == "ESTUDIANTE" else None
         rows.append(dict(identificador=ident, tipo=tipo, estado=estado,
                          nombre_completo=nombre, facultad_codigo=fac,
                          escuela_codigo=esc, carrera_codigo=car,
@@ -345,57 +358,57 @@ def titulares_deterministas() -> list[dict]:
                          **{**base, **kw}))
 
     # --- cuentas del IdP de pruebas: una por rol (ST/DO/EM/EN/AD) ---
-    add("ST24001", "ESTUDIANTE", "Estudiante Prueba", "FING", None, "ISC",
+    add("ST24001", "ESTUDIANTE", "Estudiante Prueba", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00001", "NUEVO_INGRESO")
     # Titular del login OIDC real (oidc.estudiante -> sub del realm tpi115);
     # antes se insertaba a mano tras cada seed (ver riesgos.md §9.2).
-    add("OIDCEST01", "ESTUDIANTE", "Estudiante OIDC", "FING", None, "ISC",
+    add("OIDCEST01", "ESTUDIANTE", "Estudiante OIDC", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-OIDC1", "NUEVO_INGRESO")
-    add("DO24001", "DOCENTE",     "Docente Prueba",    "FING", "EISI", None,
+    add("DO24001", "DOCENTE",     "Docente Prueba",    FACULTAD_PRUEBA, None, None,
         "CC-2026-00001", "CONTRATACION")
-    add("EM24001", "EMPLEADO",    "Empleado Prueba",   "FING", "EI", None,
+    add("EM24001", "EMPLEADO",    "Empleado Prueba",   FACULTAD_PRUEBA, None, None,
         "CC-2026-00002", "CONTRATACION")
-    add("EN24001", "EMPLEADO",    "Encargado Prueba",  "FING", "EI", None,
+    add("EN24001", "EMPLEADO",    "Encargado Prueba",  FACULTAD_PRUEBA, None, None,
         "CC-2026-00003", "CONTRATACION")
-    add("AD24001", "EMPLEADO",    "Administrador Prueba", "FING", "EI", None,
+    add("AD24001", "EMPLEADO",    "Administrador Prueba", FACULTAD_PRUEBA, None, None,
         "CC-2026-00004", "CONTRATACION")
 
     # --- frontera RN-18 / EF-13 (carta de egresado y calidad académica) ---
     nac = date(1998, 5, 4)
     for ident, cum_nom in [("EG24069", "6.9"), ("EG24070", "7.0"),
                            ("EG24071", "7.1"), ("EG24072", "Sin Cum")]:
-        add(ident, "ESTUDIANTE", f"Egresado {cum_nom}", "FING",
-            None, "ISC", f"CNI-2024-{ident[2:]}", "NUEVO_INGRESO",
+        add(ident, "ESTUDIANTE", f"Egresado {cum_nom}", FACULTAD_PRUEBA,
+            None, CARRERA_PRUEBA, f"CNI-2024-{ident[2:]}", "NUEVO_INGRESO",
             fecha_nacimiento=nac)
-    add("ST24074", "ESTUDIANTE", "Estudiante Cum 9", "FING", None, "ISC",
+    add("ST24074", "ESTUDIANTE", "Estudiante Cum 9", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00074", "NUEVO_INGRESO")
 
     # --- RN-11: titular inactivo ---
-    add("IN24076", "ESTUDIANTE", "Titular Inactivo", "FING", None, "ISC",
+    add("IN24076", "ESTUDIANTE", "Titular Inactivo", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2024-00076", "NUEVO_INGRESO", estado="INACTIVO")
 
     # --- escenarios de stub externo (INT-01/INT-02) ---
     for ident, nom in [("ST24075", "Deuda Matricula"), ("ST24076", "Deuda Mensualidad"),
                        ("ST24077", "Multa Biblioteca"), ("ST24078", "Timeout Colecturia")]:
-        add(ident, "ESTUDIANTE", f"Estudiante {nom}", "FING", None, "ISC",
+        add(ident, "ESTUDIANTE", f"Estudiante {nom}", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
             f"CNI-2026-{ident[-3:]}", "NUEVO_INGRESO")
 
     # --- caminos felices de emisión/renovación y casos de carné ---
-    add("ST24079", "ESTUDIANTE", "Estudiante Foto Cargada", "FING", None, "ISC",
+    add("ST24079", "ESTUDIANTE", "Estudiante Foto Cargada", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00079", "NUEVO_INGRESO")    # foto CARGADA sin confirmar (CU-06/FA-2a)
-    add("ST24080", "ESTUDIANTE", "Estudiante Emision Feliz", "FING", None, "ISC",
+    add("ST24080", "ESTUDIANTE", "Estudiante Emision Feliz", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00080", "NUEVO_INGRESO")   # foto CONFIRMADA, sin carné
-    add("ST24081", "ESTUDIANTE", "Carnet Vencido Por Fecha", "FING", None, "ISC",
+    add("ST24081", "ESTUDIANTE", "Carnet Vencido Por Fecha", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2025-00081", "NUEVO_INGRESO")   # carné EMITIDO con fecha_vencimiento pasada (RN-16)
-    add("ST24082", "ESTUDIANTE", "Carnet Anulado", "FING", None, "ISC",
+    add("ST24082", "ESTUDIANTE", "Carnet Anulado", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2025-00082", "NUEVO_INGRESO")   # carné ANULADO
 
     # --- frontera de dominio académico y cuota (RN-04, RN-17/18) ---
-    add("SC00001", "ESTUDIANTE", "Cum Minimo Cero", "FING", None, "ISC",
+    add("SC00001", "ESTUDIANTE", "Cum Minimo Cero", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00001", "NUEVO_INGRESO")   # cum = 0.0
-    add("SC00002", "ESTUDIANTE", "Cum Maximo Diez", "FING", None, "ISC",
+    add("SC00002", "ESTUDIANTE", "Cum Maximo Diez", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00002", "NUEVO_INGRESO")   # cum = 10.0
-    add("ST00003", "ESTUDIANTE", "Cuota Cero", "FING", None, "ISC",
+    add("ST00003", "ESTUDIANTE", "Cuota Cero", FACULTAD_PRUEBA, None, CARRERA_PRUEBA,
         "CNI-2026-00003", "NUEVO_INGRESO")   # cuota_mensual = 0.00
     return rows
 
@@ -407,8 +420,8 @@ def titulares_carga() -> list[dict]:
         identificador=f"LOAD{i:04d}", tipo="ESTUDIANTE", estado="ACTIVO",
         nombre_completo=f"Estudiante Carga {i:02d}",
         fecha_nacimiento=date(2000, 1, 1), telefono=None, correo=None,
-        direccion=None, facultad_codigo="FING", escuela_codigo=None,
-        carrera_codigo="ISC", tipo_carta="NUEVO_INGRESO",
+        direccion=None, facultad_codigo=FACULTAD_PRUEBA, escuela_codigo=None,
+        carrera_codigo=CARRERA_PRUEBA, tipo_carta="NUEVO_INGRESO",
         carta_referencia=f"CNI-2026-{90000 + i}")
         for i in range(1, N_CUENTAS_CARGA + 1)]
 
@@ -478,8 +491,8 @@ def generar_titulares() -> list[dict]:
     por tipo: 1000 ESTUDIANTE + 300 DOCENTE + 200 EMPLEADO = 1500 titulares.
 
     Los aleatorios usan Faker es_MX (nombres en español) con datos coherentes
-    por tipo: ESTUDIANTE lleva carrera (y a veces escuela, ~25%), DOCENTE y
-    EMPLEADO siempre escuela (RN-03/RN-04). ~3% quedan INACTIVO (RN-11).
+    por tipo: ESTUDIANTE lleva carrera; DOCENTE y EMPLEADO solo facultad
+    (catálogo UES de dos niveles). ~3% quedan INACTIVO (RN-11).
     Todo es determinista: Faker.seed(SEMILLA) + random.seed(SEMILLA).
     """
     det = titulares_deterministas() + titulares_carga()
@@ -491,19 +504,16 @@ def generar_titulares() -> list[dict]:
 
     def aleatorio(tipo):
         """Un titular sintético coherente con las reglas RN-03/RN-04:
-        estudiante → escuela o carrera + carta de nuevo ingreso;
-        docente/empleado → escuela + carta de contratación."""
+        estudiante → carrera + carta de nuevo ingreso;
+        docente/empleado → facultad + carta de contratación."""
         nombre = fake.name()
         fac = random.choice(FACULTADES)
         if tipo == "ESTUDIANTE":
-            escuela = random.choice(ESCUELAS) if random.random() < 0.25 else None
-            carrera = (random.choice(CARRERAS)
-                       if escuela is None or random.random() < 0.8 else None)
-            if escuela is None and carrera is None:
-                carrera = random.choice(CARRERAS)
+            escuela = None
+            carrera = CARRERAS_POR_FACULTAD[fac]
             carta, tcarta = f"CNI-2026-{random.randint(10000, 99999)}", "NUEVO_INGRESO"
         else:
-            escuela, carrera = random.choice(ESCUELAS), None
+            escuela, carrera = None, None
             carta, tcarta = f"CC-2026-{random.randint(10000, 99999)}", "CONTRATACION"
         return dict(
             identificador=dui_unico(usados), tipo=tipo,

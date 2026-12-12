@@ -95,7 +95,7 @@ flowchart TB
 | GET | `/titulares/{tid}` | usuario | Ver un titular |
 | PATCH | `/titulares/{tid}` | usuario* | Editar campos editables según rol (`ERR_CAMPO_BLOQUEADO` si no) |
 | POST | `/titulares/{tid}/inactivacion` | **staff** | Baja lógica del titular |
-| GET | `/catalogos/adscripciones` | usuario | Catálogo INT-07 en cascada: sin filtros → facultades; `?facultad=` → escuelas (o vacío si el catálogo es de 2 niveles); `?escuela=` o `?facultad=&carreras=true` → carreras |
+| GET | `/catalogos/adscripciones` | usuario | Catálogo INT-07 de dos niveles: sin filtros → facultades; `?facultad=&carreras=true` → carreras directas de la facultad |
 | GET | `/titulares/{tid}/elegibilidad` | **staff** | Elegibilidad para carné/carta: solvencia Colecturía + multas Biblioteca + datos completos |
 | PUT | `/titulares/{tid}/datos-academicos` | **staff** | Actualizar calidad/CUM/carrera_finalizada/cuota |
 | GET | `/mi-expediente` | usuario | El expediente del propio titular (RN-25) |
@@ -191,7 +191,7 @@ Formato único: `{"error_code","mensaje","detalle","request_id","fecha"}`.
 | `ERR_REQUISITOS_CARTA_NO_CUMPLIDOS` | 422 | No aplica para carta |
 | `ERR_INSOLVENCIA_COLECTURIA` | 422 | Deuda en Colecturía (STUB/REAL) |
 | `ERR_MULTAS_BIBLIOTECA` | 422 | Multas en Biblioteca (STUB/REAL) |
-| `ERR_ADSCRIPCION_INVALIDA` | 422 | Fac/escuela/carrera fuera de catálogo |
+| `ERR_ADSCRIPCION_INVALIDA` | 422 | Facultad/carrera fuera de catálogo |
 | `ERR_FRANJA_NO_DISPONIBLE` | 422 | Franja inactiva, inexistente o ya pasada |
 | `ERR_METODO_NO_PERMITIDO` | 405 | Método no soportado |
 | `ERR_DEMASIADAS_PETICIONES` | 429 | Rate limit (5 login/min, 30 req/s) |

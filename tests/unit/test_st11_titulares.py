@@ -21,14 +21,14 @@ INS = ("INSERT INTO titulares (identificador, tipo, estado, nombre_completo, "
 def _base(tipo="ESTUDIANTE", **kw):
     """Fila válida base; kw sobreescribe para el dataset negativo."""
     d = dict(identificador=identificador_libre(), tipo=tipo, estado="ACTIVO",
-             nombre= "Titular Prueba", fac="FING", esc=None, car=None,
+             nombre= "Titular Prueba", fac="FIA", esc=None, car=None,
              tcarta="NUEVO_INGRESO" if tipo == "ESTUDIANTE" else "CONTRATACION",
              carta="CNI-TEST-0001")
-    # ck_titular_adscripcion: estudiante con carrera O escuela; personal con escuela.
+    # ck_titular_adscripcion: catálogo oficial facultad → carrera.
     if tipo == "ESTUDIANTE":
-        d["car"] = "ISC"
+        d["car"] = "I00515"
     else:
-        d["esc"] = "EISI"
+        d["esc"] = None
     d.update(kw)
     return (d["identificador"], d["tipo"], d["estado"], d["nombre"], d["fac"],
             d["esc"], d["car"], d["tcarta"], d["carta"])
@@ -40,9 +40,10 @@ def _base(tipo="ESTUDIANTE", **kw):
 @pytest.mark.parametrize("ds, args, esperado", [
     # DS-11.1 camino feliz: estudiante con carrera (sin escuela)
     ("DS-11.1", _base("ESTUDIANTE"), "OK"),
-    # DS-11.2 frontera: estudiante con escuela y sin carrera
+    # DS-11.2: una fila histórica con escuela sigue siendo legible durante la
+    # ventana de compatibilidad de 0004; el backend no acepta nuevas altas así.
     ("DS-11.2", _base("ESTUDIANTE", esc="EISI", car=None), "OK"),
-    # DS-11.3 docente: escuela obligatoria, carta CONTRATACION
+    # DS-11.3 docente: solo facultad, carta CONTRATACION
     ("DS-11.3", _base("DOCENTE"), "OK"),
     # DS-11.4 empleado: igual que docente
     ("DS-11.4", _base("EMPLEADO"), "OK"),
@@ -50,10 +51,10 @@ def _base(tipo="ESTUDIANTE", **kw):
     ("DS-11.5", _base(tipo="ALUMNO"), "CHECK"),
     # DS-11.6 estado fuera de dominio
     ("DS-11.6", _base("ESTUDIANTE", estado="SUSPENDIDO"), "CHECK"),
-    # DS-11.7 estudiante SIN escuela NI carrera (viola ck_titular_adscripcion)
+    # DS-11.7 estudiante SIN carrera (viola ck_titular_adscripcion)
     ("DS-11.7", _base("ESTUDIANTE", esc=None, car=None), "CHECK"),
-    # DS-11.8 docente SIN escuela (viola ck_titular_adscripcion)
-    ("DS-11.8", _base("DOCENTE", esc=None), "CHECK"),
+    # DS-11.8 docente sin escuela: válido en el catálogo de dos niveles
+    ("DS-11.8", _base("DOCENTE", esc=None), "OK"),
     # DS-11.9 estudiante con carta CONTRATACION (viola ck_titular_tipo_carta)
     ("DS-11.9", _base("ESTUDIANTE", tcarta="CONTRATACION"), "CHECK"),
     # DS-11.10 docente con carta NUEVO_INGRESO (viola ck_titular_tipo_carta)

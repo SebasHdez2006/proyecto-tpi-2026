@@ -31,9 +31,10 @@ class Titular(Base):
     """Persona registrada en el sistema: estudiante, docente o empleado (CU-03).
 
     Es la entidad central: cuentas, datos académicos, fotos, carnés, cartas
-    y citas cuelgan de ella. Los códigos de adscripción (facultad/escuela/
-    carrera) son referencias al catálogo oficial externo (INT-07, RN-24):
-    la API guarda el código, nunca duplica el catálogo.
+    y citas cuelgan de ella. Los códigos de adscripción (facultad/carrera)
+    son referencias al catálogo oficial externo (INT-07, RN-24); la columna
+    escuela_codigo solo se conserva para compatibilidad con datos históricos.
+    La API guarda códigos, nunca duplica el catálogo.
     """
     __tablename__ = "titulares"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -47,7 +48,7 @@ class Titular(Base):
     correo: Mapped[str | None] = mapped_column(String(150))    # RN-19
     direccion: Mapped[str | None] = mapped_column(String(200)) # RN-19
     facultad_codigo: Mapped[str] = mapped_column(String(20))   # catálogo externo INT-07 (RN-24)
-    escuela_codigo: Mapped[str | None] = mapped_column(String(20))  # catálogo externo INT-07 (RN-24)
+    escuela_codigo: Mapped[str | None] = mapped_column(String(20))  # legado; catálogo oficial sin escuela
     carrera_codigo: Mapped[str | None] = mapped_column(String(20))  # catálogo externo INT-07 (RN-24)
     tipo_carta: Mapped[str] = mapped_column(String(20))        # NUEVO_INGRESO|CONTRATACION
     carta_referencia: Mapped[str] = mapped_column(String(50))  # número de la carta de respaldo (RN-03/RN-04)

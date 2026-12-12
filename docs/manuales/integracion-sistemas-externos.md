@@ -375,10 +375,13 @@ invocada desde `titulares.inactivar_titular` (~línea 197):
 **Variables**: `IDENTIDAD_CUENTAS_API_URL` (base REST de cuentas),
 `IDENTIDAD_API_TOKEN` (credencial de servicio que **ellos nos entregan**).
 
-### 3.3 Catálogos de adscripción (INT-07) — implementada, contrato supuesto
+### 3.3 Catálogos de adscripción (INT-07) — implementada, contrato de 2 niveles
 
-Las facultades/escuelas/carreras se **validan contra la API del grupo** en
-modo REAL (RN-24: la API guarda códigos, nunca el catálogo). Tres funciones
+Las facultades y carreras se **validan contra la API del grupo** en modo REAL
+(RN-24: la API guarda códigos, nunca el catálogo). La decisión de integración
+es mantener el contrato canónico UES de dos niveles, `facultad → carrera`.
+`escuela_codigo` permanece nullable solo para leer y limpiar datos históricos;
+las altas y ediciones nuevas no lo aceptan. Tres funciones
 en `externals.py`:
 
 - `catalogos()` (~línea 162) — proxy para la PWA: devuelve el JSON del grupo
@@ -395,8 +398,8 @@ en `externals.py`:
 | Llamada | Cuándo | Respuesta esperada |
 |---|---|---|
 | `GET {CATALOGOS_API_URL}/facultades` | Listar facultades / validar facultad | `{"items": [{"codigo": "FIA", "nombre": "..."}]}` |
-| `GET {CATALOGOS_API_URL}/escuelas?facultad=FIA` | Listar escuelas de una facultad / validar escuela | ídem |
-| `GET {CATALOGOS_API_URL}/carreras?escuela=ESFIA` **o** `?facultad=FIA` | Listar/validar carreras — bajo escuela en catálogo de 3 niveles, bajo facultad en el oficial UES de 2 niveles | ídem |
+| `GET {CATALOGOS_API_URL}/carreras?facultad=FIA` | Listar/validar carreras directamente bajo facultad | ídem |
+| `GET {CATALOGOS_API_URL}/escuelas?facultad=FIA` | Compatibilidad de lectura para proveedores antiguos | No se usa para altas nuevas |
 
 **Campos de cada item** que leemos:
 
@@ -412,19 +415,17 @@ en `externals.py`:
 | Query param | Devuelve | Si el catálogo es 2 niveles |
 |---|---|---|
 | (ninguno) | Facultades | Igual |
-| `?facultad=FIA` | Escuelas de FIA | Devuelve `[]` o 404 — usar `?facultad=FIA&carreras=true` para obtener las **carreras** directo |
-| `?escuela=X` | Carreras de la escuela | No aplica (no hay escuelas) |
-| `?carreras=true` (+`facultad=`) | Carreras de la facultad | **Este es el modo correcto para el catálogo oficial UES** |
+| `?facultad=FIA` | Compatibilidad para escuelas | Devuelve `[]`; no se usa en el flujo canónico |
+| `?carreras=true&facultad=FIA` | Carreras de la facultad | **Modo correcto y único para la PWA** |
 
 **Semántica de validación** (`validar_adscripcion`):
 
 - STUB: solo exige que la facultad exista en el fixture del seed (no hay
   jerarquía real que validar).
-- REAL: facultad debe existir en `/facultades`; si hay escuela debe existir
-  en `/escuelas?facultad=`; la carrera se valida bajo la escuela si la hay,
-  o **directo bajo la facultad** si `escuela` es `null`
-  (`_codigos_catalogo("carreras", facultad=…, escuela=…)` elige
-  `?escuela=` o `?facultad=` según corresponda).
+- REAL: facultad debe existir en `/facultades` y la carrera se valida
+  **directamente bajo la facultad** (`?facultad=`). El adaptador conserva
+  compatibilidad interna con proveedores antiguos de tres niveles, pero la
+  aplicación ya no genera ni acepta escuelas.
 - API no responde → `503 ERR_CATALOGOS_NO_DISPONIBLE` (EF-12).
 - Código inexistente → `422 ERR_ADSCRIPCION_INVALIDA` (RN-24).
 
@@ -456,11 +457,12 @@ Hechos del catálogo real que **condicionan el contrato**:
    El JSON incluye **todos** los códigos válidos; si el grupo prefiere un
    código canónico por carrera, el endpoint puede devolver solo ese — ambas
    opciones validan.
-5. **Los datos semilla no coinciden con el catálogo real**: los titulares
-   sembrados usan códigos ficticios (`FING`, `ISC`, `EISI`…) que **no
-   existirán** en la API real. Al pasar a REAL hay dos caminos: migrar los
-   códigos de `titulares` al catálogo oficial, o pedir al grupo que la API
-   acepte alias. Decisión pendiente — documentarla antes del corte.
+5. **Los datos semilla ya se generan con el catálogo de dos niveles**: los
+   estudiantes usan una pareja facultad/carrera válida y el personal solo
+   facultad. Para una base histórica aún cargada con `FING`/`ISC`/`EISI`, usar
+   el normalizador seguro (primero dry-run):
+   `python scripts/catalogos/normalizar_seed_dos_niveles.py`, y aplicar solo
+   en `PRUEBAS` o `DESARROLLO` con `--apply`.
 
 `materias`/`requisitos` del anexo quedan como referencia para datos
 académicos futuros (no forman parte de INT-07).
@@ -675,9 +677,9 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 1. **Pedir** lista C de §1.2: URL base + token + endpoints §3.3 + códigos
    oficiales de facultad.
 2. **Anotar** en `secrets/credenciales.md`.
-3. **Decidir el nivel**: ¿su catálogo tiene escuelas o es el oficial UES de
-   2 niveles? Si es 2 niveles, la PWA usará
-   `GET /api/v1/catalogos/adscripciones?facultad=X&carreras=true`.
+3. **Usar el nivel oficial UES de 2 niveles**: la PWA usa
+   `GET /api/v1/catalogos/adscripciones?facultad=X&carreras=true` y no envía
+   `escuela_codigo`.
 4. **Llenar `.env`**:
    ```
    CATALOGOS_API_URL=https://catalogos.campus…/api    # base que contiene /facultades
@@ -687,9 +689,10 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 6. **Verificar**: `GET /api/v1/catalogos/adscripciones` debe devolver las
    facultades reales; crear un titular con una facultad/carrera reales debe
    pasar la validación (422 solo si el código no existe).
-7. **Migrar códigos semilla** (pendiente, §3.3.1 punto 5): decidir entre
-   migrar `titulares.*_codigo` al catálogo oficial o pedir alias — **antes**
-   de dar de alta titulares reales en REAL.
+7. **Normalizar una base histórica**, si aplica: ejecutar primero
+   `python scripts/catalogos/normalizar_seed_dos_niveles.py` y luego, solo en
+   `PRUEBAS`/`DESARROLLO`, repetir con `--apply`. El script valida la pareja
+   contra `docs/anexos/catalogo_ues.json` y elimina escuelas heredadas.
 8. **Si su contrato difiere**: ajustar `catalogos()`/`_codigos_catalogo()`/
    `validar_adscripcion()` según §3.3 y actualizar este manual.
 
@@ -740,8 +743,8 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 2. `docker compose up -d` (+ `--build` si cambiaron `VITE_*`).
 3. Correr §6 completo (`python scripts/ops.py integracion check --escrituras`)
    + el caso negativo de §5.7 de cada sistema.
-4. Documentar en `docs/procedimientos/` la decisión de migración de códigos
-   semilla (si aplica, §3.3.1 punto 5).
+4. Documentar en `docs/procedimientos/` la ejecución del normalizador si se
+   partió de una base histórica con códigos de tres niveles.
 
 ---
 
@@ -761,12 +764,12 @@ identificador histórico `ST24001` no existe en el servicio externo. Debe
 usarse únicamente con un identificador vigente confirmado por el grupo
 correspondiente; no sustituye la migración de códigos de adscripción.
 
-> **Pendiente del corte a REAL — migración de códigos.** El chequeo compara
-> `facultad_codigo`/`carrera_codigo` de los titulares con el catálogo. Contra el
-> catálogo oficial UES (`docs/anexos/catalogo_ues.json`) los datos semilla no
-> conforman (p. ej. `FING`, `FCCEE`): hay que acordar con el grupo de catálogos
-> la tabla de equivalencias y migrar **antes** de `REAL` (§3.3.1). El script lo
-> mide; no lo corrige.
+> **Base histórica con códigos antiguos.** El seed actual ya produce códigos
+> del catálogo UES de dos niveles. Si una base existente conserva `FING`,
+> `ISC`, `EISI` u otros datos previos, ejecutar el dry-run de
+> `scripts/catalogos/normalizar_seed_dos_niveles.py` y revisar el resultado
+> antes de aplicar en PRUEBAS/DESARROLLO. No usar ese normalizador para datos
+> institucionales reales sin una tabla de equivalencias aprobada.
 
 Manual, con el stack arriba (`https://localhost:9443` o `https://10.77.2.10:9443`):
 

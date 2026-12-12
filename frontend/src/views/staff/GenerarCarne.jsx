@@ -150,7 +150,7 @@ export default function GenerarCarne() {
                   <code>{eleg.titular.identificador}</code>, {eleg.titular.tipo} <StatusBadge value={eleg.titular.estado} />
                 </div>
                 <div className="small text-muted mt-1">
-                  {eleg.titular.facultad_codigo}{eleg.titular.escuela_codigo ? ` / ${eleg.titular.escuela_codigo}` : ''}
+                  {eleg.titular.facultad_codigo}
                   {eleg.titular.carrera_codigo ? ` / ${eleg.titular.carrera_codigo}` : ''}
                 </div>
                 {eleg.datos_academicos && (

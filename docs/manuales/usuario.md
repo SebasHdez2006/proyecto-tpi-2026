@@ -91,7 +91,7 @@ directo al documento.
 
 ### Mi expediente
 
-Datos del titular: tipo, facultad/escuela/carrera, datos de contacto
+Datos del titular: tipo, facultad/carrera, datos de contacto
 (editables por el propio usuario), estado del trámite. Botón para actualizar
 teléfono/correo/dirección. Muestra cuándo se cargaron los datos
 ("actualizado hace…").

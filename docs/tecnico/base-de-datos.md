@@ -45,17 +45,18 @@ Persona física que puede obtener carné/carta. Es el eje del sistema.
 | `estado` | VARCHAR(20) | `ACTIVO`, `INACTIVO` (CHECK, inicia ACTIVO — RN-01) |
 | `nombre_completo`, `fecha_nacimiento`, `telefono`, `correo`, `direccion` | — | Datos del expediente |
 | `facultad_codigo` | VARCHAR(20) | Adscripción (RN-24, validada vs catálogo INT-07); obligatoria para todo titular |
-| `escuela_codigo` | VARCHAR(20) NULL | Obligatoria para `DOCENTE`/`EMPLEADO`; opcional para `ESTUDIANTE` |
-| `carrera_codigo` | VARCHAR(20) NULL | Alternativa a `escuela_codigo` para `ESTUDIANTE` |
+| `escuela_codigo` | VARCHAR(20) NULL | Legado/compatibilidad; el catálogo oficial vigente no tiene nivel escuela |
+| `carrera_codigo` | VARCHAR(20) NULL | Obligatoria para `ESTUDIANTE`; no aplica a `DOCENTE`/`EMPLEADO` |
 | `tipo_carta` | VARCHAR(20) | `NUEVO_INGRESO`, `CONTRATACION` (CHECK) |
 | `carta_referencia` | VARCHAR(50) | Referencia del documento de origen |
 | `creado_por`, `modificado_por` | FK→cuentas | Auditoría de quién registró |
 | `ip_origen` | INET | IP de la petición que creó/modificó |
 
 **Reglas de negocio en constraints** (verificadas por tests ST-11):
-- `ck_titular_adscripcion`: `facultad_codigo` siempre requerida; para
-  `ESTUDIANTE` exige `escuela_codigo` **o** `carrera_codigo`; para
-  `DOCENTE`/`EMPLEADO` exige `escuela_codigo` (RN de adscripción, RN-24).
+- `ck_titular_adscripcion`: `facultad_codigo` siempre requerida; el catálogo
+  oficial es de dos niveles: `ESTUDIANTE` exige `carrera_codigo` y no usa
+  escuela; `DOCENTE`/`EMPLEADO` requieren solo facultad. La migración mantiene
+  una ventana de compatibilidad para filas históricas hasta normalizarlas.
 - `ck_titular_tipo_carta`: el `tipo_carta` debe corresponder al tipo
   (`NUEVO_INGRESO` ⇔ `ESTUDIANTE`, `CONTRATACION` ⇔ `DOCENTE`/`EMPLEADO` — RN-03).
 

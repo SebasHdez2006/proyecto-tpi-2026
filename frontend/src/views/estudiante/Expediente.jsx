@@ -2,7 +2,7 @@
  * Vista "Mi expediente" (estudiante).
  *
  * Muestra los datos del titular agrupados en secciones:
- * Identidad, Ubicación académica, Datos académicos (si existen) y Contacto.
+ * Identidad, adscripción académica, Datos académicos (si existen) y Contacto.
  *
  * El estudiante puede editar SOLO su contacto (teléfono, correo, dirección)
  * vía PUT /titulares/{id}/contacto — el resto de campos son de solo lectura
@@ -112,10 +112,9 @@ export default function Expediente({ sesion }) {
             <Fila label="Estado"><StatusBadge value={exp.estado} /></Fila>
             <Fila label="Fecha de nacimiento">{exp.fecha_nacimiento || 'Sin dato'}</Fila>
           </Seccion>
-          {/* Ubicación académica: facultad/escuela/carrera + datos de carta de egresado. */}
+          {/* Adscripción académica oficial: facultad/carrera + datos de carta. */}
           <Seccion titulo="Ubicación académica">
             <Fila label="Facultad">{exp.facultad_codigo}</Fila>
-            <Fila label="Escuela">{exp.escuela_codigo}</Fila>
             <Fila label="Carrera">{exp.carrera_codigo}</Fila>
             {exp.tipo_carta && <Fila label="Tipo de carta">{exp.tipo_carta}</Fila>}
             {exp.carta_referencia && <Fila label="Carta referencia">{exp.carta_referencia}</Fila>}

@@ -6,15 +6,13 @@
  * - Filtros por tipo (ESTUDIANTE/DOCENTE/EMPLEADO) y estado (ACTIVO/INACTIVO)
  *   con chips; paginación cliente de 15 por página.
  * - Edición inline: datos personales + contacto + adscripción académica
- *   (cascada facultad→escuela→carrera vía catálogo INT-07) + datos académicos
+ *   (cascada facultad→carrera vía catálogo INT-07) + datos académicos
  *   (solo ESTUDIANTE: calidad, CUM, carrera_finalizada, cuota).
  * - Inactivación de titulares (solo staff, POST /titulares/{id}/inactivar).
  * - Creación de titular (solo staff, POST /titulares) con tipo_carta
  *   automático según tipo (RN-04: ESTUDIANTE→NUEVO_INGRESO, resto→CONTRATACION).
  *
- * La cascada académica (useNiveles) maneja los dos esquemas de catálogo:
- * oficial UES de 2 niveles (facultad→carrera) y el de 3 niveles
- * (facultad→escuela→carrera).
+ * El catálogo oficial UES usa dos niveles: facultad→carrera.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
@@ -25,46 +23,28 @@ import { mensajeError } from '../../i18n/errores'
 const ES_STAFF = (rol) => ['ENCARGADO', 'ADMINISTRADOR'].includes(rol)
 
 /**
- * Hook: carga los niveles académicos en cascada según facultad/escuela.
+ * Hook: carga las carreras oficiales de una facultad.
  *
- * Catálogo INT-07 en cascada: ?facultad= devuelve escuelas (catálogo de 3
- * niveles) o vacío si es el oficial UES de 2 niveles — ahí ?carreras=true
- * devuelve las carreras directo bajo la facultad. Con ?escuela= devuelve
- * las carreras de esa escuela.
+ * Catálogo INT-07: ?facultad=...&carreras=true devuelve las carreras
+ * directamente bajo la facultad.
  *
  * @param {string} facultad - código de facultad seleccionada.
- * @param {string} escuela - código de escuela seleccionada.
- * @returns {{nivel2: Array, carreras: Array}} opciones del siguiente nivel.
+ * @returns {Array} opciones de carrera.
  */
-function useNiveles(facultad, escuela) {
-  const [data, setData] = useState({ nivel2: [], carreras: [] })
+function useCarreras(facultad) {
+  const [data, setData] = useState([])
   useEffect(() => {
     let vivo = true
-    const vacio = { nivel2: [], carreras: [] }
-    if (!facultad && !escuela) { setData(vacio); return undefined }
+    if (!facultad) { setData([]); return undefined }
     ;(async () => {
       try {
-        if (escuela) {
-          // Escuela elegida → sus carreras.
-          const d = await api.adscripciones({ escuela })
-          if (vivo) setData({ nivel2: [], carreras: d.items || [] })
-          return
-        }
-        const d = await api.adscripciones({ facultad })
-        const items = d.items || []
-        if (items.length) {
-          // Catálogo de 3 niveles: la facultad devuelve escuelas.
-          if (vivo) setData({ nivel2: items, carreras: [] })
-        } else {
-          // Catálogo de 2 niveles: sin escuelas → carreras directas.
-          const dc = await api.adscripciones({ facultad, carreras: true })
-          if (vivo) setData({ nivel2: [], carreras: dc.items || [] })
-        }
-      } catch { if (vivo) setData(vacio) }
+        const d = await api.adscripciones({ facultad, carreras: true })
+        if (vivo) setData(d.items || [])
+      } catch { if (vivo) setData([]) }
     })()
     // `vivo` evita setState tras desmontar o cambio de selección.
     return () => { vivo = false }
-  }, [facultad, escuela])
+  }, [facultad])
   return data
 }
 
@@ -93,10 +73,9 @@ export default function Titulares({ rol }) {
   const [filtroEstado, setFiltroEstado] = useState('')
   const [facs, setFacs] = useState([])         // catálogo de facultades
   const [nuevo, setNuevo] = useState({ identificador: '', tipo: 'ESTUDIANTE', nombre_completo: '',
-    facultad_codigo: '', escuela_codigo: '', carrera_codigo: '', carta_referencia: '' })
-  // Catálogos en cascada para los formularios de creación y edición.
-  const catNuevo = useNiveles(nuevo.facultad_codigo, nuevo.escuela_codigo)
-  const catEdicion = useNiveles(editando?.form?.facultad_codigo, editando?.form?.escuela_codigo)
+    facultad_codigo: '', carrera_codigo: '', carta_referencia: '' })
+  const carrerasNuevo = useCarreras(nuevo.facultad_codigo)
+  const carrerasEdicion = useCarreras(editando?.form?.facultad_codigo)
 
   /** Recarga la lista (búsqueda + filtro de estado del servidor). */
   const cargar = useCallback(() => {
@@ -143,7 +122,7 @@ export default function Titulares({ rol }) {
         form: {
           nombre_completo: e.titular.nombre_completo, telefono: e.titular.telefono ?? '',
           correo: e.titular.correo ?? '', direccion: e.titular.direccion ?? '',
-          facultad_codigo: e.titular.facultad_codigo, escuela_codigo: e.titular.escuela_codigo ?? '',
+          facultad_codigo: e.titular.facultad_codigo,
           carrera_codigo: e.titular.carrera_codigo ?? '',
         },
         acad: e.datos_academicos ? {
@@ -164,8 +143,12 @@ export default function Titulares({ rol }) {
   const guardar = async () => {
     const { titular, form, acad } = editando
     try {
-      await api.editarTitular(titular.id, Object.fromEntries(
-        Object.entries(form).filter(([, v]) => v !== '' && v != null)))
+      await api.editarTitular(titular.id, {
+        ...Object.fromEntries(Object.entries(form).filter(([, v]) => v !== '' && v != null)),
+        // Limpia una escuela histórica si el titular fue migrado desde el
+        // modelo antiguo de tres niveles.
+        escuela_codigo: null,
+      })
       if (titular.tipo === 'ESTUDIANTE' && acad) {
         const body = {}
         if (acad.calidad) body.calidad = acad.calidad
@@ -261,7 +244,7 @@ export default function Titulares({ rol }) {
                 {facs.length ? (
                   <select className="form-select form-select-sm" aria-label="Facultad" value={editando.form.facultad_codigo}
                           onChange={(e) => setEditando({ ...editando, form: { ...editando.form,
-                            facultad_codigo: e.target.value, escuela_codigo: '', carrera_codigo: '' } })}>
+                            facultad_codigo: e.target.value, carrera_codigo: '' } })}>
                     <option value="" disabled>Elegir…</option>
                     {opcionesConActual(editando.form.facultad_codigo, facs).map((f) => (
                       <option key={f.codigo} value={f.codigo}>{f.codigo} — {f.nombre}</option>))}
@@ -270,20 +253,12 @@ export default function Titulares({ rol }) {
                   <input className="form-control form-control-sm" aria-label="Facultad" value={editando.form.facultad_codigo}
                          onChange={(e) => setEditando({ ...editando, form: { ...editando.form, facultad_codigo: e.target.value } })} />
                 )}</div>
-              <div className="col-md-2"><label className="small">Escuela</label>
-                <input className="form-control form-control-sm" aria-label="Escuela" list="ads-esc-ed"
-                       value={editando.form.escuela_codigo}
-                       onChange={(e) => setEditando({ ...editando, form: { ...editando.form,
-                         escuela_codigo: e.target.value, carrera_codigo: '' } })} />
-                <datalist id="ads-esc-ed">
-                  {catEdicion.nivel2.map((s) => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}
-                </datalist></div>
               <div className="col-md-2"><label className="small">Carrera</label>
                 <input className="form-control form-control-sm" aria-label="Carrera" list="ads-car-ed"
                        value={editando.form.carrera_codigo}
                        onChange={(e) => setEditando({ ...editando, form: { ...editando.form, carrera_codigo: e.target.value } })} />
                 <datalist id="ads-car-ed">
-                  {catEdicion.carreras.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                  {carrerasEdicion.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
                 </datalist></div>
             </div>
             {/* Datos académicos: solo para ESTUDIANTE con bloque académico. */}
@@ -325,13 +300,13 @@ export default function Titulares({ rol }) {
           <details className="mt-3"><summary className="small">Nuevo titular</summary>
             <div className="row g-2 mt-1">
               <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Identificador del nuevo titular" placeholder="Identificador" value={nuevo.identificador} onChange={(e) => setNuevo({ ...nuevo, identificador: e.target.value })} /></div>
-              <div className="col-md-2"><select className="form-select form-select-sm" aria-label="Tipo de nuevo titular" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}>
+              <div className="col-md-2"><select className="form-select form-select-sm" aria-label="Tipo de nuevo titular" value={nuevo.tipo} onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value, carrera_codigo: e.target.value === 'ESTUDIANTE' ? nuevo.carrera_codigo : '' })}>
                 {['ESTUDIANTE', 'DOCENTE', 'EMPLEADO'].map((t) => <option key={t}>{t}</option>)}</select></div>
               <div className="col-md-4"><input className="form-control form-control-sm" aria-label="Nombre completo del nuevo titular" placeholder="Nombre completo" value={nuevo.nombre_completo} onChange={(e) => setNuevo({ ...nuevo, nombre_completo: e.target.value })} /></div>
               <div className="col-md-3">
                 {facs.length ? (
                   <select className="form-select form-select-sm" aria-label="Facultad del nuevo titular" value={nuevo.facultad_codigo}
-                          onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value, escuela_codigo: '', carrera_codigo: '' })}>
+                          onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value, carrera_codigo: '' })}>
                     <option value="" disabled>Facultad…</option>
                     {opcionesConActual(nuevo.facultad_codigo, facs).map((f) => (
                       <option key={f.codigo} value={f.codigo}>{f.codigo} — {f.nombre}</option>))}
@@ -339,17 +314,11 @@ export default function Titulares({ rol }) {
                 ) : (
                   <input className="form-control form-control-sm" aria-label="Facultad del nuevo titular" placeholder="Facultad (ej. FIA)" value={nuevo.facultad_codigo} onChange={(e) => setNuevo({ ...nuevo, facultad_codigo: e.target.value })} />
                 )}</div>
-              <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Escuela del nuevo titular" list="ads-esc-nuevo" placeholder="Escuela (DOCENTE/EMPLEADO)"
-                     value={nuevo.escuela_codigo}
-                     onChange={(e) => setNuevo({ ...nuevo, escuela_codigo: e.target.value, carrera_codigo: '' })} />
-                <datalist id="ads-esc-nuevo">
-                  {catNuevo.nivel2.map((s) => <option key={s.codigo} value={s.codigo}>{s.nombre}</option>)}
-                </datalist></div>
               <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Carrera del nuevo titular" list="ads-car-nuevo" placeholder="Carrera (ESTUDIANTE)"
                      value={nuevo.carrera_codigo}
                      onChange={(e) => setNuevo({ ...nuevo, carrera_codigo: e.target.value })} />
                 <datalist id="ads-car-nuevo">
-                  {catNuevo.carreras.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                  {carrerasNuevo.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
                 </datalist></div>
               <div className="col-md-3"><input className="form-control form-control-sm" aria-label="Carta de referencia" placeholder="Carta referencia" value={nuevo.carta_referencia} onChange={(e) => setNuevo({ ...nuevo, carta_referencia: e.target.value })} /></div>
               <div className="col-md-3 d-flex align-items-end">

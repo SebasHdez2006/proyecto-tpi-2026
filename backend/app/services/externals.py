@@ -42,11 +42,22 @@ _STUBS: dict | None = None
 _STUBS_MTIME: float = 0.0
 
 # Catálogo STUB de adscripciones (INT-07, RN-24): la API guarda CÓDIGOS, nunca
-# el catálogo. Los pools replican los valores del seed; en STUB solo se exige
-# que la facultad exista (el seed no modela jerarquía real escuela/carrera).
-_STUB_FACULTADES = ["FING", "FCA", "FCAH", "FCE", "FCCEE", "FCPP", "FCCS", "FIA"]
-_STUB_ESCUELAS = ["EISI", "EIM", "EISW", "EI", "EC", "EN", "ARQ", "IND"]
-_STUB_CARRERAS = ["ISC", "IM", "ARQ", "IND", "AL", "PSI", "IMI", "IG"]
+# el catálogo. Los pools replican el catálogo UES reducido que usa el seed;
+# en STUB se valida también la pareja facultad/carrera.
+# El catálogo oficial UES es de dos niveles (facultad → carrera). La lista
+# de escuelas se conserva vacía para compatibilidad con consumidores antiguos,
+# pero ya no es una dimensión válida de adscripción.
+_STUB_FACULTADES = ["FCA", "FCE", "FCH", "FCNM", "FIA", "FJC", "FMO",
+                    "FMOCC", "FMPC", "FOD", "FQF", "MED"]
+_STUB_ESCUELAS: list[str] = []
+_STUB_CARRERAS = ["I00305", "L00804", "L00406", "L00904", "I00515",
+                  "L00201", "A00507", "D10701", "L10601", "D00101"]
+_STUB_CARRERAS_POR_FACULTAD = {
+    "FCA": ["I00305"], "FCE": ["L00804"], "FCH": ["L00406"],
+    "FCNM": ["L00904"], "FIA": ["I00515"], "FJC": ["L00201"],
+    "FMO": ["A00507"], "FMOCC": ["A00507"], "FMPC": ["I00305"],
+    "FOD": ["D10701"], "FQF": ["L10601"], "MED": ["D00101"],
+}
 # Nombres bonitos para las facultades stub (para que el frontend muestre algo
 # legible en lugar del código pelado).
 _NOMBRES_STUB = {
@@ -422,12 +433,19 @@ def _items_catalogo(rows: list[dict]) -> dict:
 
 async def catalogos(facultad: str | None = None, escuela: str | None = None,
                     carreras: bool = False) -> dict:
-    """INT-07: adapta el API paginado de Campus al contrato estable de la PWA."""
+    """INT-07: adapta el API paginado al contrato estable de la PWA.
+
+    El contrato canónico es facultad → carreras. ``escuela`` se conserva como
+    compatibilidad de lectura para proveedores antiguos de tres niveles, pero
+    no se ofrece en el catálogo STUB ni se acepta en altas de titulares.
+    """
     if _modo_stub("catalogos"):
         esc = escenario_stubs("catalogos", facultad or "_global")
         if esc in ("timeout", "invalido"):
             raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
         if escuela or carreras:
+            if facultad and carreras:
+                return _items_stub(_STUB_CARRERAS_POR_FACULTAD.get(facultad.upper(), []))
             return _items_stub(_STUB_CARRERAS)
         if facultad:
             return _items_stub(_STUB_ESCUELAS)
@@ -461,7 +479,12 @@ async def validar_adscripcion(facultad: str, escuela: str | None,
         esc = escenario_stubs("catalogos", facultad)
         if esc in ("timeout", "invalido"):
             raise_err("ERR_CATALOGOS_NO_DISPONIBLE", f"Catálogos no disponibles (stub {esc})", 503)
-        return facultad.upper() in {code.upper() for code in _STUB_FACULTADES}
+        fac = facultad.upper()
+        if fac not in {code.upper() for code in _STUB_FACULTADES} or escuela:
+            return False
+        return not carrera or carrera.upper() in {
+            code.upper() for code in _STUB_CARRERAS_POR_FACULTAD.get(fac, [])
+        }
     if facultad.upper() not in await _codigos_catalogo("facultades"):
         return False
     if escuela and escuela.upper() not in await _codigos_catalogo("escuelas", facultad=facultad):

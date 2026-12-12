@@ -146,7 +146,10 @@ def _validar_reglas_titular(tipo: str, tipo_carta: str | None, facultad: str | N
     # - facultad siempre obligatoria (es la adscripción raíz).
     # - tipo_carta coherente con tipo: ESTUDIANTE→NUEVO_INGRESO,
     #   DOCENTE/EMPLEADO→CONTRATACION.
-    # - ESTUDIANTE necesita escuela o carrera; DOCENTE/EMPLEADO necesitan escuela.
+    # - El catálogo oficial UES tiene dos niveles: facultad → carrera.
+    # - ESTUDIANTE necesita carrera; DOCENTE/EMPLEADO solo facultad.
+    # escuela_codigo queda en el contrato únicamente para leer/limpiar datos
+    # heredados, pero no se acepta en altas ni en nuevas adscripciones.
     if not facultad:
         raise_err("ERR_SOLICITUD_INVALIDA", "facultad_codigo es obligatorio", 400)
     esperado = "NUEVO_INGRESO" if tipo == "ESTUDIANTE" else "CONTRATACION"
@@ -157,12 +160,15 @@ def _validar_reglas_titular(tipo: str, tipo_carta: str | None, facultad: str | N
         if tipo_carta != esperado:
             raise_err("ERR_SOLICITUD_INVALIDA",
                       f"tipo_carta para {tipo} debe ser {esperado}", 400)
-    if tipo == "ESTUDIANTE" and not (escuela or carrera):
+    if escuela:
         raise_err("ERR_SOLICITUD_INVALIDA",
-                  "Un ESTUDIANTE requiere escuela_codigo o carrera_codigo", 400)
-    if tipo in ("DOCENTE", "EMPLEADO") and not escuela:
+                  "El catálogo oficial usa dos niveles; escuela_codigo no aplica", 400)
+    if tipo == "ESTUDIANTE" and not carrera:
         raise_err("ERR_SOLICITUD_INVALIDA",
-                  f"Un {tipo} requiere escuela_codigo", 400)
+                  "Un ESTUDIANTE requiere carrera_codigo", 400)
+    if tipo in ("DOCENTE", "EMPLEADO") and carrera:
+        raise_err("ERR_SOLICITUD_INVALIDA",
+                  f"Un {tipo} no debe tener carrera_codigo", 400)
 
 
 @router.post("/titulares", status_code=201)
@@ -379,8 +385,9 @@ async def catalogos_adscripciones(actor: Actor = Depends(usuario_actual),
                                   carreras: bool = Query(False),
                                   db: Session = Depends(get_db)):
     """INT-07 expuesta para formularios: sin filtros → facultades;
-    ?facultad= → sus escuelas; ?escuela= o ?carreras=true → sus carreras
-    (en el catálogo oficial de 2 niveles usar ?facultad=X&carreras=true)."""
+    ``?facultad=X&carreras=true`` → carreras directas de la facultad.
+    ``escuela`` se conserva como parámetro de compatibilidad de lectura para
+    proveedores antiguos, pero no participa en altas nuevas."""
     # Proxy autenticado del catálogo oficial: el frontend lo usa para llenar
     # los selects de adscripción del alta/edición de titulares.
     return await externals.catalogos(facultad=facultad, escuela=escuela,
