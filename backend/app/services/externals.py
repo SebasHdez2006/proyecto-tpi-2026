@@ -266,10 +266,15 @@ async def multas_biblioteca(identificador: str) -> dict:
 
 
 def _catalogos_endpoint(path: str) -> str:
-    """Construye rutas del API INT-07 y su endpoint hermano /unidades."""
+    """Construye las rutas del API INT-07 a partir de su URL base.
+
+    El servicio Campus publica ``unidades`` bajo el mismo prefijo
+    ``/catalogos`` que facultades, escuelas y carreras.  No debemos eliminar
+    ese segmento: hacerlo convertía una URL válida como
+    ``.../api/v1/catalogos/unidades`` en ``.../api/v1/unidades`` y provocaba
+    404 al cargar carreras.
+    """
     base = settings.catalogos_api_url.rstrip("/")
-    if path == "unidades" and base.endswith("/catalogos"):
-        base = base[:-len("/catalogos")]
     return f"{base}/{path}"
 
 

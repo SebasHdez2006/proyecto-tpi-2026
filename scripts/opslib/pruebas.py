@@ -76,7 +76,8 @@ def _pytest_contenedor(rutas, env, log):
 def api(log=print, local=False):
     """tests/api: TestClient con dependencias simuladas (no necesita BD)."""
     # Entorno neutro: sin IdP ni sistemas externos, sea cual sea el .env del stack.
-    env = {"INTEGRACION_MODO": "STUB", "APP_ENTORNO": "PRUEBAS", "AUTH_ISSUER": "",
+    env = {"INTEGRACION_MODO": "STUB", "APP_ENTORNO": "PRUEBAS",
+           "APP_ENV_MODE": "INTRANET", "AUTH_ISSUER": "",
            "AUTH_JWKS_URL": "", "IDENTIDAD_API_URL": "", "IDENTIDAD_CUENTAS_API_URL": "",
            "CATALOGOS_API_URL": ""}
     if local:

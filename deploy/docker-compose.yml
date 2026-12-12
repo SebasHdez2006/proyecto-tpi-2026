@@ -9,7 +9,7 @@
 #                                                              ──> postgres (datos)
 #
 # Dos redes docker aisladas:
-#   - frontend: solo nginx (único con puertos publicados al host)
+#   - frontend: nginx + app1/2/3 (borde y upstream HTTP)
 #   - backend:  app1/2/3 + redis + postgres (+ mock-externos si hay override)
 #
 # Levantar:   docker compose up -d --build        (desde deploy/)
@@ -63,8 +63,7 @@ services:
       app3:
         condition: service_started
     networks:
-      - frontend   # necesita salir a internet y hablar con los apps
-      - backend    # upstream app_cluster:8000 vive en la red interna
+      - frontend   # único acceso de nginx al clúster HTTP
     restart: unless-stopped
 
   # --------------------------------------------------------------------------
@@ -99,7 +98,8 @@ services:
       # CA pública de Campus para validar OIDC y Catálogos desde los tres nodos.
       - ./certs/campus-ca.crt:/run/certs/campus-ca.crt:ro
     networks:
-      - backend      # solo red interna: los apps NO tienen puertos publicados
+      - frontend     # nginx -> app1/app2/app3
+      - backend      # apps -> PostgreSQL/Redis/servicios internos
     restart: unless-stopped
 
   # app2 y app3: mismo servicio, solo cambia NODE_ID (merge del anchor).
@@ -158,7 +158,7 @@ services:
     restart: unless-stopped
 
 # Redes: frontend une nginx<->apps; backend une apps<->datos. Los datos NO
-# están en `frontend` para no exponerlos ni al nginx ni a internet.
+# están en `frontend`, por lo que nginx no puede alcanzar PostgreSQL/Redis.
 networks:
   frontend:
   backend:

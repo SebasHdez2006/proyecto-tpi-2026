@@ -170,7 +170,7 @@ Middleware en `main.py`, ventana fija en Redis por IP:
 | Redis sin auth | ⚠️ | Solo red Docker interna; no expuesto al host |
 | `verify=False` en TLS INTRANET | ⚠️ deliberado | `APP_ENV_MODE=INTRANET` acepta certs de CA interna (step-ca) |
 | Caché PWA de GET autenticados | ⚠️ pendiente | Workbox guarda por URL hasta 5 min; no está ligada a la identidad y no se borra al cerrar sesión |
-| nginx en red `backend` | ⚠️ pendiente | nginx puede alcanzar Redis/Postgres por red Docker aunque esos puertos no se publiquen al host |
+| Segmentación Docker | ✅ | nginx comparte solo la red de borde con app1/2/3; PostgreSQL y Redis quedan en `backend`, accesibles únicamente por los nodos app |
 | JWT HS256 dev | ⚠️ | Solo STUB/DESARROLLO; con JWKS real es RS256 asimétrico |
 | Rate-limit fail-open | ⚠️ deliberado | Si Redis cae, la API sigue (disponibilidad) |
 | Cookies `Secure` off en INTRANET | ⚠️ | El flag solo se marca en INTERNET; en la VPN el canal ya es VPN+cifrado |

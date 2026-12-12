@@ -180,7 +180,7 @@ def test_login_campus_usa_cuenta_local_y_no_permite_replay(monkeypatch):
             return True
     monkeypatch.setattr(app_main, "get_redis", lambda: RateLimitRedis())
     # FastAPI llama a funciones async; el doble devuelve claims con coroutine.
-    async def canjear(*_args):
+    async def canjear(*_args, **_kwargs):
         return {"id_claims": {"iss": settings.auth_issuer, "sub": account.sub,
                               "roles": ["G02_ADMIN"], "aud": settings.auth_audience}}
     monkeypatch.setattr(sesion_router, "_canjear_en_idp", canjear)
@@ -229,7 +229,7 @@ def test_login_campus_rechaza_rol_distinto_del_rol_local(monkeypatch):
         def expire(self, _key, _ttl):
             return True
     monkeypatch.setattr(app_main, "get_redis", lambda: RateLimitRedis())
-    async def canjear(*_args):
+    async def canjear(*_args, **_kwargs):
         return {"id_claims": {"iss": settings.auth_issuer, "sub": account.sub,
                               "roles": ["G02_ADMIN"], "aud": settings.auth_audience}}
     monkeypatch.setattr(sesion_router, "_canjear_en_idp", canjear)
@@ -269,6 +269,14 @@ def test_catalogos_pagina_completo_o_falla(monkeypatch):
     monkeypatch.setattr(externals, "_get", missing_last_page)
     with pytest.raises(ApiError):
         asyncio.run(externals._catalogos_paginado("facultades"))
+
+
+def test_catalogos_unidades_conserva_prefijo_catalogos(monkeypatch):
+    monkeypatch.setattr(settings, "catalogos_api_url",
+                        "https://catalogos.test/api/v1/catalogos")
+
+    assert externals._catalogos_endpoint("unidades") == \
+        "https://catalogos.test/api/v1/catalogos/unidades"
 
 
 def test_carreras_se_filtran_por_unidad_padre(monkeypatch):

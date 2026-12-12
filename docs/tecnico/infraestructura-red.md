@@ -59,13 +59,10 @@ flowchart LR
 | `6379` | redis | app1/2/3, monitor |
 | `8080` | keycloak | apps (canje OIDC) + navegador (authorize) |
 
-**Membresía real de redes Docker:** `nginx` está conectado a `frontend` y
-`backend`; `app1/2/3`, Redis y PostgreSQL están en `backend` (Keycloak se
-agrega allí con el perfil `idp`). La red `frontend` solo contiene nginx y no
-es el segmento nginx↔apps que algunas vistas proponen. Por eso, aunque
-Postgres/Redis no publiquen puertos al host, nginx puede alcanzarlos por la
-red Docker. La segmentación prevista requiere conectar nginx con apps en una
-red de borde y dejar los datos solo en la red de backend.
+**Membresía de redes Docker:** `nginx` y `app1/2/3` comparten `frontend` para
+el tráfico HTTP; `app1/2/3`, Redis y PostgreSQL comparten `backend` (Keycloak
+se agrega allí con el perfil `idp`). nginx no pertenece a `backend`, por lo
+que no puede alcanzar directamente los puertos internos de datos.
 
 ## 4. Reglas de firewall / exposición
 

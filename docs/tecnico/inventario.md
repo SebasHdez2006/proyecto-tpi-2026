@@ -31,13 +31,11 @@
 
 | Red | Miembros | Propósito |
 |---|---|---|
-| `frontend` | nginx | Red creada por compose; en el YAML actual no conecta nginx con las apps |
-| `backend` | nginx, app1/2/3, postgres, redis; keycloak cuando se levanta el perfil `idp` | Apps ↔ datos/IdP; nginx comparte esta red y puede alcanzar los puertos internos de datos |
+| `frontend` | nginx, app1/2/3 | Borde HTTP: nginx alcanza únicamente los nodos de aplicación |
+| `backend` | app1/2/3, postgres, redis; keycloak/mock cuando corresponde | Apps ↔ datos/servicios internos; nginx no pertenece a esta red |
 
-> **Pendiente de segmentación:** aunque Postgres/Redis no publican puertos
-> al host, nginx está unido a `backend`. Para cumplir la separación prevista,
-> nginx debe quedar solo en una red de borde y los nodos app deben compartir
-> la red de borde y la de datos.
+La segmentación mantiene PostgreSQL y Redis fuera del alcance de nginx: los
+nodos app son los únicos miembros de ambas redes.
 
 ## 4. URLs y accesos
 
