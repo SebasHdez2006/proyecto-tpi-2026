@@ -1,12 +1,15 @@
 """Normaliza datos sintéticos al catálogo UES de dos niveles.
 
-Por seguridad el script solo inspecciona por defecto. ``--apply`` está
-limitado a PRUEBAS/DESARROLLO y convierte los titulares existentes a:
+Por seguridad el script solo inspecciona por defecto. ``--apply`` requiere
+además ``--confirmar-reasignacion`` y está limitado a PRUEBAS/DESARROLLO;
+convierte los titulares existentes a:
 
 * ESTUDIANTE: facultad seleccionada + carrera válida, sin escuela.
 * DOCENTE/EMPLEADO: facultad seleccionada, sin escuela ni carrera.
 
-No usar contra PRODUCCION ni como reemplazo de una migración de datos real.
+Esto es únicamente para una BD sintética descartable: asigna una sola pareja
+canónica a todos los estudiantes y una sola facultad al personal. No usar
+contra PRODUCCION ni como reemplazo de una migración de datos real.
 """
 
 from __future__ import annotations
@@ -41,6 +44,11 @@ def _argumentos() -> argparse.Namespace:
     parser.add_argument("--facultad", default="FIA", help="facultad válida del catálogo UES")
     parser.add_argument("--carrera", default="I00515", help="carrera válida bajo la facultad")
     parser.add_argument("--apply", action="store_true", help="aplica la normalización")
+    parser.add_argument(
+        "--confirmar-reasignacion",
+        action="store_true",
+        help="confirma que todos los titulares sintéticos pueden reasignarse a una pareja",
+    )
     parser.add_argument("--database-url", help="URL; por defecto SEED/ADMIN/DATABASE_URL")
     return parser.parse_args()
 
@@ -56,6 +64,11 @@ def main() -> int:
     if args.apply and entorno not in {"PRUEBAS", "DESARROLLO"}:
         raise SystemExit(
             f"ABORTADO: APP_ENTORNO='{entorno}'. --apply solo permite PRUEBAS o DESARROLLO."
+        )
+    if args.apply and not args.confirmar_reasignacion:
+        raise SystemExit(
+            "ABORTADO: --apply reasigna todos los titulares; repita con "
+            "--confirmar-reasignacion solo para una BD sintética descartable."
         )
 
     url = args.database_url or os.environ.get("SEED_DATABASE_URL") \
@@ -91,7 +104,10 @@ def main() -> int:
             print(f"  muestra: {muestra[1]} ({muestra[2]})")
 
         if not args.apply:
-            print("DRY-RUN: no se modificó la base de datos. Use --apply en PRUEBAS/DESARROLLO.")
+            print(
+                "DRY-RUN: no se modificó la base de datos. Use --apply "
+                "--confirmar-reasignacion solo en una BD sintética descartable."
+            )
             return 0
 
         cur.execute(

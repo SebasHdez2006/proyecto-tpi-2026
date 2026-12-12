@@ -30,6 +30,7 @@ MOCK_URLS = {
 }
 MOCK_TOKENS = ["IDENTIDAD_API_TOKEN", "CATALOGOS_API_TOKEN", "COLECTURIA_API_TOKEN",
                "BIBLIOTECA_API_TOKEN"]
+SERVICIOS = frozenset({"IDENTIDAD", "CATALOGOS", "COLECTURIA", "BIBLIOTECA"})
 
 
 class Informe:
@@ -146,11 +147,37 @@ def ofrecidas(inf, base=None, identificador="ST24001"):
         inf.add("ofrecidas", "INT-08", "código inexistente → 404", st == 404, f"HTTP {st}")
 
 
-def consumidas(inf, overrides=None, escrituras=False, identificador="ST24001"):
+def _servicios_activos(solo_activas=False):
+    """Devuelve los servicios que debe ejercer la sonda.
+
+    El modo histórico de ``check`` audita el corte global a REAL y conserva
+    todos los servicios. ``--activas`` respeta la selección gradual del .env,
+    de modo que un proveedor temporalmente en STUB no contamine el informe.
+    """
+    if not solo_activas:
+        return SERVICIOS
+    env = core.parse_env(APP_ENV)
+    if env.get("INTEGRACION_MODO", "STUB").upper() == "REAL":
+        return SERVICIOS
+    return {s.strip().upper() for s in env.get("INTEGRACION_MODO_REAL", "").split(",")
+            if s.strip()}
+
+
+def consumidas(inf, overrides=None, escrituras=False, activas=False,
+               identificador="ST24001"):
     """Ejecuta la sonda en app1 forzando INTEGRACION_MODO=REAL solo para ese
     proceso (la app en marcha no cambia de modo). Devuelve el catálogo leído."""
-    env = {"INTEGRACION_MODO": "REAL", "SONDA_IDENTIFICADOR": identificador,
-           "SONDA_ESCRITURAS": "1" if escrituras else "0", **(overrides or {})}
+    servicios = _servicios_activos(activas)
+    if activas:
+        env = {"INTEGRACION_MODO": "STUB",
+               "INTEGRACION_MODO_REAL": ",".join(sorted(servicios)),
+               "SONDA_ACTIVAS": ",".join(sorted(servicios)),
+               "SONDA_IDENTIFICADOR": identificador,
+               "SONDA_ESCRITURAS": "1" if escrituras else "0", **(overrides or {})}
+    else:
+        env = {"INTEGRACION_MODO": "REAL", "SONDA_ACTIVAS": ",".join(sorted(SERVICIOS)),
+               "SONDA_IDENTIFICADOR": identificador,
+               "SONDA_ESCRITURAS": "1" if escrituras else "0", **(overrides or {})}
     args = core.compose() + ["exec", "-T"]
     for k, v in env.items():
         args += ["-e", f"{k}={v}"]
@@ -214,7 +241,7 @@ def _guardar(inf, titulo, log):
 
 def check(log=print, bloques=("ofrecidas", "consumidas", "catalogo"), escrituras=False,
           overrides=None, titulo="Conformidad de integración — TPI115 carné", guardar=True,
-          identificador="ST24001"):
+          activas=False, identificador="ST24001"):
     """Ejecuta los bloques pedidos. True si no hay ninguna no conformidad."""
     if not stack.docker_listo(log):
         return False
@@ -226,14 +253,20 @@ def check(log=print, bloques=("ofrecidas", "consumidas", "catalogo"), escrituras
     if "consumidas" in bloques:
         log("== APIs que consumimos (INT-01/02/06/07), cliente real desde app1 ==")
         env = {**core.parse_env(APP_ENV), **(overrides or {})}
-        faltan = [h for h in readiness.evaluar(env, "REAL") if h[0] == readiness.ERROR
+        modo_objetivo = None if activas else "REAL"
+        faltan = [h for h in readiness.evaluar(env, modo_objetivo) if h[0] == readiness.ERROR
                   and h[1] not in readiness.OIDC_VARS]
         for _, var, msg in faltan:
             inf.add("consumidas", var, "configuración", False, msg)
-        catalogo = consumidas(inf, overrides, escrituras, identificador=identificador)
+        catalogo = consumidas(inf, overrides, escrituras, activas=activas,
+                              identificador=identificador)
     if "catalogo" in bloques:
         log("== Códigos de adscripción en la BD vs catálogo del grupo ==")
-        catalogo_vs_bd(inf, catalogo)
+        if activas and "CATALOGOS" not in _servicios_activos(True):
+            inf.add("catalogo", "INT-07", "códigos de la BD vs catálogo",
+                    None, "omitido: CATALOGOS no está activo")
+        else:
+            catalogo_vs_bd(inf, catalogo)
     if guardar:
         _guardar(inf, titulo, log)
     n = len(inf.fallos)

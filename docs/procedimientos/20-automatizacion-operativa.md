@@ -130,7 +130,7 @@ también `.env`, secretos y certificados.
 python scripts/ops.py readiness            # ¿el .env actual está completo?
 python scripts/ops.py readiness --real     # ¿qué faltaría para pasar a REAL?
 python scripts/ops.py integracion ofrecidas   # INT-03/05/08 con cada svc_*
-python scripts/ops.py integracion consumidas  # INT-01/02/06/07 con las URL del .env
+python scripts/ops.py integracion consumidas --activas  # solo INT-01/07 activos en el .env
 python scripts/ops.py integracion ensayo      # todo, contra un mock interno
 ```
 

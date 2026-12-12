@@ -462,8 +462,9 @@ Hechos del catálogo real que **condicionan el contrato**:
    estudiantes usan una pareja facultad/carrera válida y el personal solo
    facultad. Para una base histórica aún cargada con `FING`/`ISC`/`EISI`, usar
    el normalizador seguro (primero dry-run):
-   `python scripts/catalogos/normalizar_seed_dos_niveles.py`, y aplicar solo
-   en `PRUEBAS` o `DESARROLLO` con `--apply`.
+   `python scripts/catalogos/normalizar_seed_dos_niveles.py`. Solo si la BD es
+   sintética y descartable, aplicar en `PRUEBAS`/`DESARROLLO` con
+   `--apply --confirmar-reasignacion`; no es una tabla de equivalencias real.
 
 `materias`/`requisitos` del anexo quedan como referencia para datos
 académicos futuros (no forman parte de INT-07).
@@ -693,9 +694,11 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
    facultades reales; crear un titular con una facultad/carrera reales debe
    pasar la validación (422 solo si el código no existe).
 7. **Normalizar una base histórica**, si aplica: ejecutar primero
-   `python scripts/catalogos/normalizar_seed_dos_niveles.py` y luego, solo en
-   `PRUEBAS`/`DESARROLLO`, repetir con `--apply`. El script valida la pareja
-   contra `docs/anexos/catalogo_ues.json` y elimina escuelas heredadas.
+   `python scripts/catalogos/normalizar_seed_dos_niveles.py` y revisar el
+   resultado. Solo para una BD sintética descartable, repetir en
+   `PRUEBAS`/`DESARROLLO` con `--apply --confirmar-reasignacion`. El script
+   valida la pareja contra `docs/anexos/catalogo_ues.json` y elimina escuelas
+   heredadas; no sustituye una tabla de equivalencias institucional.
 8. **Si su contrato difiere**: ajustar `catalogos()`/`_codigos_catalogo()`/
    `validar_adscripcion()` según §3.3 y actualizar este manual.
 
@@ -746,8 +749,9 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 2. `docker compose up -d` (+ `--build` si cambiaron `VITE_*`).
 3. Correr §6 completo (`python scripts/ops.py integracion check --escrituras`)
    + el caso negativo de §5.7 de cada sistema.
-4. Documentar en `docs/procedimientos/` la ejecución del normalizador si se
-   partió de una base histórica con códigos de tres niveles.
+4. Documentar en `docs/procedimientos/` la ejecución del normalizador solo si
+   se partió de una BD sintética descartable; para datos institucionales usar
+   una tabla de equivalencias aprobada.
 
 ---
 
@@ -758,9 +762,15 @@ para enviar al grupo correspondiente:
 
 ```sh
 python scripts/ops.py integracion ofrecidas    # INT-03/05/08: cada svc_*, sin credencial, inválida, revocada, 404
-python scripts/ops.py integracion consumidas --identificador ID_CONFIRMADO_POR_BIBLIOTECA  # ID vigente para INT-01/INT-02
-python scripts/ops.py integracion check --escrituras   # todo, más INT-06 (crea e inactiva TPI115CHK01)
+python scripts/ops.py integracion check --activas --identificador ST24077  # solo REAL activo; Biblioteca/Identidad se omiten si están en STUB
+python scripts/ops.py integracion check --escrituras   # auditoría exhaustiva REAL; crea e inactiva TPI115CHK01
 ```
+
+El modo `--activas` es el adecuado para la operación diaria: respeta
+`INTEGRACION_MODO_REAL` y no convierte temporalmente los servicios STUB a REAL.
+El modo sin `--activas` audita el corte global y solo debe ejecutarse cuando
+todos los grupos hayan entregado sus contratos; `--escrituras` además modifica
+el sistema de Identidad.
 
 `--identificador` permite cambiar el fixture de INT-01/INT-02 cuando el
 identificador histórico `ST24001` no existe en el servicio externo. Debe

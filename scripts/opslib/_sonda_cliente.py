@@ -17,6 +17,12 @@ from app.services import externals
 ESCRITURAS = os.environ.get("SONDA_ESCRITURAS") == "1"
 # Identificador de prueba para INT-01/INT-02 (debe existir en el catálogo stub/real).
 IDENT = os.environ.get("SONDA_IDENTIFICADOR", "ST24001")
+ACTIVAS = {s.strip().upper() for s in os.environ.get("SONDA_ACTIVAS", "").split(",") if s.strip()}
+
+
+def activa(servicio):
+    """Indica si la sonda debe ejercer una integración seleccionada."""
+    return settings.integracion_modo.upper() == "REAL" or servicio in ACTIVAS
 
 
 def emitir(ident, nombre, ok, detalle=""):
@@ -88,48 +94,61 @@ async def token_invalido(ident, nombre, url, params=None):
 async def main():
     """Ejecuta la batería de pruebas de conformidad contra los sistemas
     externos configurados (solo tiene sentido con INTEGRACION_MODO=REAL)."""
-    if settings.integracion_modo != "REAL":
-        emitir("MODO", "INTEGRACION_MODO=REAL en la sonda", False, settings.integracion_modo)
+    if settings.integracion_modo != "REAL" and not ACTIVAS:
+        emitir("MODO", "sin integraciones activas en la sonda", None, settings.integracion_modo)
         return
     # INT-07 catálogos
-    fac = await probar("INT-07", "GET /facultades", externals.catalogos(), _items)
+    fac = None
     codigos = {"facultades": [], "carreras": {}}
-    if fac and fac.get("items"):
-        codigos["facultades"] = [str(i["codigo"]).upper() for i in fac["items"]]
-        primera = fac["items"][0]["codigo"]
-        await probar("INT-07", f"GET /escuelas?facultad={primera}", externals.catalogos(facultad=primera), _items)
-        for f in codigos["facultades"]:
-            try:
-                d = await externals.catalogos(facultad=f, carreras=True)
-                codigos["carreras"][f] = [str(i.get("codigo", "")).upper() for i in d.get("items", [])]
-            except Exception as e:  # noqa: BLE001
-                emitir("INT-07", f"GET /carreras?facultad={f}", False, _err(e))
-        total = sum(len(v) for v in codigos["carreras"].values())
-        emitir("INT-07", "GET /carreras?facultad=… (todas las facultades)", total > 0,
-               f"{total} carreras en {len(codigos['facultades'])} facultades")
-    if settings.catalogos_api_url:
-        await token_invalido("INT-07", "token inválido → 401/403",
-                             settings.catalogos_api_url.rstrip("/") + "/facultades")
+    if activa("CATALOGOS"):
+        fac = await probar("INT-07", "GET /facultades", externals.catalogos(), _items)
+        if fac and fac.get("items"):
+            codigos["facultades"] = [str(i["codigo"]).upper() for i in fac["items"]]
+            primera = fac["items"][0]["codigo"]
+            await probar("INT-07", f"GET /escuelas?facultad={primera}", externals.catalogos(facultad=primera), _items)
+            for f in codigos["facultades"]:
+                try:
+                    d = await externals.catalogos(facultad=f, carreras=True)
+                    codigos["carreras"][f] = [str(i.get("codigo", "")).upper() for i in d.get("items", [])]
+                except Exception as e:  # noqa: BLE001
+                    emitir("INT-07", f"GET /carreras?facultad={f}", False, _err(e))
+            total = sum(len(v) for v in codigos["carreras"].values())
+            emitir("INT-07", "GET /carreras?facultad=… (todas las facultades)", total > 0,
+                   f"{total} carreras en {len(codigos['facultades'])} facultades")
+        if settings.catalogos_api_url:
+            await token_invalido("INT-07", "token inválido → 401/403",
+                                 settings.catalogos_api_url.rstrip("/") + "/facultades")
+    else:
+        emitir("INT-07", "integración no activa", None, "CATALOGOS está en STUB")
     print(json.dumps({"catalogo": codigos}), flush=True)
 
     # INT-01 / INT-02
-    await probar("INT-01", f"GET /solvencia ({IDENT}, EMISION)",
-                 externals.solvencia_colecturia(IDENT, "ESTUDIANTE", "EMISION"),
-                 lambda d: _lista_montos(d, "rubros"))
-    await probar("INT-01", f"GET /solvencia ({IDENT}, RENOVACION)",
-                 externals.solvencia_colecturia(IDENT, "ESTUDIANTE", "RENOVACION"),
-                 lambda d: _lista_montos(d, "rubros"))
-    if settings.colecturia_api_url:
-        await token_invalido("INT-01", "token inválido → 401/403",
-                             settings.colecturia_api_url + "/solvencia",
-                             {"identificador": IDENT, "rol": "ESTUDIANTE", "tipo_tramite": "EMISION"})
-    await probar("INT-02", f"GET /multas ({IDENT})", externals.multas_biblioteca(IDENT),
-                 lambda d: _lista_montos(d, "multas"))
-    if settings.biblioteca_api_url:
-        await token_invalido("INT-02", "token inválido → 401/403",
-                             settings.biblioteca_api_url + "/multas", {"identificador": IDENT})
+    if activa("COLECTURIA"):
+        await probar("INT-01", f"GET /solvencia ({IDENT}, EMISION)",
+                     externals.solvencia_colecturia(IDENT, "ESTUDIANTE", "EMISION"),
+                     lambda d: _lista_montos(d, "rubros"))
+        await probar("INT-01", f"GET /solvencia ({IDENT}, RENOVACION)",
+                     externals.solvencia_colecturia(IDENT, "ESTUDIANTE", "RENOVACION"),
+                     lambda d: _lista_montos(d, "rubros"))
+        if settings.colecturia_api_url:
+            await token_invalido("INT-01", "token inválido → 401/403",
+                                 settings.colecturia_api_url + "/solvencia",
+                                 {"identificador": IDENT, "rol": "ESTUDIANTE", "tipo_tramite": "EMISION"})
+    else:
+        emitir("INT-01", "integración no activa", None, "COLECTURIA está en STUB")
+    if activa("BIBLIOTECA"):
+        await probar("INT-02", f"GET /multas ({IDENT})", externals.multas_biblioteca(IDENT),
+                     lambda d: _lista_montos(d, "multas"))
+        if settings.biblioteca_api_url:
+            await token_invalido("INT-02", "token inválido → 401/403",
+                                 settings.biblioteca_api_url + "/multas", {"identificador": IDENT})
+    else:
+        emitir("INT-02", "integración no activa", None, "BIBLIOTECA está en STUB")
 
     # INT-06 (escribe en el sistema de identidad: solo con --escrituras)
+    if not activa("IDENTIDAD"):
+        emitir("INT-06", "alta/baja de cuenta", None, "IDENTIDAD está en STUB")
+        return
     if not ESCRITURAS:
         emitir("INT-06", "alta/baja de cuenta", None, "omitida: crea una cuenta real; usar --escrituras")
         return

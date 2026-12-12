@@ -114,6 +114,8 @@ def main(argv=None):
     a.add_argument("accion", choices=["check", "ensayo", "ofrecidas", "consumidas"], nargs="?", default="check")
     a.add_argument("--escrituras", action="store_true",
                    help="incluir INT-06 (crea e inactiva una cuenta de prueba en Identidad)")
+    a.add_argument("--activas", action="store_true",
+                   help="comprobar solo las integraciones activas en deploy/env/.env")
     a.add_argument("--identificador", default="ST24001",
                    help="identificador de prueba para INT-01/INT-02 (por defecto: ST24001)")
 
@@ -187,7 +189,8 @@ def main(argv=None):
             # Bloques de conformidad: check = todo; ofrecidas/consumidas = subconjunto.
             bloques = {"check": ("ofrecidas", "consumidas", "catalogo"), "ofrecidas": ("ofrecidas",),
                        "consumidas": ("consumidas", "catalogo")}[o.accion]
-            ok = integracion.check(log, bloques, o.escrituras, identificador=o.identificador)
+            ok = integracion.check(log, bloques, o.escrituras,
+                                   activas=o.activas, identificador=o.identificador)
     return 0 if ok else 1
 
 
