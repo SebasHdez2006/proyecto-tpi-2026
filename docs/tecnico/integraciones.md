@@ -3,13 +3,13 @@
 > Estado: **Aprobado**. Documenta cómo el sistema consume APIs de otros equipos
 > y cómo otros equipos consumen las nuestras, en modos **STUB** y **REAL**.
 
-> **Estado operativo (11-dic-2026):** `APP_ENV_MODE=INTERNET` +
+> **Estado operativo (12-dic-2026):** `APP_ENV_MODE=INTERNET` +
 > `APP_ENTORNO=PRUEBAS`, `INTEGRACION_MODO=STUB` con
-> `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`. Biblioteca y Catálogos usan
-> contratos REAL ya disponibles; Colecturía e Identidad–cuentas permanecen en
-> STUB hasta que sus servicios estén listos. Las configuraciones REAL se
-> conservan en `.env`, pero cada servicio se activa solo después de confirmar
-> contrato, credenciales, TLS y un identificador de prueba. La ruta directa
+> `INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA`. Catálogos y Colecturía usan
+> contratos REAL disponibles; Biblioteca e Identidad–cuentas permanecen en
+> STUB hasta que sus servicios estén listos. La configuración REAL de
+> Biblioteca se conserva fuera del modo activo para reactivarla después de
+> confirmar contrato, credenciales, TLS y un identificador de prueba. La ruta directa
 > por IP de grupo 4 no es la ruta vigente en modo INTERNET por la
 > validación TLS.
 
@@ -40,7 +40,7 @@ flowchart LR
 | Dirección | Integración | Estado |
 |---|---|---|
 | Nosotros → Colecturía | INT-01 solvencia por trámite | Implementado (STUB/REAL) |
-| Nosotros → Biblioteca | INT-02 multas | Implementado; cliente REAL activo; asociación estudiantil pendiente de confirmación |
+| Nosotros → Biblioteca | INT-02 multas | Implementado; STUB activo; cliente REAL conservado, pendiente de disponibilidad y asociación estudiantil |
 | Nosotros → Identidad | INT-06 altas/bajas de cuentas | Implementado (`externals.py`, contrato supuesto hasta que los grupos 1 y 3 confirmen) |
 | Nosotros → Catálogos | INT-07 adscripciones | Implementado; cliente REAL activo con contrato canónico UES de dos niveles |
 | Nosotros → IdP | INT-09 login OIDC | Campus activo; cuatro cuentas locales vinculadas por `issuer + sub` |

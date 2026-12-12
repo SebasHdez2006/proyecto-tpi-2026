@@ -23,7 +23,7 @@
   que reenvía a nuestro nginx `:9443`; `deploy/certs/` sigue siendo el cert
   interno (autofirmado si faltan; mkcert recomendado) para el acceso directo
   por IP dentro de la VPN.
-- Estado actual (11-dic-2026): `APP_ENV_MODE=INTERNET` +
+- Estado actual (12-dic-2026): `APP_ENV_MODE=INTERNET` +
   `APP_ENTORNO=PRUEBAS` activos tras el proxy
   `registro.campus.dpdns.org:8443`. El login usa el IdP OIDC Campus, valida
   `issuer + sub` contra las cuentas locales y tiene vinculadas las cuatro
@@ -55,10 +55,11 @@
 - Integraciones externas: `INTEGRACION_MODO=STUB` global; para activar una
   sola en REAL usar `INTEGRACION_MODO_REAL=<servicios>` en `deploy/env/.env`
   (nombres: `COLECTURIA`, `BIBLIOTECA`, `CATALOGOS`, `IDENTIDAD`).
-  **BIBLIOTECA ya está en REAL** (grupo 4, ahora vía
-  `https://biblioteca.campus.dpdns.org:8443/api/v1` — con
-  `APP_ENV_MODE=INTERNET` la URL por IP `10.77.4.10:9443` falla la
-  verificación TLS; INT-02 verificado e2e con titulares `EST-001`/`EST-002`).
+  Colecturía está habilitada en REAL por VPN y su prueba bilateral quedó
+  cerrada para PRUEBAS. **BIBLIOTECA queda en STUB temporalmente**: el cliente
+  y la URL `https://biblioteca.campus.dpdns.org:8443/api/v1` se conservan para
+  reactivarlos cuando Grupo 4 confirme disponibilidad e identificadores; con
+  `APP_ENV_MODE=INTERNET` la URL por IP `10.77.4.10:9443` falla TLS.
   Ojo: app1/2/3 tienen
   imágenes propias (`deploy-appN`) — un cambio de código exige rebuild de
   los tres (`docker compose build app1 app2 app3`).

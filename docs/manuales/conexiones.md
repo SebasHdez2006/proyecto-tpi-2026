@@ -276,7 +276,7 @@ curl -k https://10.77.2.10:9443/api/v1/estudiantes/ST24001/cuota-mensual \
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | ✅ proxy → `10.77.2.10:9443` |
 | DNS Technitium (admin) | `https://dns.campus.dpdns.org:5380` | ✅ dentro de la VPN |
 | IdP OIDC Campus | `https://10.77.1.10:8444/oidc` | ✅ proveedor activo; el navegador necesita `campus-ca.crt` |
-| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ⚠️ URL/TLS y cliente REAL activos; la evidencia e2e con `EST-001`/`EST-002` es histórica y los IDs vigentes están pendientes de reconfirmación |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | ⚠️ URL conservada; cliente INT-02 en STUB temporal por 502 y reconfirmación pendiente de IDs |
 
 Estos se alcanzan **solo con la VPN conectada** — el DNS `10.77.0.2`
 (Teknitium) resuelve la zona `campus.dpdns.org` y también dominios
@@ -299,7 +299,8 @@ nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 |---|---|
 | URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido, solo VPN) |
 | Cliente OIDC en el IdP Campus | ✅ configurado; cuatro cuentas locales vinculadas por `issuer + sub` |
-| Colecturía e Identidad | ⏳ faltan contratos, URLs y credenciales confirmados; mantenerlos en STUB |
+| Colecturía | ✅ REAL por VPN; prueba bilateral cerrada para PRUEBAS |
+| Identidad-cuentas INT-06 | ⏳ faltan contrato, URL y credencial; mantener en STUB |
 | Catálogos (INT-07) | ⚠️ URL/credencial y lectura REAL activas; falta migrar los códigos de adscripción de la BD al catálogo oficial |
 | Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta confirmación del grupo consumidor |
 | IP pública / NAT entrante hacia `10.77.2.10` | ❌ infraestructura del docente |

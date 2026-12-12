@@ -1,21 +1,20 @@
 # Manual de integración con los sistemas de los demás grupos
 
-> Estado: **En curso** — INT-02 (Biblioteca, grupo 4) está configurada en REAL
-mediante el dominio oficial del ecosistema. La evidencia e2e disponible es
-histórica (dic-2026); los identificadores usados entonces deben reconfirmarse
-antes de una nueva demo.
+> Estado: **En curso** — INT-02 (Biblioteca, grupo 4) está implementada, pero
+> permanece en STUB en el entorno activo porque el servicio devuelve 502 y los
+> identificadores estudiantiles deben reconfirmarse antes de una nueva demo.
 > El acceso OIDC Campus (INT-04/INT-09) ya está activo en INTERNET: el issuer
 > operativo es `https://10.77.1.10:8444`, la aplicación usa `client_secret_basic`
 > y hay cuatro cuentas de prueba vinculadas por `issuer + sub`. Keycloak local
 > solo queda como respaldo INTRANET. La API de cuentas INT-06 todavía depende
 > del contrato del grupo 1/3 y no debe confundirse con el login OIDC.
-Colecturía y la API de cuentas de Identidad permanecen en STUB hasta confirmar
-sus contratos, URLs, credenciales y disponibilidad. El login OIDC no está en
-STUB. Catálogos está habilitado en REAL para leer la
-jerarquía; la migración de códigos de adscripción de la BD sigue pendiente.
-Proceso de grado debe confirmar
-el consumo de nuestras APIs ofrecidas (INT-05); no es una API que este sistema
-consuma. Explica **qué debe entregar cada grupo**,
+> Colecturía está habilitada en REAL por VPN y su prueba bilateral está cerrada
+> para PRUEBAS. La API de cuentas de Identidad permanece en STUB hasta confirmar
+> su contrato, URL, credencial y disponibilidad. El login OIDC no está en STUB.
+> Catálogos está habilitado en REAL para leer la jerarquía; la migración de
+> códigos de adscripción de la BD sigue pendiente. Proceso de grado debe
+> confirmar el consumo de nuestras APIs ofrecidas (INT-05); no es una API que
+> este sistema consuma. Explica **qué debe entregar cada grupo**,
 qué contrato espera este sistema (Grupo 2 — carné institucional) campo por
 campo y el procedimiento paso a paso para conectar sus sistemas reales en
 lugar de los STUB.
@@ -48,7 +47,7 @@ consumen. La correspondencia según el diseño (documento de diseño §3.4.1.4):
 | **1 y 3** — Identidad y Catálogos (IdP) | INT-04 login OIDC · INT-06 altas/bajas de cuentas · INT-07 catálogos | Nosotros → ellos; su `sub` identifica a las personas | Implementado (INT-06/07 con contrato supuesto) |
 | 2 (este) — Carné institucional | INT-10 a INT-17 propios | — | — |
 | **Colecturía** | INT-01 solvencia (consumida) · INT-03 cuota mensual (ofrecida) | Ambos sentidos | Implementado |
-| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **Cliente INT-02 en REAL** (URL vigente: `https://biblioteca.campus.dpdns.org:8443/api/v1`; la IP `10.77.4.10:9443` falla verify TLS en modo INTERNET). La prueba e2e con IDs sintéticos es histórica; INT-08 entregada y operativa. |
+| **Biblioteca** (grupo 4) | INT-02 multas (consumida) · INT-08 vigencia de carné (ofrecida) | Ambos sentidos | **Cliente INT-02 en STUB temporal**; implementación REAL conservada para reactivación. INT-08 entregada y operativa. |
 | **Proceso de grado** | INT-05 datos académicos (ofrecida) | Ellos → nosotros | Implementado |
 
 > **Regla de oro**: hay **un solo código**. Toda diferencia entre STUB y REAL,
@@ -494,10 +493,11 @@ Errores: timeout/caída/JSON inválido → `503 ERR_COLECTURIA_NO_DISPONIBLE`
 (equivalente al escenario `timeout` del stub). En la pantalla de elegibilidad
 un 503 se muestra como `disponible: false`, no tumba la vista (RN-08).
 
-### 3.5 Multas Biblioteca (INT-02) — cliente REAL configurado; prueba vigente pendiente de reconfirmación
+### 3.5 Multas Biblioteca (INT-02) — cliente implementado; STUB activo temporalmente
 
 `externals.multas_biblioteca` (~línea 256). Llamada GET — la configuración
-vigente apunta a `https://biblioteca.campus.dpdns.org:8443/api/v1` (grupo 4);
+REAL conservada apunta a `https://biblioteca.campus.dpdns.org:8443/api/v1`
+(grupo 4), pero no está activa en el entorno actual;
 la URL directa `https://10.77.4.10:9443/api/v1` se conserva solo como
 referencia histórica porque falla la verificación TLS en modo INTERNET. La
 evidencia funcional de diciembre de 2026 se conserva en

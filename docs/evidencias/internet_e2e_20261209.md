@@ -11,9 +11,10 @@ cert wildcard Let's Encrypt `*.campus.dpdns.org` válido).
 > `EST-001`/`EST-002` quedó como evidencia histórica porque una validación
 > posterior recibió 404 para ambos IDs. El 502 que aparece abajo describe solo
 > aquella prueba histórica. El modo actual es `INTEGRACION_MODO=STUB` más
-> `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`. Biblioteca tiene el transporte
-> REAL activo y Catálogos permite consultar la jerarquía, pero los IDs actuales
-> de prueba de INT-02 y la migración de códigos de adscripción siguen pendientes.
+> `INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA`. Biblioteca queda en STUB
+> temporalmente porque el servicio devolvió 502 en la reconfirmación; Catálogos
+> permite consultar la jerarquía, Colecturía tiene prueba bilateral cerrada,
+> pero la migración de códigos de adscripción sigue pendiente.
 > La identidad OIDC Campus ya está activa; Colecturía e INT-06 continúan
 > pendientes de contrato, URL y credencial para habilitarse en REAL.
 

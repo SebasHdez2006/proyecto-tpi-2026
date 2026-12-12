@@ -126,12 +126,13 @@ Recorrer el ciclo del carné (detalle por rol en
 
 ## Acto 7 — Integraciones y seguridad (3 min)
 
-- **STUB vs REAL**: `INTEGRACION_MODO=STUB` responde Colecturía/Catálogos/
-  Identidad desde `database/stubs/stubs_map.json` — mostrar `ST24075`
+- **STUB vs REAL**: `INTEGRACION_MODO=STUB` mantiene Identidad-cuentas y
+  Biblioteca en STUB; `INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA` usa los
+  contratos REAL disponibles. Mostrar `ST24075`
   (deuda), `ST24078` (timeout) en el expediente/elegibilidad. **Biblioteca
-  está configurada en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`, dic-2026),
-  pero los fixtures `EST-001`/`EST-002` de la evidencia histórica ya no
-  responden en el servicio actual. No presentarlos como prueba en vivo sin
+  queda en STUB temporalmente**; su cliente REAL y URL se conservan, pero el
+  servicio actual devuelve 502 y los identificadores de la evidencia histórica
+  deben reconfirmarse. No presentarla como integración REAL en vivo sin
   confirmación del grupo 4; para la demo usar STUB o un identificador vigente
   que Biblioteca confirme por canal privado.
 - **APIs para otros equipos**: `GET /estudiantes/{id}/cuota-mensual` con
@@ -171,7 +172,7 @@ curl -s https://registro.campus.dpdns.org:8443/api/v1/carnes/<CODIGO>/verificaci
 | "¿Cómo se autentican los otros sistemas?" | `Bearer svc_...` contra `clientes_servicio` con hash Argon2id; el secreto nunca está en la BD en claro. |
 | "¿Y si el IdP Campus no responde?" | El plan B activa el perfil INTRANET con Keycloak local o, para la demo funcional, el modo STUB controlado en PRUEBAS. El código de la aplicación es el mismo. |
 | "¿Por qué autofirmado/mkcert?" | Solo para el acceso **directo** `10.77.2.10:9443` (fallback); la URL oficial ya sale por el proxy del ecosistema con cert Let's Encrypt válido — no hubo que gestionar DNS/cert propios. |
-| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy; el IdP Campus, Biblioteca y Catálogos tienen configuración REAL/activa. Faltan IDs vigentes de Biblioteca, migrar códigos de adscripción y confirmar contratos, URLs, credenciales y disponibilidad de Colecturía/INT-06 antes de `PRODUCCION`+`REAL`. Certificados, IdP, respaldos y migraciones se detallan en `manuales/riesgos.md` y `manuales/despliegue.md`. |
+| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy; el IdP Campus, Catálogos y Colecturía tienen configuración REAL/activa. Biblioteca permanece en STUB, falta migrar códigos de adscripción y confirmar INT-06 antes de `PRODUCCION`+`REAL`. Certificados, IdP, respaldos y migraciones se detallan en `manuales/riesgos.md` y `manuales/despliegue.md`. |
 | "¿Qué pasa si se cae la VPN o el PC?" | La app solo vive en la VPN del aula; el PC del coordinador es el servidor. Mitigaciones documentadas en `manuales/riesgos.md` (IP fija, suspensión off, dumps). |
 
 ## Plan B exprés (si algo falla en vivo)

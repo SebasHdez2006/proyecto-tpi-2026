@@ -96,7 +96,8 @@ python launcher/app.py        # o doble clic en launcher/Arrancar-Servidor.bat
   rol ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE. El Keycloak local
   (`:8081`, realm `tpi115`) queda como respaldo INTRANET. La ruta oficial
   solo es accesible desde la VPN; no es exposición pública a internet.
-  Biblioteca ya está en REAL por su URL oficial del ecosistema.
+  Colecturía y Catálogos están habilitados en REAL; Biblioteca permanece en
+  STUB hasta que Grupo 4 confirme disponibilidad e identificadores vigentes.
 - Campus no ofrece logout global: al cerrar sesión se revoca la sesión local,
   se limpian las cookies y el siguiente intento con otra cuenta fuerza el
   formulario del IdP mediante `prompt=login`. El navegador del equipo de

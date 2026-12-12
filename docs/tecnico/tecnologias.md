@@ -246,10 +246,9 @@ catálogos, Proceso de grado, Colecturía cuota) consumidas por REST + Bearer.
   `deuda_mensualidad`, `multa_pendiente`, `timeout`). El archivo se **recarga
   por mtime**: el seed puede regenerarlo sin rebuild (montado como volumen).
 - `INTEGRACION_MODO_REAL` activa servicios seleccionados aunque el modo
-  global siga en `STUB`; actualmente Biblioteca está forzada a REAL por
-  `https://biblioteca.campus.dpdns.org:8443/api/v1`. La validación e2e con
-  `EST-001`/`EST-002` quedó como evidencia histórica y sus fixtures deben
-  reconfirmarse.
+  global siga en `STUB`; actualmente Catálogos y Colecturía están habilitados
+  en REAL. Biblioteca permanece en STUB porque su servicio devuelve 502 y los
+  identificadores estudiantiles deben reconfirmarse; su URL REAL se conserva.
 - `REAL`: `httpx` con `timeout=INTEGRACION_TIMEOUT_MS` (5 s) y reintentos
   solo en GET (`INTEGRACION_REINTENTOS_GET=2`); POST nunca reintenta.
 - Cada sistema tiene su `*_API_URL` + `*_API_TOKEN` en `.env`.

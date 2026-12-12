@@ -75,7 +75,7 @@ que no puede alcanzar directamente los puertos internos de datos.
 | Reglas "Docker Desktop Backend" | ⚠️ `RemoteAddress=Any` | Son reglas especiales "defer to user" que no admiten restricción; son el mecanismo que publica los puertos de la app (9443/8081/8080) — deben aceptar `10.77.0.0/16` |
 | Sin exposición a internet público | ✅ | Todo es red privada `10.77.0.0/16` — el "modo INTERNET" de la app va tras el proxy del ecosistema, que también es IP privada |
 | Ruta oficial `registro.campus.dpdns.org:8443` | ✅ activa (dic-2026) | Proxy reverso `10.77.0.3` (Caddy) → `10.77.2.10:9443`; TLS `*.campus.dpdns.org` en el proxy; requiere VPN |
-| Modo activo | ✅ | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`; IdP Campus activo; Biblioteca y Catálogos en REAL |
+| Modo activo | ✅ | `APP_ENV_MODE=INTERNET` + `APP_ENTORNO=PRUEBAS`; IdP Campus activo; Catálogos y Colecturía en REAL; Biblioteca en STUB |
 | Paso a `APP_ENTORNO=PRODUCCION` | ⏳ | Falta cerrar contratos/credenciales/disponibilidad de las integraciones restantes y completar la preparación operativa. La URL actual sigue limitada a la VPN |
 
 ## 5. DNS y nombres

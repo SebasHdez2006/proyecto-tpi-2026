@@ -104,9 +104,10 @@ flowchart LR
 | 4 | Usuarios de prueba con sus `sub` | ✅ Cuatro cuentas activas vinculadas por `issuer + sub`; `sub` y correos permanecen en archivos privados |
 | 5 | ~~Estabilidad de la IP VPN~~ | ✅ Resuelto por el esquema del docente (dic-2026): IP fija `10.77.2.10` — ver [`PLAN-IP-FIJAS-GRUPO2.md`](PLAN-IP-FIJAS-GRUPO2.md) |
 
-El sistema funciona con **modo INTERNET+PRUEBAS** (STUB
-para las integraciones pendientes; cliente BIBLIOTECA en REAL vía
-`https://biblioteca.campus.dpdns.org:8443/api/v1`). La prueba e2e de INT-02
+El sistema funciona con **modo INTERNET+PRUEBAS** (`INTEGRACION_MODO=STUB`
+con `CATALOGOS` y `COLECTURIA` seleccionados en REAL; Biblioteca permanece
+en STUB). La URL REAL conservada de Biblioteca es
+`https://biblioteca.campus.dpdns.org:8443/api/v1`. La prueba e2e de INT-02
 con `EST-001`/`EST-002` es histórica; los identificadores actuales deben ser
 reconfirmados por el grupo 4.
 
