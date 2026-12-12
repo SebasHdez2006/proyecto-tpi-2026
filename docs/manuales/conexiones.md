@@ -292,7 +292,9 @@ nombres `*.campus.dpdns.org` solo resuelven dentro de la red del campus.
 |---|---|
 | URL con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido, solo VPN) |
 | Cliente OIDC en el IdP institucional (`campus`) | ⏳ pendiente del docente — hoy Keycloak local `tpi115` |
-| Colecturía/Catálogos/Proceso de grado | ⏳ faltan contratos, URLs y credenciales confirmados; mantener esos servicios en STUB |
+| Colecturía e Identidad | ⏳ faltan contratos, URLs y credenciales confirmados; mantenerlos en STUB |
+| Catálogos (INT-07) | ⚠️ URL/credencial y lectura REAL activas; falta migrar los códigos de adscripción de la BD al catálogo oficial |
+| Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta confirmación del grupo consumidor |
 | IP pública / NAT entrante hacia `10.77.2.10` | ❌ infraestructura del docente |
 | DNS público del dominio (zona `campus.dpdns.org` en Cloudflare) | ❌ la zona interna es Technitium; la pública la maneja el ecosistema |
 

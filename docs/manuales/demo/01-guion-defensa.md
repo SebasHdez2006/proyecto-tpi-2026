@@ -125,7 +125,7 @@ Recorrer el ciclo del carné (detalle por rol en
 - **STUB vs REAL**: `INTEGRACION_MODO=STUB` responde Colecturía/Catálogos/
   Identidad desde `database/stubs/stubs_map.json` — mostrar `ST24075`
   (deuda), `ST24078` (timeout) en el expediente/elegibilidad. **Biblioteca
-  está configurada en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA`, dic-2026),
+  está configurada en REAL** (`INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`, dic-2026),
   pero los fixtures `EST-001`/`EST-002` de la evidencia histórica ya no
   responden en el servicio actual. No presentarlos como prueba en vivo sin
   confirmación del grupo 4; para la demo usar STUB o un identificador vigente
@@ -167,7 +167,7 @@ curl -s https://registro.campus.dpdns.org:8443/api/v1/carnes/<CODIGO>/verificaci
 | "¿Cómo se autentican los otros sistemas?" | `Bearer svc_...` contra `clientes_servicio` con hash Argon2id; el secreto nunca está en la BD en claro. |
 | "¿Y si el IdP institucional no existe?" | Hoy usamos un Keycloak propio en Docker (mismo flujo OIDC real). Cuando el docente entregue el del campus, solo cambian las URLs en `.env`. |
 | "¿Por qué autofirmado/mkcert?" | Solo para el acceso **directo** `10.77.2.10:9443` (fallback); la URL oficial ya sale por el proxy del ecosistema con cert Let's Encrypt válido — no hubo que gestionar DNS/cert propios. |
-| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy y Biblioteca consume el endpoint oficial en REAL. El pase global a `PRODUCCION`+`REAL` requiere confirmar contratos, URLs, credenciales y disponibilidad de Colecturía, Catálogos e Identidad, además del cliente institucional OIDC. Certificados, IdP, respaldos y migraciones se detallan en `manuales/riesgos.md` y `manuales/despliegue.md`. |
+| "¿Escalaron a producción?" | Parcialmente — `APP_ENV_MODE=INTERNET`+`PRUEBAS` ya está activo tras el proxy; Biblioteca y Catálogos tienen cliente REAL, aunque faltan IDs de prueba vigentes y la migración de códigos de adscripción. El pase global a `PRODUCCION`+`REAL` requiere confirmar contratos, URLs, credenciales y disponibilidad de Colecturía e Identidad, además del cliente institucional OIDC. Certificados, IdP, respaldos y migraciones se detallan en `manuales/riesgos.md` y `manuales/despliegue.md`. |
 | "¿Qué pasa si se cae la VPN o el PC?" | La app solo vive en la VPN del aula; el PC del coordinador es el servidor. Mitigaciones documentadas en `manuales/riesgos.md` (IP fija, suspensión off, dumps). |
 
 ## Plan B exprés (si algo falla en vivo)

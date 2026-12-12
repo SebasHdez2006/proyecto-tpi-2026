@@ -4,8 +4,10 @@
 mediante el dominio oficial del ecosistema. La evidencia e2e disponible es
 histórica (dic-2026); los identificadores usados entonces deben reconfirmarse
 antes de una nueva demo.
-Colecturía, Catálogos e Identidad permanecen en STUB hasta confirmar sus
-contratos, URLs, credenciales y disponibilidad. Proceso de grado debe confirmar
+Colecturía e Identidad permanecen en STUB hasta confirmar sus contratos, URLs,
+credenciales y disponibilidad. Catálogos está habilitado en REAL para leer la
+jerarquía; la migración de códigos de adscripción de la BD sigue pendiente.
+Proceso de grado debe confirmar
 el consumo de nuestras APIs ofrecidas (INT-05); no es una API que este sistema
 consuma. Explica **qué debe entregar cada grupo**,
 qué contrato espera este sistema (Grupo 2 — carné institucional) campo por
@@ -750,9 +752,14 @@ para enviar al grupo correspondiente:
 
 ```sh
 python scripts/ops.py integracion ofrecidas    # INT-03/05/08: cada svc_*, sin credencial, inválida, revocada, 404
-python scripts/ops.py integracion consumidas   # INT-01/02/07 con las URL/tokens del .env + token inválido + códigos BD vs catálogo
+python scripts/ops.py integracion consumidas --identificador ID_CONFIRMADO_POR_BIBLIOTECA  # ID vigente para INT-01/INT-02
 python scripts/ops.py integracion check --escrituras   # todo, más INT-06 (crea e inactiva TPI115CHK01)
 ```
+
+`--identificador` permite cambiar el fixture de INT-01/INT-02 cuando el
+identificador histórico `ST24001` no existe en el servicio externo. Debe
+usarse únicamente con un identificador vigente confirmado por el grupo
+correspondiente; no sustituye la migración de códigos de adscripción.
 
 > **Pendiente del corte a REAL — migración de códigos.** El chequeo compara
 > `facultad_codigo`/`carrera_codigo` de los titulares con el catálogo. Contra el

@@ -11,8 +11,10 @@ cert wildcard Let's Encrypt `*.campus.dpdns.org` válido).
 > `EST-001`/`EST-002` quedó como evidencia histórica porque una validación
 > posterior recibió 404 para ambos IDs. El 502 que aparece abajo describe solo
 > aquella prueba histórica. El modo actual es `INTEGRACION_MODO=STUB` más
-> `INTEGRACION_MODO_REAL=BIBLIOTECA`. Colecturía, Catálogos e Identidad siguen
-> pendientes de confirmar contratos, URLs, credenciales y disponibilidad.
+> `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`. Biblioteca tiene el transporte
+> REAL activo y Catálogos permite consultar la jerarquía, pero los IDs actuales
+> de prueba de INT-02 y la migración de códigos de adscripción siguen pendientes.
+> Colecturía e Identidad continúan pendientes de contrato, URL y credencial.
 
 ## 1. Config aplicada
 
@@ -52,9 +54,10 @@ real del realm `tpi115` recreado (según `secrets/credenciales.md` §4).
 
 - Client OIDC propio en el realm `campus` (`idp.campus.dpdns.org:8443`)
   con sus usuarios/`sub` — hoy el login usa el Keycloak local `tpi115`.
-- Contratos, URLs, credenciales de servicio y prueba e2e de Colecturía,
-  Catálogos e Identidad antes de habilitarlos en REAL. Proceso de grado consume
-  nuestras APIs ofrecidas y debe confirmar que puede integrarse con ellas.
+- Contratos, URLs, credenciales de servicio y prueba e2e de Colecturía e
+  Identidad antes de habilitarlas en REAL. Catálogos ya está habilitado para
+  lectura, pero requiere migrar los códigos de adscripción de la BD. Proceso de
+  grado consume nuestras APIs ofrecidas y debe confirmar que puede integrarse.
 - Validación operativa y de seguridad antes de `APP_ENTORNO=PRODUCCION`;
   activar `INTEGRACION_MODO=REAL` global solo cuando estén disponibles todas
   las integraciones salientes requeridas.

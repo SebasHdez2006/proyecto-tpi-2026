@@ -181,7 +181,7 @@ IDENTIDAD_API_URL=https://idp.campus.dpdns.org:8443/realms/campus/protocol/openi
 - [x] `APP_ENTORNO=PRUEBAS` — activo. ⚠️ NO poner `PRODUCCION`: eso
       desactiva STUB y las APIs de Colecturía/Biblioteca/Proceso de grado
       darían 503 porque el docente no entrega esas integraciones.
-- [x] `INTEGRACION_MODO=STUB` (+ `INTEGRACION_MODO_REAL=BIBLIOTECA`)
+- [x] `INTEGRACION_MODO=STUB` (+ `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`)
 - [ ] `KC_*` no aplica (el Keycloak local queda como perfil `idp`; el
       `AUTH_*`/`IDENTIDAD_API_URL` se moverán al realm `campus` cuando
       llegue el client — §4a líneas `AUTH_*` de arriba)

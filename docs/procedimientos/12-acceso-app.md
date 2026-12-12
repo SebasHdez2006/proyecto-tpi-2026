@@ -247,7 +247,9 @@ público mientras el DNS `campus.dpdns.org` solo resuelva dentro de la VPN.
 | URL pública con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido) |
 | `APP_ENV_MODE=INTERNET` | ✅ activo |
 | IdP OIDC del campus (realm `campus`) | ⏳ falta `client_id`/`secret` del docente — hoy Keycloak local |
-| Colecturía/Catálogos/Proceso de grado | ⏳ faltan contratos, URLs y credenciales confirmados; mantener esos servicios en STUB |
+| Colecturía e Identidad | ⏳ faltan contratos, URLs y credenciales confirmados; mantenerlos en STUB |
+| Catálogos (INT-07) | ⚠️ cliente REAL activo; falta migrar los códigos de adscripción de la BD al catálogo oficial |
+| Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta confirmación del grupo consumidor |
 | Exposición a internet público real | ❌ el proxy es IP privada `10.77.0.3` |
 
 > En `PRODUCCION` el modo STUB queda **prohibido**: sin IdP y APIs reales

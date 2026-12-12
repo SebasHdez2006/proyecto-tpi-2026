@@ -366,6 +366,13 @@ async def _unidad_real(tipo: str, codigo: str,
 
 
 async def _carreras_reales(facultad: str | None, escuela: str | None) -> list[dict]:
+    async def carreras_de_unidad(unidad_id: str) -> list[dict]:
+        rows = await _catalogos_paginado("carreras", {"unidad_id": unidad_id})
+        if any(row.get("unidad_id") not in (None, unidad_id) for row in rows):
+            raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                      "Catálogos devolvió carreras de otra unidad", 503)
+        return [row for row in rows if _catalogo_activo(row)]
+
     if escuela:
         faculty_unit = await _unidad_real("FACULTAD", facultad) if facultad else None
         if facultad and not faculty_unit:
@@ -381,15 +388,32 @@ async def _carreras_reales(facultad: str | None, escuela: str | None) -> list[di
         unit = await _unidad_real("FACULTAD", facultad)
         if not unit:
             return []
+
+        # En un catálogo de tres niveles las carreras cuelgan de las escuelas,
+        # no de la facultad.  El endpoint público de nuestro sistema acepta
+        # `facultad=...&carreras=true`, por lo que debe reunir ambos niveles.
+        escuelas = await _catalogos_paginado(
+            "unidades", {"tipo": "ESCUELA", "unidad_padre_id": str(unit["id"])})
+        escuelas = [row for row in escuelas if _catalogo_activo(row)
+                    and row.get("unidad_padre_id") == unit.get("id")]
+        if escuelas:
+            carreras: list[dict] = []
+            vistos: set[tuple[str, str]] = set()
+            for escuela_unit in escuelas:
+                if not escuela_unit.get("id"):
+                    raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
+                              "Catálogos devolvió una escuela sin identificador", 503)
+                for row in await carreras_de_unidad(str(escuela_unit["id"])):
+                    clave = (str(row.get("id", "")), str(row.get("codigo", "")).upper())
+                    if clave not in vistos:
+                        vistos.add(clave)
+                        carreras.append(row)
+            return carreras
     else:
         return []
     if not unit.get("id"):
         raise_err("ERR_CATALOGOS_NO_DISPONIBLE", "Catálogos devolvió una unidad sin identificador", 503)
-    rows = await _catalogos_paginado("carreras", {"unidad_id": unit["id"]})
-    if any(row.get("unidad_id") not in (None, unit["id"]) for row in rows):
-        raise_err("ERR_CATALOGOS_NO_DISPONIBLE",
-                  "Catálogos devolvió carreras de otra unidad", 503)
-    return [row for row in rows if _catalogo_activo(row)]
+    return await carreras_de_unidad(str(unit["id"]))
 
 
 def _items_catalogo(rows: list[dict]) -> dict:

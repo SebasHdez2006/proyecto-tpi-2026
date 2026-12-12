@@ -213,7 +213,8 @@ def _guardar(inf, titulo, log):
 
 
 def check(log=print, bloques=("ofrecidas", "consumidas", "catalogo"), escrituras=False,
-          overrides=None, titulo="Conformidad de integración — TPI115 carné", guardar=True):
+          overrides=None, titulo="Conformidad de integración — TPI115 carné", guardar=True,
+          identificador="ST24001"):
     """Ejecuta los bloques pedidos. True si no hay ninguna no conformidad."""
     if not stack.docker_listo(log):
         return False
@@ -229,7 +230,7 @@ def check(log=print, bloques=("ofrecidas", "consumidas", "catalogo"), escrituras
                   and h[1] not in readiness.OIDC_VARS]
         for _, var, msg in faltan:
             inf.add("consumidas", var, "configuración", False, msg)
-        catalogo = consumidas(inf, overrides, escrituras)
+        catalogo = consumidas(inf, overrides, escrituras, identificador=identificador)
     if "catalogo" in bloques:
         log("== Códigos de adscripción en la BD vs catálogo del grupo ==")
         catalogo_vs_bd(inf, catalogo)

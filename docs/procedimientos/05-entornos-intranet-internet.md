@@ -64,7 +64,7 @@ red del campus. Config actual respaldada en `deploy/env/.env.intranet-backup`
 APP_ENV_MODE=INTRANET
 APP_ENTORNO=DESARROLLO          # o PRUEBAS para la defensa
 INTEGRACION_MODO=STUB
-INTEGRACION_MODO_REAL=BIBLIOTECA   # INT-02 real (grupo 4); resto sigue en STUB
+INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS   # INT-02 e INT-07 reales; resto sigue en STUB
 BIBLIOTECA_API_URL=https://10.77.4.10:9443/api/v1
 IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
@@ -100,7 +100,7 @@ APP_ENV_MODE=INTERNET           # cookies Secure ON; verify TLS saliente ON
 APP_ENTORNO=PRUEBAS             # STUB permitido; PRODUCCION sigue pendiente
 APP_FQDN=registro.campus.dpdns.org
 INTEGRACION_MODO=STUB
-INTEGRACION_MODO_REAL=BIBLIOTECA
+INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS
 BIBLIOTECA_API_URL=https://biblioteca.campus.dpdns.org:8443/api/v1
                                 # (la URL por IP 10.77.4.10:9443 falla verify TLS)
 CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
@@ -115,8 +115,10 @@ CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
 | Cookies `Secure` + verify TLS | ✅ activo (`APP_ENV_MODE=INTERNET`) |
 | Cert público válido | ✅ lo pone el proxy (`*.campus.dpdns.org`) |
 | IdP OIDC real del campus | ⏳ pendiente `client_id`/`secret` en realm `campus` (hoy Keycloak local) |
-| APIs reales Colecturía/Catálogos/Proceso de grado | ⏳ falta recibir/confirmar contratos, URLs y credenciales; mantener esos servicios en STUB hasta completar integración |
-| BIBLIOTECA REAL | ⚠️ cliente activo con `INTEGRACION_MODO_REAL=BIBLIOTECA`; URL/TLS operativos, pero la prueba e2e con `EST-001`/`EST-002` es histórica y los IDs actuales están pendientes de reconfirmación |
+| Colecturía e Identidad | ⏳ faltan contrato, URL y credencial; mantener en STUB hasta completar integración |
+| Catálogos (INT-07) | ⚠️ cliente REAL activo y jerarquía consultable; los códigos de adscripción actuales de la BD no coinciden con el catálogo oficial y requieren migración |
+| Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta que el grupo consumidor confirme la integración |
+| BIBLIOTECA REAL | ⚠️ cliente activo con `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`; URL/TLS operativos, pero la prueba e2e con `EST-001`/`EST-002` es histórica y los IDs actuales están pendientes de reconfirmación |
 
 ### Qué cambia en INTERNET
 

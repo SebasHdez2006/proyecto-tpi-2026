@@ -304,6 +304,38 @@ def test_carreras_se_filtran_por_unidad_padre(monkeypatch):
     assert ("carreras", {"unidad_id": "uuid-e"}) in consultas
 
 
+def test_carreras_de_facultad_agrega_las_escuelas(monkeypatch):
+    consultas = []
+
+    async def get_page(path, params=None):
+        params = params or {}
+        consultas.append((path, params))
+        if path == "unidades" and params.get("tipo") == "FACULTAD":
+            return [{"id": "uuid-f", "codigo": "FING", "nombre": "Ingeniería",
+                     "tipo": "FACULTAD", "activo": True}]
+        if path == "unidades" and params.get("tipo") == "ESCUELA":
+            return [
+                {"id": "uuid-e1", "codigo": "EISI", "nombre": "Sistemas",
+                 "tipo": "ESCUELA", "activo": True, "unidad_padre_id": "uuid-f"},
+                {"id": "uuid-e2", "codigo": "EIE", "nombre": "Eléctrica",
+                 "tipo": "ESCUELA", "activo": True, "unidad_padre_id": "uuid-f"},
+            ]
+        if path == "carreras" and params == {"unidad_id": "uuid-e1"}:
+            return [{"id": "uuid-c1", "codigo": "ISC", "nombre": "Sistemas",
+                     "activo": True, "unidad_id": "uuid-e1"}]
+        if path == "carreras" and params == {"unidad_id": "uuid-e2"}:
+            return [{"id": "uuid-c2", "codigo": "IEE", "nombre": "Eléctrica",
+                     "activo": True, "unidad_id": "uuid-e2"}]
+        raise AssertionError(f"ruta no esperada: {path} {params}")
+
+    monkeypatch.setattr(externals, "_catalogos_paginado", get_page)
+    rows = asyncio.run(externals._carreras_reales("FING", None))
+
+    assert [row["codigo"] for row in rows] == ["ISC", "IEE"]
+    assert ("carreras", {"unidad_id": "uuid-e1"}) in consultas
+    assert ("carreras", {"unidad_id": "uuid-e2"}) in consultas
+
+
 def test_escuelas_se_filtran_por_codigo_de_facultad(monkeypatch):
     async def get_page(path, params=None):
         assert path == "escuelas"
