@@ -116,6 +116,12 @@ prestar.
 | `{codigo}` | Código del carné impreso/QR — formato `XX26NNN` (2 letras + año + correlativo, ej. `EM26001`) |
 | Auth | `Bearer svc_...` |
 
+`{codigo}` es el `carnes.codigo` del documento emitido; no es el
+`titulares.identificador` institucional. Una persona puede estar registrada
+en `titulares` y todavía no tener carné emitido, por lo que Biblioteca debe
+guardar `card_code` como nullable hasta recibir el carné/QR. En una renovación
+se genera un código nuevo y el anterior queda `SUSTITUIDO`.
+
 **Respuesta 200:**
 
 ```json
@@ -134,7 +140,7 @@ prestar.
 | `estado` | string | `EMITIDO` / `ANULADO` / `SUSTITUIDO` |
 | `fecha_emision` | string \| null | ISO `YYYY-MM-DD` |
 | `fecha_vencimiento` | string \| null | ISO `YYYY-MM-DD`; `null` si no aplica |
-| `vigente` | boolean | `true` solo si `estado=EMITIDO` **y** `fecha_vencimiento >= hoy` (misma regla que la verificación pública del QR) |
+| `vigente` | boolean | `true` solo si `estado=EMITIDO` **y** `fecha_vencimiento >= hoy` (misma regla que la verificación autenticada del QR) |
 
 > **Regla de decisión sugerida**: prestar solo si `vigente == true`. Si su
 > lógica necesita distinguir "vencido" de "anulado", usar `estado` +

@@ -137,7 +137,7 @@ estudiante solo toca su expediente; staff puede tocar cualquiera.
 | GET | `/titulares/{tid}/carne` | usuario | El carné vigente del titular |
 
 El `datos_qr` del carné lleva payload firmado con `CARNE_QR_HMAC_SECRET` → la
-verificación pública detecta adulteraciones.
+verificación autenticada detecta adulteraciones.
 
 ## 8. Cartas de egresado (`documentos.py`)
 
