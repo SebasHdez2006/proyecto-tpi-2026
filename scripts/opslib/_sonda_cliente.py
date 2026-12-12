@@ -18,6 +18,7 @@ ESCRITURAS = os.environ.get("SONDA_ESCRITURAS") == "1"
 # Identificador de prueba para INT-01/INT-02 (debe existir en el catálogo stub/real).
 IDENT = os.environ.get("SONDA_IDENTIFICADOR", "ST24001")
 ACTIVAS = {s.strip().upper() for s in os.environ.get("SONDA_ACTIVAS", "").split(",") if s.strip()}
+ROLES_COLECTURIA = frozenset({"ESTUDIANTE", "DOCENTE", "EMPLEADO"})
 
 
 def activa(servicio):
@@ -65,6 +66,35 @@ def _items(data):
         if not isinstance(it, dict) or not it.get("codigo"):
             return f"cada item necesita `codigo`: {it}"
     return ""
+
+
+def rol_para_sonda(identificador):
+    """Resuelve el rol real del identificador antes de consultar Colecturía.
+
+    La sonda corre dentro de ``app1``, por lo que puede consultar la tabla
+    local de titulares sin modificarla. Esto evita enviar siempre
+    ``ESTUDIANTE`` cuando el identificador corresponde a un docente o
+    empleado. ``SONDA_ROL`` queda como escape explícito para probar un
+    identificador que exista únicamente en el sistema externo.
+    """
+    forzado = os.environ.get("SONDA_ROL", "").strip().upper()
+    if forzado in ROLES_COLECTURIA:
+        return forzado
+    try:
+        from app.db.session import SessionLocal
+        from app.models.domain import Titular
+
+        with SessionLocal() as db:
+            fila = (db.query(Titular.tipo)
+                    .filter(Titular.identificador == identificador)
+                    .first())
+        if fila and fila[0] in ROLES_COLECTURIA:
+            return fila[0]
+    except Exception:  # noqa: BLE001 — la sonda conserva compatibilidad sin BD
+        pass
+    # Compatibilidad histórica: los IDs sintéticos de la sonda son estudiantes
+    # salvo que se indique SONDA_ROL o exista el titular en la BD local.
+    return "ESTUDIANTE"
 
 
 async def probar(ident, nombre, coro, validar):
@@ -124,16 +154,17 @@ async def main():
 
     # INT-01 / INT-02
     if activa("COLECTURIA"):
-        await probar("INT-01", f"GET /solvencia ({IDENT}, EMISION)",
-                     externals.solvencia_colecturia(IDENT, "ESTUDIANTE", "EMISION"),
+        rol = rol_para_sonda(IDENT)
+        await probar("INT-01", f"GET /solvencia ({IDENT}, {rol}, EMISION)",
+                     externals.solvencia_colecturia(IDENT, rol, "EMISION"),
                      lambda d: _lista_montos(d, "rubros"))
-        await probar("INT-01", f"GET /solvencia ({IDENT}, RENOVACION)",
-                     externals.solvencia_colecturia(IDENT, "ESTUDIANTE", "RENOVACION"),
+        await probar("INT-01", f"GET /solvencia ({IDENT}, {rol}, RENOVACION)",
+                     externals.solvencia_colecturia(IDENT, rol, "RENOVACION"),
                      lambda d: _lista_montos(d, "rubros"))
         if settings.colecturia_api_url:
             await token_invalido("INT-01", "token inválido → 401/403",
                                  settings.colecturia_api_url + "/solvencia",
-                                 {"identificador": IDENT, "rol": "ESTUDIANTE", "tipo_tramite": "EMISION"})
+                                 {"identificador": IDENT, "rol": rol, "tipo_tramite": "EMISION"})
     else:
         emitir("INT-01", "integración no activa", None, "COLECTURIA está en STUB")
     if activa("BIBLIOTECA"):
