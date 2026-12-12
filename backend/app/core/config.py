@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     # --- Sistemas externos (INT-01, INT-02) ---
     colecturia_api_url: str = ""            # INT-01: solvencia de matrícula/mensualidades
     colecturia_api_token: str = ""
+    colecturia_ca_file: str = ""             # CA interna para TLS de Colecturía
     biblioteca_api_url: str = ""            # INT-02: multas de biblioteca
     biblioteca_api_token: str = ""
     proceso_grado_api_url: str = ""         # INT-05: datos académicos (proceso de grado)

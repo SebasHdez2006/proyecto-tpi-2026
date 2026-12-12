@@ -97,6 +97,8 @@ services:
       - ../database/stubs/stubs_map.json:/database/stubs_map.json:ro
       # CA pública de Campus para validar OIDC y Catálogos desde los tres nodos.
       - ./certs/campus-ca.crt:/run/certs/campus-ca.crt:ro
+      # CA mkcert del Grupo 5 para validar Colecturía por la VPN.
+      - ../secrets/entrega-grupo5-colecturia/rootCA.pem:/run/certs/colecturia-rootCA.pem:ro
     networks:
       - frontend     # nginx -> app1/app2/app3
       - backend      # apps -> PostgreSQL/Redis/servicios internos
