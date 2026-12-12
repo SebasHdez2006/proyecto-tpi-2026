@@ -224,7 +224,7 @@ son "la app" pero comparten el acceso:
 | **Nuestra app (ruta asignada)** | `https://registro.campus.dpdns.org:8443` | Proxy del ecosistema → `10.77.2.10:9443`. Es la URL oficial |
 | DNS admin Technitium | `https://dns.campus.dpdns.org:5380` | Zona DNS interna |
 | IdP OIDC Campus | `https://10.77.1.10:8444/oidc` | Proveedor activo del login oficial; requiere la CA Campus en el navegador |
-| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | Cliente INT-02 en REAL; transporte/TLS operativos; evidencia e2e con `EST-001`/`EST-002` histórica, IDs actuales pendientes |
+| Biblioteca (grupo 4) | `https://biblioteca.campus.dpdns.org:8443` | Cliente INT-02 conservado, pero STUB activo; evidencia e2e con `EST-001`/`EST-002` histórica |
 | Otros sistemas | `colecturia.`, `seminario.`, `asignacion.`, `email.`, `catalogos.` `.campus.dpdns.org:8443` | Resto del ecosistema (tabla del docente) |
 
 Y en modo INTRANET, el perfil `idp` del compose levanta un **Keycloak de
@@ -259,7 +259,8 @@ público mientras el DNS `campus.dpdns.org` solo resuelva dentro de la VPN.
 | URL pública con cert válido | ✅ `registro.campus.dpdns.org:8443` (proxy compartido) |
 | `APP_ENV_MODE=INTERNET` | ✅ activo |
 | IdP OIDC Campus | ✅ cliente configurado y cuatro cuentas locales vinculadas por `issuer + sub` |
-| Colecturía e Identidad | ⏳ faltan contratos, URLs y credenciales confirmados; mantenerlos en STUB |
+| Colecturía (INT-01) | ✅ REAL por VPN; contrato, URL, credencial y prueba bilateral cerrados para PRUEBAS |
+| Identidad-cuentas (INT-06) | ⏳ STUB; falta contrato de altas/bajas |
 | Catálogos (INT-07) | ⚠️ cliente REAL activo; falta migrar los códigos de adscripción de la BD al catálogo oficial |
 | Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta confirmación del grupo consumidor |
 | Exposición a internet público real | ❌ el proxy es IP privada `10.77.0.3` |

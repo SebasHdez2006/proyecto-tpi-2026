@@ -354,7 +354,7 @@ Solicitud consolidada (para la defensa / correo al docente):
 | URL | `https://10.77.2.10:9443` (IP) | `https://registro.campus.dpdns.org:8443` (oficial) + directa `:9443` | URL pública del dominio |
 | Certificado | Autofirmado/mkcert (advertencia) | Let's Encrypt `*.campus.dpdns.org` (proxy) | Ídem o propio |
 | Login | Keycloak local `tpi115` (respaldo) | IdP OIDC Campus | IdP Campus publicado |
-| Integraciones | `STUB` + BIBLIOTECA REAL por IP | `STUB` + BIBLIOTECA REAL por dominio campus | `REAL` (APIs del campus) |
+| Integraciones | `STUB` + Biblioteca REAL por IP (histórico) | `STUB` + Catálogos/Colecturía REAL por VPN | `REAL` (APIs del campus) |
 | Cookies | `Secure` off | `Secure` **on** | `Secure` on |
 | `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRUEBAS | PRODUCCION |
 

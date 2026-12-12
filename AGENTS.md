@@ -60,6 +60,10 @@
   y la URL `https://biblioteca.campus.dpdns.org:8443/api/v1` se conservan para
   reactivarlos cuando Grupo 4 confirme disponibilidad e identificadores; con
   `APP_ENV_MODE=INTERNET` la URL por IP `10.77.4.10:9443` falla TLS.
+  La última prueba REAL de Colecturía devolvió HTTP 200 solvente para
+  `SA24006` (`ESTUDIANTE`) y `RR24028` (`DOCENTE`). La sonda de integración
+  detecta el rol desde la BD local (`e1434db`); no confundir ese ajuste de
+  diagnóstico con un cambio de la lógica de negocio.
   Ojo: app1/2/3 tienen
   imágenes propias (`deploy-appN`) — un cambio de código exige rebuild de
   los tres (`docker compose build app1 app2 app3`).

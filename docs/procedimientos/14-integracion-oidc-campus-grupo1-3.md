@@ -1,6 +1,6 @@
 # Procedimiento 14 — Integración OIDC Campus y Catálogos (Grupo 1/3)
 
-> Estado al 11-dic-2026: OIDC Campus está desplegado en modo INTERNET. La
+> Estado al 12-dic-2026: OIDC Campus está desplegado en modo INTERNET. La
 > revisión Alembic `0003_issuer_cuenta` está aplicada y nginx/backend/Postgres/
 > Redis pasan health; el balanceador respondió desde app1, app2 y app3. El
 > contenedor Keycloak local se retiró del despliegue INTERNET y sus volúmenes
@@ -8,6 +8,9 @@
 > grupo 1/3 están vinculadas en la BD por `issuer + sub`, con los roles
 > ADMINISTRADOR, DOCENTE, ENCARGADO y ESTUDIANTE. Los `sub`, correos y secretos
 > se mantienen únicamente en la configuración privada.
+>
+> El corte operativo mantiene `CATALOGOS,COLECTURIA` en REAL; Biblioteca e
+> INT-06 permanecen en STUB. Ver [`../ESTADO-ACTUAL.md`](../ESTADO-ACTUAL.md).
 
 ## Ubicación de los archivos
 
@@ -89,7 +92,7 @@
    un inicio/cierre OIDC después del cambio.
 
 La configuración del cliente está en `deploy/env/.env`; no usar el perfil
-Keycloak local `tpi115` para el despliegue INTERNET. BIBLIOTECA y CATALOGOS
-permanecen en `INTEGRACION_MODO_REAL`; Colecturía e INT-06 conservan su modo
-actual. El respaldo INTRANET se activa con `deploy/env/.env.intranet-backup` y
+Keycloak local `tpi115` para el despliegue INTERNET. CATALOGOS y COLECTURIA
+permanecen en `INTEGRACION_MODO_REAL`; Biblioteca e INT-06 conservan STUB. El
+respaldo INTRANET se activa con `deploy/env/.env.intranet-backup` y
 el override que levanta el perfil `idp`.

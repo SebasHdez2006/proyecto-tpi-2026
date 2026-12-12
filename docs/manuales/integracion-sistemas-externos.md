@@ -111,18 +111,26 @@ activo; las altas/bajas de cuentas (INT-06) y la validación de adscripciones
 
 ### 1.3 Entregables de Colecturía
 
-- [ ] **URL base** de su API (accesible desde el servidor Docker: red VPN
-      `10.77.2.x` en intranet; URL pública en internet).
-- [ ] **Credencial de servicio** (token/API key) para llamarles.
-- [ ] Confirmación del contrato `GET /solvencia` (§3.4): parámetros
+- [x] **URL base** de su API (accesible desde el servidor Docker por la red
+      VPN; el valor exacto permanece privado).
+- [x] **Credencial de servicio** (token/API key) para llamarles; permanece en
+      `secrets/` y no se copia a documentación.
+- [x] Confirmación del contrato `GET /solvencia` (§3.4): parámetros
       `identificador`, `rol`, `tipo_tramite` y respuesta
       `{solvente, rubros[]}`.
-- [ ] Los valores de `tipo_tramite` que entienden (`EMISION` / `RENOVACION` —
-      si usan otros, se mapea en `externals.solvencia_colecturia`).
-- [ ] Ejemplo de respuesta real + un identificador de prueba solvente y otro
-      con deuda.
+- [x] Los valores de `tipo_tramite` que entienden (`EMISION` / `RENOVACION`).
+- [x] Ejemplos de respuesta real y titulares de prueba por rol; la prueba
+      bilateral quedó cerrada para PRUEBAS el 12-dic-2026.
+
+> El contrato y la credencial están confirmados. La URL y el token se
+> mantienen solo en la configuración privada del despliegue; no deben
+> pegarse en issues, capturas ni documentación versionada.
 
 ### 1.4 Entregables de Biblioteca — ✅ recibidos (dic-2026)
+
+> La entrega histórica se conserva como referencia contractual, pero INT-02
+> está en STUB en el corte actual hasta que Grupo 4 confirme disponibilidad e
+> identificadores vigentes.
 
 - [x] **URL base** `https://biblioteca.campus.dpdns.org:8443/api/v1`
       (dic-2026: migrada desde `10.77.4.10.nip.io:9443` — en modo
@@ -183,7 +191,7 @@ Biblioteca, Proceso de grado) hay que entregarles:
 Por defecto, `INTEGRACION_MODO` es **global**: al ponerlo en `REAL` se exigen
 todas las URLs reales. Para habilitar integraciones gradualmente, la excepción
 `INTEGRACION_MODO_REAL` activa servicios individuales. El perfil de PRUEBAS
-vigente mantiene REAL solo para Biblioteca y Catálogos; Colecturía e
+vigente mantiene REAL para Catálogos y Colecturía; Biblioteca e
 Identidad–cuentas siguen en STUB, de modo que el sistema funciona sin depender
 de los proveedores que aún no están disponibles. En ambos modos, una URL o
 credencial faltante hace que el endpoint REAL correspondiente falle de forma
@@ -196,7 +204,7 @@ siga `STUB`:
 
 ```sh
 INTEGRACION_MODO=STUB
-INTEGRACION_MODO_REAL=BIBLIOTECA        # o COLECTURIA,CATALOGOS,IDENTIDAD...
+INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA  # Biblioteca/INT-06 siguen STUB
 ```
 
 Nombres válidos (los que usa `_modo_stub()` en `externals.py`): `COLECTURIA`,
@@ -704,27 +712,34 @@ puede integrar en cualquier orden, siempre en modo STUB hasta tener todo.
 
 ### Fase 4 — Colecturía y Biblioteca (INT-01/02)
 
-1. **Pedir** listas de §1.3 y §1.4: URLs + tokens + confirmación de contratos
-   §3.4/§3.5 + identificadores de prueba.
-2. **Anotar** en `secrets/credenciales.md`.
+> **Corte 12-dic-2026:** INT-01/INT-03 ya está cerrado para PRUEBAS y se
+> verifica con `SA24006` (ESTUDIANTE) y `RR24028` (DOCENTE). INT-02 conserva
+> cliente y contrato, pero permanece STUB; sus pasos de reactivación son
+> pendientes de Grupo 4.
+
+1. Para **Colecturía**, conservar los datos privados ya entregados y no
+   solicitar una nueva credencial salvo que Grupo 5 la rote.
+2. **Confirmar** la configuración privada; no copiar el token a este manual
+   ni a capturas.
 3. **Llenar `.env`**:
    ```
    COLECTURIA_API_URL=https://colecturia.campus…/api
    COLECTURIA_API_TOKEN=<token>
-   BIBLIOTECA_API_URL=https://biblioteca.campus…/api
-   BIBLIOTECA_API_TOKEN=<token>
-   INTEGRACION_MODO_REAL=BIBLIOTECA      # activa solo las ya entregadas (§2)
+   INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA  # corte operativo actual (§2)
    ```
-   > Las URLs son la base que contiene `/solvencia` y `/multas`
-   > respectivamente. Con `INTEGRACION_MODO_REAL` basta con activar los
-   > servicios ya entregados; el pase global a `REAL` queda para el final
-   > (Fase 6).
+   > La URL de Colecturía es la base que contiene `/solvencia`. Biblioteca
+   > no se activa en este corte; su URL y token se conservan para una futura
+   > reactivación cuando Grupo 4 confirme disponibilidad.
 4. **Reiniciar**: `docker compose up -d`.
 5. **Verificar**: `GET /api/v1/titulares/{id}/elegibilidad` (como Encargado)
-   y `GET /api/v1/mi-solvencia` (como titular) deben mostrar solvencia y
-   multas reales; `disponible: false` indica que el sistema no respondió.
+   y `GET /api/v1/mi-solvencia` (como titular) deben mostrar la solvencia
+   real; `disponible: false` indica que el sistema no respondió. El corte
+   actual fue probado con `SA24006` y `RR24028`, en `EMISION` y `RENOVACION`.
 6. **Si su contrato difiere**: ajustar `solvencia_colecturia()` /
    `multas_biblioteca()` según §3.4/§3.5.
+7. **Reactivar Biblioteca** solo después de que Grupo 4 confirme un endpoint
+   disponible, identificadores vigentes y una prueba bilateral; entonces se
+   agrega `BIBLIOTECA` a `INTEGRACION_MODO_REAL` y se repite la auditoría.
 
 ### Fase 5 — Entregar nuestras APIs a los grupos (INT-03/05/08)
 
@@ -762,7 +777,8 @@ para enviar al grupo correspondiente:
 
 ```sh
 python scripts/ops.py integracion ofrecidas    # INT-03/05/08: cada svc_*, sin credencial, inválida, revocada, 404
-python scripts/ops.py integracion check --activas --identificador ST24077  # solo REAL activo; Biblioteca/Identidad se omiten si están en STUB
+python scripts/ops.py integracion check --activas --identificador SA24006  # ESTUDIANTE; Colecturía REAL
+python scripts/ops.py integracion check --activas --identificador RR24028  # DOCENTE; Colecturía REAL
 python scripts/ops.py integracion check --escrituras   # auditoría exhaustiva REAL; crea e inactiva TPI115CHK01
 ```
 
@@ -772,9 +788,11 @@ El modo sin `--activas` audita el corte global y solo debe ejecutarse cuando
 todos los grupos hayan entregado sus contratos; `--escrituras` además modifica
 el sistema de Identidad.
 
-`--identificador` permite cambiar el fixture de INT-01/INT-02 cuando el
-identificador histórico `ST24001` no existe en el servicio externo. Debe
-usarse únicamente con un identificador vigente confirmado por el grupo
+`--identificador` permite cambiar el fixture de INT-01/INT-02. Para
+Colecturía, el verificador resuelve el rol desde la base local (`Titular.tipo`)
+para no enviar siempre `ESTUDIANTE`; si se necesita una prueba externa sin
+registro local, puede usarse el override privado `SONDA_ROL`. Debe usarse
+únicamente con un identificador vigente confirmado por el grupo
 correspondiente; no sustituye la migración de códigos de adscripción.
 
 > **Base histórica con códigos antiguos.** El seed actual ya produce códigos

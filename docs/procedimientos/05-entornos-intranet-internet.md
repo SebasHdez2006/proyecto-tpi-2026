@@ -47,7 +47,7 @@ flowchart LR
         N1["registro.campus.dpdns.org:8443<br/>proxy ecosistema → :9443"]
         N2["cert Let's Encrypt *.campus.dpdns.org"]
         N3["IdP: Campus OIDC activo<br/>CA Campus en navegador"]
-        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRUEBAS<br/>STUB + BIBLIOTECA/CATALOGOS REAL"]
+        N4["APP_ENV_MODE=INTERNET<br/>APP_ENTORNO=PRUEBAS<br/>STUB + CATALOGOS/COLECTURIA REAL"]
     end
     intranet -.->|"mismo código,<br/>solo cambian .env + compose"| internet
 ```
@@ -64,7 +64,7 @@ red del campus. Config actual respaldada en `deploy/env/.env.intranet-backup`
 APP_ENV_MODE=INTRANET
 APP_ENTORNO=DESARROLLO          # o PRUEBAS para la defensa
 INTEGRACION_MODO=STUB
-INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS   # INT-02 e INT-07 reales; resto sigue en STUB
+INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA   # INT-07 e INT-01 reales; resto sigue en STUB
 BIBLIOTECA_API_URL=https://10.77.4.10:9443/api/v1
 IDENTIDAD_API_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect
 AUTH_JWKS_URL=http://keycloak:8080/realms/tpi115/protocol/openid-connect/certs
@@ -100,7 +100,8 @@ APP_ENV_MODE=INTERNET           # cookies Secure ON; verify TLS saliente ON
 APP_ENTORNO=PRUEBAS             # STUB permitido; PRODUCCION sigue pendiente
 APP_FQDN=registro.campus.dpdns.org
 INTEGRACION_MODO=STUB
-INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS
+INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA
+# Colecturía REAL: URL y token están configurados en privado; no copiarlos aquí.
 BIBLIOTECA_API_URL=https://biblioteca.campus.dpdns.org:8443/api/v1
                                 # (la URL por IP 10.77.4.10:9443 falla verify TLS)
 CORS_ALLOWED_ORIGINS=https://registro.campus.dpdns.org:8443,...
@@ -116,10 +117,11 @@ IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
 | Cookies `Secure` + verify TLS | ✅ activo (`APP_ENV_MODE=INTERNET`) |
 | Cert público válido | ✅ lo pone el proxy (`*.campus.dpdns.org`) |
 | IdP OIDC Campus | ✅ activo; cuatro cuentas locales vinculadas por `issuer + sub` |
-| Colecturía e Identidad | ⏳ faltan contrato, URL y credencial; mantener en STUB hasta completar integración |
+| Colecturía (INT-01) | ✅ REAL por VPN; contrato y prueba bilateral cerrados para PRUEBAS |
+| Identidad-cuentas (INT-06) | ⏳ STUB; falta contrato de altas/bajas |
 | Catálogos (INT-07) | ⚠️ cliente REAL activo y jerarquía consultable; los códigos de adscripción actuales de la BD no coinciden con el catálogo oficial y requieren migración |
 | Proceso de grado (INT-05) | ✅ API ofrecida por nosotros; falta que el grupo consumidor confirme la integración |
-| BIBLIOTECA REAL | ⚠️ cliente activo con `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`; URL/TLS operativos, pero la prueba e2e con `EST-001`/`EST-002` es histórica y los IDs actuales están pendientes de reconfirmación |
+| Biblioteca (INT-02) | ⚠️ cliente REAL conservado, pero STUB activo; la evidencia `EST-001`/`EST-002` es histórica |
 
 ### Qué cambia en INTERNET
 
@@ -140,7 +142,7 @@ IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
 | Login | OIDC Keycloak local (`:8081`) | OIDC Campus (`10.77.1.10:8444`) | OIDC Campus publicado |
 | Cookies `Secure` | off | **on** | on |
 | TLS saliente verify | off (CA interna) | **on** | on |
-| Colecturía/Biblioteca | STUB + BIBLIOTECA REAL por IP | STUB + BIBLIOTECA REAL por dominio campus | todo REAL |
+| Colecturía/Biblioteca | STUB + Colecturía REAL por VPN | STUB + Colecturía REAL por VPN | todo REAL |
 | Quién entra | malla VPN `10.77.0.0/16` | malla VPN `10.77.0.0/16` (el proxy es IP privada) | requiere NAT/DNS público del docente además de autenticación |
 | `APP_ENTORNO` | DESARROLLO/PRUEBAS | PRUEBAS | PRODUCCION |
 

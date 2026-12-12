@@ -6,6 +6,20 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
 
 ## [Unreleased]
 
+### Corte operativo 12-dic-2026
+
+- **Colecturía REAL restablecida para la demo:** Grupo 5 corrigió la asociación
+  de `SA24006` y `RR24028`; desde `app1`, emisión y renovación devuelven HTTP
+  200 con `solvente=true` y `rubros=[]`.
+- **Sonda de integraciones corregida** (`e1434db`):
+  `scripts/opslib/_sonda_cliente.py` resuelve el rol del titular desde la BD
+  local y deja `SONDA_ROL` como override para identificadores externos. La
+  corrección evita falsos HTTP 400 al verificar docentes y empleados; no
+  modifica la aplicación ni la infraestructura desplegada.
+- **Estado de defensa consolidado:** OIDC Campus, Catálogos y Colecturía están
+  activos/REAL; Biblioteca e INT-06 permanecen STUB. Ver
+  [`docs/ESTADO-ACTUAL.md`](docs/ESTADO-ACTUAL.md).
+
 ### Added
 
 - **Arranque del monitor en un comando**: `ops monitor` (y botón "Panel
@@ -87,16 +101,15 @@ proyecto no tiene versionado semántico formal todavía (PoC académica).
   Campus no ofrece logout global, el siguiente inicio usa `prompt=login`.
   Los procedimientos ahora describen la recuperación ante callback fallido y
   la diferencia entre la CA Campus y la CA mkcert de la app directa.
-- **INT-02 Biblioteca en INTERNET**: la configuración activa usa ahora
-  `https://biblioteca.campus.dpdns.org:8443/api/v1` con
-  `INTEGRACION_MODO_REAL=BIBLIOTECA`. La verificación e2e con los titulares
-  sintéticos `EST-001`/`EST-002` está registrada en
-  `docs/evidencias/int02_grupo4_e2e_20261209.md`; la URL directa por IP no
-  valida TLS en `APP_ENV_MODE=INTERNET`.
-- **INT-06 implementado**: `POST /titulares` da de alta la cuenta en el
-  IdP (`externals.crear_cuenta_identidad`) con rollback si falla;
-  `inactivar` notifica `/cuentas/{sub}/inactivacion` y desactiva
-  `cuenta.activa` (desincronización → bitácora `CUENTA_INACTIVACION_FALLIDA`).
+- **INT-02 Biblioteca en INTERNET (histórico)**: la evidencia con
+  `EST-001`/`EST-002` y la URL de `biblioteca.campus.dpdns.org` se conserva en
+  `docs/evidencias/int02_grupo4_e2e_20261209.md`, pero Biblioteca queda en
+  STUB en el corte actual hasta reconfirmar disponibilidad e identificadores.
+- **INT-06 implementado en código, activación pendiente**: `POST /titulares`
+  da de alta la cuenta en el IdP (`externals.crear_cuenta_identidad`) con
+  rollback si falla; `inactivar` notifica `/cuentas/{sub}/inactivacion` y
+  desactiva `cuenta.activa`. La integración externa permanece en STUB hasta
+  cerrar el contrato y la disponibilidad del grupo 1/3.
 - **INT-07 corregido**: `catalogos()`/`validar_adscripcion()` arman las
   rutas y envían token/params correctamente; tolera catálogo de 2 niveles
   (facultad → carrera, sin escuela) y nuevo `?carreras=true` en

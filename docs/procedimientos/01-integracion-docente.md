@@ -244,7 +244,7 @@ curl -k https://10.77.1.10:8444/oidc/.well-known/openid-configuration | head
 #    → "Ingresar con la cuenta institucional" → Campus → ?code=
 #    → POST /sesion canjea en Campus → cookies → app adentro
 
-# 4. Las APIs de servicio siguen igual (STUB se mantiene para Colecturía/Proceso)
+# 4. Las APIs de servicio siguen igual (Colecturía REAL; Biblioteca e INT-06 permanecen en STUB)
 ```
 
 ## 8. Si falta alguna pieza (integración parcial)

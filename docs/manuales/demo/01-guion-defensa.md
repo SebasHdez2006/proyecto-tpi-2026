@@ -128,7 +128,12 @@ Recorrer el ciclo del carné (detalle por rol en
 
 - **STUB vs REAL**: `INTEGRACION_MODO=STUB` mantiene Identidad-cuentas y
   Biblioteca en STUB; `INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA` usa los
-  contratos REAL disponibles. Mostrar `ST24075`
+  contratos REAL disponibles. Con la cuenta institucional `he24006@ues.edu.sv`
+  se puede mostrar el login OIDC Campus como ADMINISTRADOR y, desde la vista
+  correspondiente, comprobar Colecturía REAL con `SA24006` (ESTUDIANTE) y
+  `RR24028` (DOCENTE): `EMISION` y `RENOVACION` responden HTTP 200 y
+  `solvente: true`. No mostrar contraseñas ni tokens durante la defensa.
+  Mostrar `ST24075`
   (deuda), `ST24078` (timeout) en el expediente/elegibilidad. **Biblioteca
   queda en STUB temporalmente**; su cliente REAL y URL se conservan, pero el
   servicio actual devuelve 502 y los identificadores de la evidencia histórica

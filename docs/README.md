@@ -4,6 +4,11 @@
 > Personas (Carné Institucional UES).
 > Convenciones y simbología: [`convenciones.md`](convenciones.md).
 
+> **Fuente de estado vigente (12-dic-2026):** consulta primero
+> [`ESTADO-ACTUAL.md`](ESTADO-ACTUAL.md). Los documentos fechados de
+> evidencias y los entregables del curso conservan el contexto histórico, pero
+> no sustituyen el corte operativo.
+
 ## Organización
 
 | Carpeta | Contenido |
@@ -18,6 +23,8 @@
 | [`politicas/`](politicas/README.md) | Políticas ligeras: privacidad de datos, credenciales, respaldos |
 | [`img/`](img/) | Capturas de pantalla usadas por los manuales |
 | [`anexos/`](anexos/) | Anexos del docente: catálogo UES oficial (xlsx) y su derivado JSON para INT-07 |
+
+| [`ESTADO-ACTUAL.md`](ESTADO-ACTUAL.md) | Estado consolidado para operación y defensa: URL, modos, integraciones, últimas pruebas y cambios recientes |
 
 ## tecnico/ — referencia del sistema
 

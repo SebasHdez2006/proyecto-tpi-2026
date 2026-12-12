@@ -1,6 +1,13 @@
 # Integración con el Sistema de Carné Institucional — Grupo 5, Colecturía
 
-Ficha preparada el 11 de diciembre de 2026 para compartir por mensajería. Describe las APIs que ofrece el Grupo 2 a Colecturía y los datos de prueba disponibles.
+Ficha preparada el 11 de diciembre de 2026 para compartir por mensajería.
+Última actualización: **12-dic-2026**.
+
+> **Cierre operativo:** INT-01 e INT-03 quedaron verificados para PRUEBAS.
+> Grupo 5 corrigió la asociación de `SA24006` y `RR24028`; desde `app1`, las
+> consultas de emisión y renovación devuelven HTTP 200 con solvencia. Esta
+> ficha conserva el contrato y el historial de entrega; el estado consolidado
+> está en [`../../ESTADO-ACTUAL.md`](../../ESTADO-ACTUAL.md).
 
 ## 1. Acceso al sistema del Grupo 2
 
@@ -15,7 +22,9 @@ Ficha preparada el 11 de diciembre de 2026 para compartir por mensajería. Descr
 
 La URL recomendada funciona dentro de la red VPN del campus y presenta un certificado público de Let's Encrypt, confiable con los almacenes de certificados habituales. La conexión directa llega al Nginx del Grupo 2 por la VPN. El puerto HTTP `8080` solo redirige; las integraciones deben usar HTTPS. El entorno activo está en `PRUEBAS`: usar los identificadores sintéticos de esta ficha, no tratar estas respuestas como datos de producción.
 
-El inventario de VPN reporta `10.77.5.10` como IP del coordinador del Grupo 5. No registra la URL ni el puerto de la API de Colecturía. Si el Grupo 2 debe llamar una API de Colecturía, el Grupo 5 debe confirmar esos datos, además de su contrato, autenticación y requisitos de TLS.
+El inventario de VPN reporta `10.77.5.10` como IP del coordinador del Grupo 5.
+La URL, puerto, contrato, autenticación y CA fueron entregados y probados desde
+el despliegue del Grupo 2.
 
 ## 2. Endpoint disponible para Colecturía
 
@@ -127,13 +136,13 @@ Para probar la conexión directa por VPN, sustituir `BASE` por `https://10.77.2.
 
 La respuesta de error usa JSON con `error_code`, `mensaje`, `detalle`, `request_id` y `fecha`.
 
-## 9. Datos aún necesarios del Grupo 5
+## 9. Datos entregados y estado de cierre
 
-La integración tiene dos sentidos. Esta ficha deja preparado el acceso del Grupo 5 a nuestra consulta de cuota (§2). Para que nuestro sistema consulte la solvencia en Colecturía (INT-01), el Grupo 5 debe confirmar y entregar lo siguiente:
+La integración tiene dos sentidos. Esta ficha deja preparado el acceso del Grupo 5 a nuestra consulta de cuota (§2) y registra los datos recibidos para que nuestro sistema consulte la solvencia en Colecturía (INT-01).
 
-1. **Conectividad:** URL base de su API, IP del servidor y puerto HTTPS. La IP reportada para el coordinador (`10.77.5.10`) no confirma por sí sola dónde escucha la API. Indicar si solo se accede por la VPN `10.77.0.0/16`.
-2. **Contrato:** confirmar `GET {URL_BASE}/solvencia` y los parámetros `identificador`, `rol` y `tipo_tramite`. Nuestro cliente envía `rol=ESTUDIANTE|DOCENTE|EMPLEADO` y `tipo_tramite=EMISION|RENOVACION`; si Colecturía usa otros literales, acordar el mapeo antes de implementar.
-3. **Respuesta:** confirmar el esquema JSON esperado. Nuestro adaptador consume `solvente` (booleano) y `rubros` (arreglo de `{concepto, monto}`). Ejemplos compatibles:
+1. **Conectividad recibida:** `https://10.77.5.10:8090/api/v1`, accesible por la VPN `10.77.0.0/16`, con TLS validado mediante la CA entregada.
+2. **Contrato confirmado:** `GET {URL_BASE}/solvencia` con `identificador`, `rol` y `tipo_tramite`. El cliente envía `rol=ESTUDIANTE|DOCENTE|EMPLEADO` y `tipo_tramite=EMISION|RENOVACION`.
+3. **Respuesta confirmada:** el adaptador consume `solvente` (booleano) y `rubros` (arreglo de `{concepto, monto}`). Colecturía también puede incluir `totalDeuda`.
 
    Solvente:
 
@@ -147,19 +156,19 @@ La integración tiene dos sentidos. Esta ficha deja preparado el acceso del Grup
    {"solvente": false, "rubros": [{"concepto": "MENSUALIDAD", "monto": 25.0}]}
    ```
 
-4. **Autenticación:** mecanismo y token de servicio para que el Grupo 2 invoque a Colecturía. Este token es independiente de `svc_colecturia_test`, que Colecturía usa para invocar nuestra API; cada secreto se intercambia por canal privado.
-5. **TLS:** certificado válido para el host acordado o certificado raíz/CA pública que permita validar la cadena. Se mantiene la verificación TLS habilitada.
-6. **Pruebas sintéticas:** proporcionar identificadores que coincidan con los que el Grupo 2 consultará, cubriendo una persona solvente, deuda de matrícula y deuda de mensualidad. Acordar también cómo simular timeout/indisponibilidad. Los IDs `ST24075`, `ST24076` y `ST24077` representan esos escenarios en nuestros stubs; no se debe asumir que ya existen en la base del Grupo 5.
+4. **Autenticación recibida:** Bearer privado para INT-01, independiente de `svc_colecturia_test`, que Grupo 5 usa para consultar nuestra API.
+5. **TLS recibido:** CA pública del servicio y verificación habilitada en el cliente.
+6. **Pruebas cerradas:** `ST24077`, `ST24075` y `ST24076` cubren los escenarios sintéticos; `SA24006` y `RR24028` fueron asociados y devuelven HTTP 200 solvente en emisión y renovación.
 
-Nuestro cliente fail-closed: timeout, servicio caído o respuesta JSON inválida se convierten en `503 ERR_COLECTURIA_NO_DISPONIBLE`. La integración real debe verificarse con TLS y con los escenarios de solvencia/deuda antes de activar Colecturía en modo REAL.
+Nuestro cliente fail-closed: timeout, servicio caído, HTTP no esperado o respuesta JSON inválida se convierten en `503 ERR_COLECTURIA_NO_DISPONIBLE`. La integración REAL se verificó con TLS y con titulares solventes; los escenarios de deuda y timeout se conservan en STUB para la demo controlada.
 
 ## 10. Checklist para cerrar la integración
 
-- [ ] El Grupo 2 confirma la vigencia del token `colecturia_test` incluido y comparte el ZIP solo por privado; el Grupo 5 prueba `ST24001` (`25.00`) y `ST00003` (`0.00`) contra nuestra API.
-- [ ] Ambos grupos deciden si el resumen de cuota basta o si Colecturía necesita otros campos. La ruta de datos académicos no está autorizada para el token de Colecturía actualmente.
-- [ ] El Grupo 5 entrega URL, IP, puerto, ruta, parámetros, JSON, autenticación, CA/certificado y casos de prueba de su API de solvencia.
-- [ ] Se verifican, desde el despliegue del Grupo 2, los casos solvente, deuda de matrícula, deuda de mensualidad y servicio no disponible.
-- [ ] Se configura `COLECTURIA_API_URL` y `COLECTURIA_API_TOKEN` en el entorno privado y se habilita `INTEGRACION_MODO_REAL=COLECTURIA` para la prueba acordada. No colocar tokens en este documento ni en el repositorio.
-- [ ] Se confirma la respuesta TLS y el resultado de las llamadas antes de considerar completa la integración.
+- [x] El Grupo 2 compartió por privado la credencial `colecturia_test`; Grupo 5 confirmó las pruebas de INT-03.
+- [x] Ambos grupos confirmaron que el resumen de cuota basta para INT-03; la ruta de datos académicos sigue separada y autorizada solo para Proceso de Grado.
+- [x] Grupo 5 entregó URL, IP, puerto, ruta, parámetros, JSON, autenticación, CA y casos de prueba de INT-01.
+- [x] Se verificaron desde el despliegue del Grupo 2 los casos REAL solventes y los escenarios STUB de deuda/indisponibilidad.
+- [x] Se configuró `COLECTURIA_API_URL` y `COLECTURIA_API_TOKEN` en el entorno privado con `INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA`.
+- [x] Se confirmó TLS y HTTP 200 para `SA24006` y `RR24028` en emisión y renovación.
 
 El archivo `REQUERIMIENTOS-GRUPO5-COLECTURIA.md` adjunto especifica los datos y formatos que Colecturía debe entregar al Grupo 2.

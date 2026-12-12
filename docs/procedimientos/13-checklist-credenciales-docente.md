@@ -178,9 +178,9 @@ IDENTIDAD_API_URL=https://10.77.1.10:8444/oidc
       (verify fallaría con certs internos si siguiera INTRANET... en cuyo
       caso revisar).
 - [x] `APP_ENTORNO=PRUEBAS` — activo. ⚠️ NO poner `PRODUCCION`: eso
-      desactiva STUB y las APIs de Colecturía/Biblioteca/Proceso de grado
-      darían 503 porque el docente no entrega esas integraciones.
-- [x] `INTEGRACION_MODO=STUB` (+ `INTEGRACION_MODO_REAL=BIBLIOTECA,CATALOGOS`)
+      desactiva STUB y las integraciones aún no disponibles (Biblioteca e
+      INT-06) darían 503.
+- [x] `INTEGRACION_MODO=STUB` (+ `INTEGRACION_MODO_REAL=CATALOGOS,COLECTURIA`)
 - [x] `KC_*` no aplica al despliegue INTERNET (el Keycloak local queda como
       perfil `idp` de respaldo); `AUTH_*`/`IDENTIDAD_API_URL` apuntan a Campus
 
@@ -373,8 +373,8 @@ SELECT id, identificador FROM titulares WHERE identificador IN
 | Cliente OIDC Campus + usuarios vinculados | §3–9 | **Estado actual**: URL oficial + cert válido + login OIDC Campus activo |
 | Solo usuarios de prueba | §7 | Solo sirve junto con el client OIDC |
 
-Prioridad: **renovar la CA Campus y cerrar la prueba interactiva**; después
-completar las integraciones restantes antes de PRODUCCION.
+Prioridad: **mantener la CA Campus y conservar la prueba interactiva**; después
+completar Biblioteca e INT-06 antes de PRODUCCION.
 
 ## 12. Rollback (si algo falla tras el cambio)
 

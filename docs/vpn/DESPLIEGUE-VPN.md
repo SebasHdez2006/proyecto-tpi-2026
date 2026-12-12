@@ -147,9 +147,12 @@ Cualquier integrante con VPN conectada (cualquier hub de la malla
 
 ## 7. Estado del código en el servidor
 
-El código de autenticación desplegado corresponde al commit
-`5c45335f81f2c0b95eb2a005296f275b98abcd87`; la documentación debe mantenerse
-alineada con el árbol de trabajo antes de publicar un nuevo commit:
+El árbol de trabajo documentado corresponde al commit
+`e1434db` (`fix(ops): detect titular role in integration probe`). La corrección
+ajusta únicamente la sonda operativa para resolver el rol desde la BD local
+(con `SONDA_ROL` como override); no cambia la lógica de negocio ni la
+infraestructura. Si se reconstruye el despliegue desde cero, la documentación
+debe mantenerse alineada con el commit publicado:
 
 - El servidor corre las imágenes reconstruidas de `app1`, `app2`, `app3` y
   `nginx` desde ese árbol.

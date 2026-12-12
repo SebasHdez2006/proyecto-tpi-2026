@@ -127,10 +127,11 @@ El host del coordinador corre `vpnserver_x64` (SoftEther Server local) que
 | `DATABASE_URL` | `postgresql+psycopg://app_user:***@postgres:5432/tpi115` | Conexión app→BD |
 | `REDIS_URL` | `redis://redis:6379/0` | Sesiones + rate limit |
 | `INTEGRACION_MODO` | `STUB` | `REAL` para llamar APIs verdaderas |
-| `INTEGRACION_MODO_REAL` | `BIBLIOTECA,CATALOGOS` | Servicios en REAL aunque el modo global sea STUB (integración gradual por grupo) |
+| `INTEGRACION_MODO_REAL` | `CATALOGOS,COLECTURIA` | Servicios en REAL aunque el modo global sea STUB (integración gradual por grupo) |
 | `BIBLIOTECA_API_URL` | `https://biblioteca.campus.dpdns.org:8443/api/v1` | En INTERNET la URL por IP `10.77.4.10:9443` falla verify TLS — usar siempre el dominio del ecosistema |
 | `IDENTIDAD_API_URL` / `AUTH_*` | IdP OIDC Campus (`https://10.77.1.10:8444/oidc`) | Cliente activo; cuatro cuentas locales vinculadas por `issuer + sub` |
-| `COLECTURIA/CATALOGOS/PROCESO_GRADO_API_*` | vacío | URLs/tokens de sistemas reales |
+| `COLECTURIA_API_*` | URL y token privados configurados | Colecturía REAL por VPN; no copiar el token a documentación |
+| `PROCESO_GRADO_API_*` | vacío | INT-05 es una API ofrecida por nosotros; no hay llamada saliente activa |
 | `CORS_ALLOWED_ORIGINS` | incluye `https://registro.campus.dpdns.org:8443` + IPs de respaldo | Orígenes permitidos |
 | `FOTO_MAX_MB`, `RATE_*`, `CARNE_*`, `ARANCEL_*` | defaults | Reglas de negocio |
 | `CARNE_QR_HMAC_SECRET` | `***` | Firma del QR — valor en `secrets/credenciales.md` §8 |

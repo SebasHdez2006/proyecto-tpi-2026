@@ -1,10 +1,12 @@
 # Infraestructura y red
 
-> Estado: **En revisión**. Diseño de la infraestructura **tal como está
+> Estado: **actualizado 12-dic-2026**. Diseño de la infraestructura **tal como está
 > desplegada**: VPN SoftEther del aula, equipo servidor del grupo,
 > contenedores Docker, DNS y matriz de puertos/firewall. Pasos operativos
 > en [`../manuales/conexiones.md`](../manuales/conexiones.md) y
 > [`../procedimientos/04-modificar-la-red.md`](../procedimientos/04-modificar-la-red.md).
+> Para el corte consolidado de integraciones y defensa, consultar
+> [`../ESTADO-ACTUAL.md`](../ESTADO-ACTUAL.md).
 
 ## 1. Vista general
 

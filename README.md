@@ -5,6 +5,10 @@ aplicación** detrás de un balanceador con TLS, **sesiones centralizadas en
 Redis**, **PostgreSQL centralizado** y **un solo código con dos despliegues**
 (internet / intranet, cambiando solo la configuración).
 
+> **Corte operativo 12-dic-2026:** la guía consolidada del despliegue, las
+> integraciones REAL/STUB, la prueba reciente de Colecturía y el guion de
+> defensa están en [`docs/ESTADO-ACTUAL.md`](docs/ESTADO-ACTUAL.md).
+
 ## Stack
 
 | Capa | Tecnología |

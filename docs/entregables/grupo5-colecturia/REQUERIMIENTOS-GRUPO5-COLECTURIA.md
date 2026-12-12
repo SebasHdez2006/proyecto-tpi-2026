@@ -1,6 +1,16 @@
 # Datos requeridos al Grupo 5 — API de Colecturía
 
-Esta lista sirve para completar la conexión en sentido Grupo 2 → Grupo 5: nuestro sistema consulta a Colecturía para verificar solvencia (INT-01). La IP reportada del Grupo 5 es `10.77.5.10`, pero faltan el host/URL y el puerto de la API.
+> **Estado al 12-dic-2026: cerrado para PRUEBAS.** Los datos solicitados en
+> este documento fueron entregados por Grupo 5 y la conexión REAL quedó
+> verificada. La URL activa es `https://10.77.5.10:8090/api/v1`; la prueba
+> reciente devolvió HTTP 200 para `SA24006` (`ESTUDIANTE`) y `RR24028`
+> (`DOCENTE`) en emisión y renovación. Se conserva el documento como lista de
+> requisitos y contrato de referencia; ver la evidencia actualizada en
+> [`../../evidencias/int01_int03_grupo5_e2e_20261212.md`](../../evidencias/int01_int03_grupo5_e2e_20261212.md).
+
+Esta lista sirvió para completar la conexión en sentido Grupo 2 → Grupo 5:
+nuestro sistema consulta a Colecturía para verificar solvencia (INT-01). La IP,
+URL, puerto, contrato, CA y credencial ya fueron confirmados.
 
 ## 1. Conectividad
 

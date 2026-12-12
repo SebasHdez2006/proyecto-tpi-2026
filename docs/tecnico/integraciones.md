@@ -13,6 +13,13 @@
 > por IP de grupo 4 no es la ruta vigente en modo INTERNET por la
 > validación TLS.
 
+> **Última verificación:** Grupo 5 corrigió la asociación de los identificadores
+> de demo. Desde `app1`, `SA24006` como `ESTUDIANTE` y `RR24028` como `DOCENTE`
+> devuelven HTTP 200, solvente, tanto para `EMISION` como para `RENOVACION`.
+> La sonda de conformidad detecta el rol desde la BD local desde el commit
+> `e1434db`; antes enviaba `ESTUDIANTE` para cualquier identificador y podía
+> producir un falso HTTP 400 al probar docentes.
+
 ## 1. Mapa de integraciones
 
 ```mermaid
@@ -39,7 +46,7 @@ flowchart LR
 
 | Dirección | Integración | Estado |
 |---|---|---|
-| Nosotros → Colecturía | INT-01 solvencia por trámite | Implementado (STUB/REAL) |
+| Nosotros → Colecturía | INT-01 solvencia por trámite | REAL verificado para `SA24006` y `RR24028`; STUB disponible para escenarios |
 | Nosotros → Biblioteca | INT-02 multas | Implementado; STUB activo; cliente REAL conservado, pendiente de disponibilidad y asociación estudiantil |
 | Nosotros → Identidad | INT-06 altas/bajas de cuentas | Implementado (`externals.py`, contrato supuesto hasta que los grupos 1 y 3 confirmen) |
 | Nosotros → Catálogos | INT-07 adscripciones | Implementado; cliente REAL activo con contrato canónico UES de dos niveles |

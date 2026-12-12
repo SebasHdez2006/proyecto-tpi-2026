@@ -15,8 +15,10 @@ cert wildcard Let's Encrypt `*.campus.dpdns.org` válido).
 > temporalmente porque el servicio devolvió 502 en la reconfirmación; Catálogos
 > permite consultar la jerarquía, Colecturía tiene prueba bilateral cerrada,
 > pero la migración de códigos de adscripción sigue pendiente.
-> La identidad OIDC Campus ya está activa; Colecturía e INT-06 continúan
-> pendientes de contrato, URL y credencial para habilitarse en REAL.
+> La identidad OIDC Campus ya está activa; Colecturía quedó habilitada en REAL
+> y fue revalidada para `SA24006`/`RR24028` el 12-dic-2026. INT-06 continúa
+> en STUB por falta de contrato de altas/bajas; consultar
+> [`../ESTADO-ACTUAL.md`](../ESTADO-ACTUAL.md) para el corte vigente.
 
 ## 1. Config aplicada
 
