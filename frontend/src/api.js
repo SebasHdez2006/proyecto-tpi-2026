@@ -49,11 +49,12 @@ export class ApiError extends Error {
  * @returns {Promise<*>} JSON parseado, texto o null en 204.
  * @throws {ApiError} ERR_SIN_CONEXION (red) o el error_code del backend.
  */
-async function request(path, { method = 'GET', body, headers, raw } = {}) {
+async function request(path, { method = 'GET', body, headers, raw, cache } = {}) {
   let res
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
+      ...(cache ? { cache } : {}),
       // Incluye cookies HttpOnly (sesión BFF) en todas las llamadas same-origin.
       credentials: 'include',
       // Content-Type JSON solo cuando el body NO es FormData (multipart pone
@@ -203,7 +204,7 @@ export const api = {
   cancelarCita: (cid) => request(`/citas/${cid}`, { method: 'DELETE' }),
   // INT-15/17 admin
   /** Configuración efectiva del entorno (solo ADMINISTRADOR). */
-  entorno: () => request('/entorno'),
+  entorno: () => request('/entorno', { cache: 'no-store' }),
   /** Healthcheck de infraestructura (Redis + Postgres). */
   health: () => request('/health'),
   /** Bitácora de auditoría paginada/filtrable (solo ADMINISTRADOR). */

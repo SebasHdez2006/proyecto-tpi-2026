@@ -54,6 +54,13 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
+            // La configuración del nodo debe reflejar siempre el proceso que
+            // respondió y puede incluir valores operativos que no deben
+            // persistir en Cache Storage.
+            urlPattern: ({ url }) => url.pathname === '/api/v1/entorno',
+            handler: 'NetworkOnly',
+          },
+          {
             // API: NetworkFirst — intenta red primero (datos frescos), cae a
             // caché si está offline; 5 s de timeout de red, caché de 5 min
             // y máx 50 entradas para no inflar el storage.

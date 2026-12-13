@@ -1,7 +1,7 @@
 """Endpoints administrativos: /entorno y /bitacora (solo Administrador, INT-15/17)."""
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -15,7 +15,11 @@ router = APIRouter(tags=["admin"])
 
 
 @router.get("/entorno")
-async def entorno(actor: Actor = Depends(exigir_admin), db: Session = Depends(get_db)):
+async def entorno(
+    response: Response,
+    actor: Actor = Depends(exigir_admin),
+    db: Session = Depends(get_db),
+):
     """Configuración efectiva del entorno (sin secretos).
 
     Devuelve los parámetros no-sensibles que el admin necesita ver en la
@@ -23,6 +27,9 @@ async def entorno(actor: Actor = Depends(exigir_admin), db: Session = Depends(ge
     de integración y límites de seguridad. NUNCA incluye tokens, secretos
     ni URLs con credenciales (RNF-10).
     """
+    # La configuración es específica del proceso/nodo que atiende esta
+    # petición. Evitar que navegadores o proxies reutilicen una instantánea.
+    response.headers["Cache-Control"] = "no-store"
     # Disponibilidad declarada de cada sistema externo: en STUB se consulta
     # el escenario vigente del stubs_map (un 'timeout' global simula la caída
     # del sistema → disponible=false); en REAL depende de que la URL esté
